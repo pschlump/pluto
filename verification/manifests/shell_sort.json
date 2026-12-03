@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "shell_sort",
+  "phase": 1,
+  "status": "verified_phase1",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "shell_sort/shell_sort.go",
+      "sha256": "fe0d1fe5fd43b111ec813dff090c0d1a8024a2dc7778b2576749a8cbb599a381"
+    }
+  ],
+  "covered_symbols": [
+    "Sort[int]",
+    "shell[int]"
+  ],
+  "properties": [
+    "non_decreasing_sortedness",
+    "multiset_permutation_preservation",
+    "index_bounds_safety",
+    "total_termination_3h_plus_1_schedule",
+    "no_panic_on_all_int_slices"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/specs/common.dfy",
+        "verification/dafny/shell_sort.dfy"
+      ],
+      "differential_test": "verification/dafny/diff_test.go#TestShellSortDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/shell_sort_int/shell_sort_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials + 9724 exhaustive inputs per property (maxlen=8 random, exhaust_len=3)"
+    }
+  ],
+  "assumptions": [
+    "int specialization using standard total order (<, >)",
+    "Dafny model uses unbounded mathematical int; Go int is 64-bit signed (no overflow on slice indices < 2^62)",
+    "non-nil comparator (SortFunc(data, nil) panics by contract)"
+  ],
+  "escape_hatches": []
+}

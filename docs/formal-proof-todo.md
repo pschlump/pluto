@@ -1,7 +1,9 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phase 0 complete (`verification/results/phase0-report.md`); no production
-package has a Phase 1 CI proof manifest yet.
+Status: Phase 0 and Phase 1 complete (`verification/results/phase1-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 5 core
+packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`) carry
+machine-readable proof manifests verified with zero escape hatches.
 
 Date: 2026-12-03 (revised from 2026-11-22)
 
@@ -421,18 +423,33 @@ and `Gobra` on non-generic specializations for pointer/heap containers) plus
 `Dafny` + Go differential testing for algorithmic reference models. See
 `verification/results/phase0-report.md` for all measured timings and tool gaps.
 
-### Phase 1: first useful proofs — 9–12 additional weeks
+### Phase 1: first useful proofs — 9–12 additional weeks (complete, 2026-12-03)
 
-- [ ] `shell_sort`: sortedness, permutation, termination, and bounds.
-- [ ] `union_find`: partition refinement, representative consistency, and
-      termination of `Find`.
-- [ ] `heap`: multiset refinement and heap order for push/pop/fix/delete.
-- [ ] `merge_sort`: sortedness, permutation, stability, and termination.
-- [ ] One pointer container (`sll` or `binary_tree`) if the Gobra spike passed.
+- [x] `shell_sort`: sortedness, permutation, termination, and bounds.
+      (`verification/dafny/shell_sort.dfy`, `verification/go2lean/shell_sort_int/`,
+      `verification/manifests/shell_sort.json`)
+- [x] `union_find`: partition refinement, representative consistency, and
+      termination of `Find`. (`verification/dafny/union_find.dfy`,
+      `verification/go2lean/union_find_int/`, `verification/manifests/union_find.json`)
+- [x] `heap`: multiset refinement and heap order for push/pop/fix/delete.
+      (`verification/dafny/heap.dfy`, `verification/go2lean/heap_int/`,
+      `verification/manifests/heap.json`)
+- [x] `merge_sort`: sortedness, permutation, stability, and termination (plus
+      exact `Inversions`). (`verification/dafny/merge_sort.dfy`,
+      `verification/go2lean/merge_sort_int/`, `verification/manifests/merge_sort.json`)
+- [x] One pointer container (`sll` via Gobra: `NewSll`, `IsEmpty`, `Len`, `Peek`,
+      `InsertBeforeHead`, `Push`, `InsertAfterTail`, `Pop`, `Truncate`, `Search`,
+      `Reverse`, `Delete`, `Equal`, `Clone`, plus Go differential test).
+      (`verification/gobra/sll/sll.gobra`, `verification/gobra/sll/diff_test.go`,
+      `verification/manifests/sll.json`)
 
-**Gate:** CI reruns all proofs on the exact source revision; counterexamples
-become regression tests; each package has a machine-readable proof manifest;
-and no proof uses an undocumented `trust`/`assume` escape hatch.
+**Gate (passed):** CI reruns all proofs on the exact source revision
+(`.github/workflows/verification.yml`); counterexamples and edge witnesses
+live in `verification/regressions_test.go`; each package has a machine-readable
+proof manifest (`verification/manifests/*.json`) checked for live SHA-256
+fidelity and zero escape hatches by `verification/manifests/manifest_test.go`.
+See `verification/results/phase1-report.md` for timings and tool versions
+(unified Z3 `4.16.0` for both Dafny `4.11.0` and Gobra `v26.09`, plus `go2lean v0.1.3`).
 
 ### Phase 2: reusable sequential core — 6–10 months
 

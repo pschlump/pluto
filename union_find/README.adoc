@@ -78,3 +78,42 @@ link:../union_find_ts/[pluto/union_find_ts] guards the identical API
 with a `sync.RWMutex` — with the caveat that `Find` and `Connected`
 take the *write* lock there, because path halving mutates the parent
 links.
+
+== Formal Verification
+
+Phase 1 verification artifacts for `union_find` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/union_find.json[`verification/manifests/union_find.json`]
+(checked against the live SHA-256 of `union_find.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/union_find.dfy[`verification/dafny/union_find.dfy`]
+  (25/25 verified) models `NewUnionFind`, `Find`, `nlFind`, `Union`,
+  `Connected`, `Count`, and `Len` with union-by-rank and path halving, proving:
+** *Forest acyclicity and rank ordering:* every non-root edge satisfies
+   `rank[i] < rank[parent[i]]`, precluding cycles.
+** *Termination of `Find` with path halving:* `nlFind` strictly increases
+   `rank[p]` at every step (`decreases maxRank - rank[p]`).
+** *Representative consistency:* path halving preserves `RootOf(x)` for every
+   element `x` and leaves `RootSet` and `Count` unchanged.
+** *Partition refinement & `Count`:* `Union(p, q)` merges the equivalence
+   classes of `p` and `q` cleanly, leaves all other classes untouched, and
+   maintains `Count == |RootSet|` (decrementing by 1 iff `p` and `q` were in
+   distinct sets).
+** *Out-of-range safety:* `Find`, `Union`, and `Connected` on out-of-range
+   indices report `false` without panicking or mutating state.
+** *Go differential test:* `TestUnionFindDifferentialAgainstDafny` in
+   link:../verification/dafny/diff_test.go[`verification/dafny/diff_test.go`]
+   replays a 300-step randomized trace (plus out-of-range calls and full root
+   snapshots for `n = 32`) against both Dafny (`.NET 8.0.134`) and Pluto.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/union_find_int/union_find_int.go[`verification/go2lean/union_find_int/`]
+  translates 100% of `union_find`'s methods directly from Go SSA (`all complete`)
+  and checks `no_panic`, `no_hang`, partition consistency, exact `Count`, and
+  out-of-range reporting (13,824 exhaustive inputs on `OutOfRangeSafe`, 0
+  counterexamples).
+* *Scope & assumptions:* assumes `n >= 1` at `NewUnionFind(n)` and non-nil
+  receiver on `Union` (both panic by contract), and `uint8` rank sufficiency
+  (`rank <= log₂ n < 64` on any addressable slice).  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

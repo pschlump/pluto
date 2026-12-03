@@ -107,3 +107,45 @@ need wrapper objects and comparisons dispatch through `compareTo`.
 Pluto's typed slice and comparator representation avoids that
 comparator-path boxing.  This is a representation difference, not a
 preserved matched Java/Go benchmark claim.
+
+== Formal Verification
+
+Phase 1 verification artifacts for `merge_sort` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/merge_sort.json[`verification/manifests/merge_sort.json`]
+(checked against the live SHA-256 of `merge_sort.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/merge_sort.dfy[`verification/dafny/merge_sort.dfy`]
+  (556/556 verified across `MergeSortCore`, `MergeSortBottomUp`, and
+  `MergeSortInversions`) models tagged elements `Item(key, tag)` and verifies
+  all three algorithms (`SortTopDown` with `insertionCutoff = 7` and
+  already-ordered skip, `SortBottomUp`, and `Inversions`):
+** *Sortedness & permutation:* both `SortTopDown` and `SortBottomUp` produce
+   non-decreasing key order (`SortedByKey`) with exact multiset preservation.
+** *Stability:* for every key `k`, `FilterByKey(after, k) == FilterByKey(before, k)`
+   is proved across `InsertionSort`, `MergeInto` (take-left-on-tie),
+   `SortTopDown` (including the ordered-skip path), and `SortBottomUp`.
+** *Exact `Inversions` & purity:* `Inversions` equals the mathematical
+   pair-inversion count `InvCount(data[..])` and leaves the caller's array
+   unmodified.
+** *Bounds safety & total termination:* explicit `decreases` measures on all
+   recursive calls and loops.
+** *Go differential test:* `TestMergeSortDifferentialAgainstDafny` in
+   link:../verification/dafny/diff_test.go[`verification/dafny/diff_test.go`]
+   compares `SortFunc`, `SortBottomUpFunc` (exact tag-for-tag stability across
+   sizes `0..80` with small key range `0..4`), and `Inversions` against the
+   compiled Dafny model (`.NET 8.0.134`).
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/merge_sort_int/merge_sort_int.go[`verification/go2lean/merge_sort_int/`]
+  translates all 15 functions of `merge_sort` (both `[int]` and `[Pair]` struct
+  instantiations plus `slices.Clone`) as `complete` and checks 11 properties
+  (`no_panic`, `no_hang`, sortedness, permutation, top-down/bottom-up stability
+  agreement, and `Inversions` vs. O(n²) brute force) over 2,000 random and
+  9,724 exhaustive inputs each (194,481 on `cmpPairKey`) with 0 counterexamples.
+* *Scope & assumptions:* covers `int` and `Pair{Key, Tag}` specializations
+  with non-nil comparators (`*Func` forms with `nil` comparator panic by
+  contract); Dafny `Inversions` uses unbounded `int`, while Go returns `int64`
+  (exact for `n <= 4.2e9`).  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

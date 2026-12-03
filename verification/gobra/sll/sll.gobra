@@ -425,3 +425,314 @@ func (ns *Sll) Reverse() {
 	ns.tail = origHead
 	fold ns.Mem()
 }
+
+// Ghost helper: index of first occurrence of `target` in `s`, or -1 if absent.
+ghost
+decreases len(s)
+pure func firstIndex(s seq[int], target int) int {
+	return len(s) == 0 ? -1 :
+		(s[0] == target ? 0 :
+			(firstIndex(s[1:], target) == -1 ? -1 : 1 + firstIndex(s[1:], target)))
+}
+
+ghost
+requires 0 <= idx && idx < len(s) && s[idx] == target
+requires forall k int :: 0 <= k && k < idx ==> s[k] != target
+ensures firstIndex(s, target) == idx
+decreases idx
+func lemmaFirstIndexAt(s seq[int], target int, idx int) {
+	if idx > 0 {
+		assert s[0] != target
+		assert forall k int :: 0 <= k && k < idx-1 ==> s[1:][k] != target
+		lemmaFirstIndexAt(s[1:], target, idx-1)
+	}
+}
+
+ghost
+requires forall k int :: 0 <= k && k < len(s) ==> s[k] != target
+ensures firstIndex(s, target) == -1
+decreases len(s)
+func lemmaFirstIndexNone(s seq[int], target int) {
+	if len(s) > 0 {
+		assert s[0] != target
+		assert forall k int :: 0 <= k && k < len(s[1:]) ==> s[1:][k] != target
+		lemmaFirstIndexNone(s[1:], target)
+	}
+}
+
+// Mirrors sll.go:Delete (removes the first element equal to target).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures firstIndex(old(ns.Elems()), target) == -1 ==> (!deleted && ns.Elems() == old(ns.Elems()))
+ensures firstIndex(old(ns.Elems()), target) >= 0 ==>
+	(deleted && ns.Elems() == old(ns.Elems())[:firstIndex(old(ns.Elems()), target)] ++ old(ns.Elems())[firstIndex(old(ns.Elems()), target)+1:])
+decreases
+func (ns *Sll) Delete(target int) (deleted bool) {
+	if ns == nil {
+		return false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false
+	}
+	ghost full := segElems(ns.head, ns.tail, ns.length-1) ++ seq[int]{ns.tail.data}
+	if ns.length == 1 {
+		unfold Seg(ns.head, ns.tail, 0)
+		if ns.tail.data == target {
+			lemmaFirstIndexAt(full, target, 0)
+			ns.head = nil
+			ns.tail = nil
+			ns.length = 0
+			fold ns.Mem()
+			return true
+		}
+		lemmaFirstIndexNone(full, target)
+		fold Seg(ns.head, ns.tail, 0)
+		fold ns.Mem()
+		return false
+	}
+
+	// Head match (length >= 2): pop head directly.
+	unfold Seg(ns.head, ns.tail, ns.length-1)
+	if ns.head.data == target {
+		lemmaFirstIndexAt(full, target, 0)
+		ns.head = ns.head.next
+		ns.length--
+		unfold Seg(ns.head, ns.tail, ns.length-1)
+		fold Seg(ns.head, ns.tail, ns.length-1)
+		fold ns.Mem()
+		return true
+	}
+
+	// Head did not match; walk interior nodes with `prev` always lagging 1 step.
+	nPrefix := ns.length - 1
+	prev := ns.head
+	p := prev.next
+	i := 1
+	fold Seg(ns.head, prev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1 && nPrefix >= 1
+	invariant 1 <= i && i <= nPrefix
+	invariant Seg(ns.head, prev, i-1) && prev != nil && acc(&prev.data) && acc(&prev.next) && prev.next == p
+	invariant Seg(p, ns.tail, nPrefix-i)
+	invariant acc(&ns.tail.data) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant segElems(ns.head, prev, i-1) ++ seq[int]{prev.data} ++ segElems(p, ns.tail, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant forall k int :: 0 <= k && k < i ==> full[k] != target
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(p, ns.tail, nPrefix-i)
+		if p.data == target {
+			// Splice out interior node `p`: prev.next = p.next.
+			next := p.next
+			prev.next = next
+			p.next = nil
+			fold Seg(next, next, 0)
+			// Reattach prev -> next -> ... -> ns.tail.
+			if i+1 < nPrefix {
+				unfold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+				fold Seg(prev, next, 1)
+				lemmaSegAppend(ns.head, prev, i-1, next, 1)
+				fold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+			} else {
+				unfold acc(Seg(next, ns.tail, 0), 1/4)
+				fold Seg(prev, next, 1)
+				lemmaSegAppend(ns.head, prev, i-1, next, 1)
+				fold acc(Seg(next, ns.tail, 0), 1/4)
+			}
+			lemmaSegAppend(ns.head, next, i, ns.tail, nPrefix-i-1)
+			ns.length--
+			assert full[i] == target
+			lemmaFirstIndexAt(full, target, i)
+			fold ns.Mem()
+			return true
+		}
+		// Advance prev = p, p = p.next; fold old prev into Seg(ns.head, p, i).
+		next := p.next
+		fold Seg(p, p, 0)
+		fold Seg(prev, p, 1)
+		lemmaSegAppend(ns.head, prev, i-1, p, 1)
+		prev = p
+		p = next
+		i++
+	}
+
+	// Reached tail: p == ns.tail, prev.next == ns.tail.
+	unfold Seg(p, ns.tail, 0)
+	if ns.tail.data == target {
+		prev.next = nil
+		ns.tail = prev
+		ns.length--
+		assert full[nPrefix] == target
+		lemmaFirstIndexAt(full, target, nPrefix)
+		fold ns.Mem()
+		return true
+	}
+
+	// Not found: reassemble Seg(ns.head, ns.tail, nPrefix).
+	fold Seg(ns.tail, ns.tail, 0)
+	fold Seg(prev, ns.tail, 1)
+	lemmaSegAppend(ns.head, prev, nPrefix-1, ns.tail, 1)
+	lemmaFirstIndexNone(full, target)
+	fold ns.Mem()
+	return false
+}
+
+// Mirrors sll/capabilities.go:Equal (order-sensitive sequence equality on
+// distinct lists or self-alias).
+requires ns != nil ==> ns.Mem()
+requires (other != nil && other != ns) ==> other.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures (other != nil && other != ns) ==> other.Mem()
+ensures ns != nil ==> ns.Elems() == old(ns.Elems())
+ensures (other != nil && other != ns) ==> other.Elems() == old(other.Elems())
+ensures res == (ns.Elems() == other.Elems())
+decreases
+func (ns *Sll) Equal(other *Sll) (res bool) {
+	if ns == other {
+		return true
+	}
+	if ns.Len() != other.Len() {
+		return false
+	}
+	if ns.Len() == 0 {
+		assert ns.Elems() == seq[int]{} && other.Elems() == seq[int]{}
+		return true
+	}
+	unfold ns.Mem()
+	unfold other.Mem()
+	nPrefix := ns.length - 1
+	ghost aFull := segElems(ns.head, ns.tail, nPrefix) ++ seq[int]{ns.tail.data}
+	ghost bFull := segElems(other.head, other.tail, nPrefix) ++ seq[int]{other.tail.data}
+
+	a := ns.head
+	b := other.head
+	i := 0
+	fold Seg(ns.head, a, 0)
+	fold Seg(other.head, b, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant acc(&other.head) && acc(&other.tail) && acc(&other.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant other.head != nil && other.tail != nil && other.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant Seg(ns.head, a, i) && Seg(a, ns.tail, nPrefix-i)
+	invariant Seg(other.head, b, i) && Seg(b, other.tail, nPrefix-i)
+	invariant acc(&ns.tail.data) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant acc(&other.tail.data) && acc(&other.tail.next) && other.tail.next == nil
+	invariant segElems(ns.head, a, i) ++ segElems(a, ns.tail, nPrefix-i) ++ seq[int]{ns.tail.data} == aFull
+	invariant segElems(other.head, b, i) ++ segElems(b, other.tail, nPrefix-i) ++ seq[int]{other.tail.data} == bFull
+	invariant forall k int :: 0 <= k && k < i ==> aFull[k] == bFull[k]
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(a, ns.tail, nPrefix-i)
+		unfold Seg(b, other.tail, nPrefix-i)
+		if a.data != b.data {
+			assert aFull[i] != bFull[i]
+			fold Seg(a, ns.tail, nPrefix-i)
+			fold Seg(b, other.tail, nPrefix-i)
+			lemmaSegAppend(ns.head, a, i, ns.tail, nPrefix-i)
+			lemmaSegAppend(other.head, b, i, other.tail, nPrefix-i)
+			fold ns.Mem()
+			fold other.Mem()
+			return false
+		}
+		aNext := a.next
+		bNext := b.next
+		fold Seg(aNext, aNext, 0)
+		fold Seg(bNext, bNext, 0)
+		if i+1 < nPrefix {
+			unfold acc(Seg(aNext, ns.tail, nPrefix-i-1), 1/4)
+			fold Seg(a, aNext, 1)
+			lemmaSegAppend(ns.head, a, i, aNext, 1)
+			fold acc(Seg(aNext, ns.tail, nPrefix-i-1), 1/4)
+
+			unfold acc(Seg(bNext, other.tail, nPrefix-i-1), 1/4)
+			fold Seg(b, bNext, 1)
+			lemmaSegAppend(other.head, b, i, bNext, 1)
+			fold acc(Seg(bNext, other.tail, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Seg(aNext, ns.tail, 0), 1/4)
+			fold Seg(a, aNext, 1)
+			lemmaSegAppend(ns.head, a, i, aNext, 1)
+			fold acc(Seg(aNext, ns.tail, 0), 1/4)
+
+			unfold acc(Seg(bNext, other.tail, 0), 1/4)
+			fold Seg(b, bNext, 1)
+			lemmaSegAppend(other.head, b, i, bNext, 1)
+			fold acc(Seg(bNext, other.tail, 0), 1/4)
+		}
+		a = aNext
+		b = bNext
+		i++
+	}
+	unfold Seg(a, ns.tail, 0)
+	unfold Seg(b, other.tail, 0)
+	same := ns.tail.data == other.tail.data
+	if same {
+		assert forall k int :: 0 <= k && k < len(aFull) ==> aFull[k] == bFull[k]
+		assert aFull == bFull
+	} else {
+		assert aFull[nPrefix] != bFull[nPrefix]
+	}
+	fold ns.Mem()
+	fold other.Mem()
+	return same
+}
+
+// Mirrors sll/capabilities.go:Clone (fresh disjoint deep copy).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns == nil ==> res == nil
+ensures ns != nil ==> (res != nil && res.Mem() && res.Elems() == ns.Elems())
+decreases
+func (ns *Sll) Clone() (res *Sll) {
+	if ns == nil {
+		return nil
+	}
+	out := NewSll()
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return out
+	}
+	nPrefix := ns.length - 1
+	ghost full := segElems(ns.head, ns.tail, nPrefix) ++ seq[int]{ns.tail.data}
+	p := ns.head
+	i := 0
+	fold Seg(ns.head, p, 0)
+
+	invariant out != nil && out.Mem()
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant Seg(ns.head, p, i) && Seg(p, ns.tail, nPrefix-i)
+	invariant acc(&ns.tail.data) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant segElems(ns.head, p, i) ++ segElems(p, ns.tail, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant out.Elems() == segElems(ns.head, p, i)
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(p, ns.tail, nPrefix-i)
+		out.InsertAfterTail(p.data)
+		next := p.next
+		fold Seg(next, next, 0)
+		if i+1 < nPrefix {
+			unfold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(ns.head, p, i, next, 1)
+			fold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Seg(next, ns.tail, 0), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(ns.head, p, i, next, 1)
+			fold acc(Seg(next, ns.tail, 0), 1/4)
+		}
+		p = next
+		i++
+	}
+	unfold Seg(p, ns.tail, 0)
+	out.InsertAfterTail(ns.tail.data)
+	fold ns.Mem()
+	return out
+}

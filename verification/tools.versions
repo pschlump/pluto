@@ -1,4 +1,4 @@
-# Pinned verification toolchain versions for Pluto (Phase 0)
+# Pinned verification toolchain versions for Pluto (Phase 0 & Phase 1)
 # Do NOT add verifier runtime dependencies to Pluto's root go.mod.
 
 GO_VERSION=1.27.4
@@ -13,17 +13,20 @@ GO2LEAN_VERSION=v0.1.3
 GO2LEAN_PKG=github.com/fooexec/go2lean/cmd/go2lean@v0.1.3
 
 DAFNY_VERSION=4.11.0
-DAFNY_Z3_VERSION=5.4.1
 DOTNET_VERSION=8.0.134
+
+# Unified pinned Z3 4.16.0 used by BOTH Dafny (--solver-path) and Gobra (Z3_EXE)
+# to avoid SMT regressions observed in Homebrew's Z3 5.4.1 on Boogie sequence axioms.
+Z3_PINNED_VERSION=4.16.0
+HOMEBREW_Z3_VERSION=5.4.1
 
 GOBRA_TAG=v26.09
 GOBRA_COMMIT=d2c5af5450540c502855e53f4a5af1ba7630c41f
 GOBRA_REPO=https://github.com/viperproject/gobra.git
-GOBRA_Z3_VERSION=4.16.0
 JAVA_VERSION=11.0.28
 SBT_VERSION=2.1.2
 
 # Default local cache paths (outside git working tree)
 VERIFY_CACHE_DIR=$(HOME)/.cache/pluto-verification
 GOBRA_JAR=$(VERIFY_CACHE_DIR)/gobra-v26.09/target/scala-2.13/gobra.jar
-GOBRA_Z3_EXE=$(VERIFY_CACHE_DIR)/z3-4.16.0/z3-4.16.0-arm64-osx-15.7.3/bin/z3
+Z3_416_EXE=$(VERIFY_CACHE_DIR)/z3-4.16.0/z3-4.16.0-arm64-osx-15.7.3/bin/z3

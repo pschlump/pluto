@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "package": "union_find",
+  "phase": 1,
+  "status": "verified_phase1",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "union_find/union_find.go",
+      "sha256": "12a1a421896bf6dd929af25a58ff6bbf2937afb6b6cab6318b625e8d10044230"
+    }
+  ],
+  "covered_symbols": [
+    "NewUnionFind",
+    "Find",
+    "nlFind",
+    "Union",
+    "Connected",
+    "Count",
+    "Len",
+    "inRange"
+  ],
+  "properties": [
+    "forest_acyclicity_via_strict_rank_increase",
+    "total_termination_of_Find_with_path_halving",
+    "representative_consistency_under_path_halving",
+    "exact_partition_refinement_on_Union",
+    "exact_Count_equals_number_of_roots",
+    "out_of_range_non_panicking_reporting"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/union_find.dfy"
+      ],
+      "differential_test": "verification/dafny/diff_test.go#TestUnionFindDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/union_find_int/union_find_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials + 13824 exhaustive inputs on OutOfRangeSafe"
+    }
+  ],
+  "assumptions": [
+    "n >= 1 at NewUnionFind(n) (n < 1 panics by contract)",
+    "non-nil receiver on Union (nil Union panics by contract)",
+    "rank fits in uint8 (tree rank <= log2(n) < 64 for any addressable slice)"
+  ],
+  "escape_hatches": []
+}

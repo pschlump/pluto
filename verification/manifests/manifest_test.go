@@ -1,0 +1,140 @@
+/*
+Copyright (C) Philip Schlump, 2012-2026.
+
+BSD 3 Clause Licensed.
+*/
+
+package manifests_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+type SourceFile struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+type Route struct {
+	Tool             string   `json:"tool"`
+	ToolVersion      string   `json:"tool_version"`
+	Solver           string   `json:"solver,omitempty"`
+	LeanToolchain    string   `json:"lean_toolchain,omitempty"`
+	ClaimType        string   `json:"claim_type"`
+	ProofFiles       []string `json:"proof_files"`
+	DifferentialTest string   `json:"differential_test,omitempty"`
+}
+
+type Manifest struct {
+	SchemaVersion  int          `json:"schema_version"`
+	Package        string       `json:"package"`
+	Phase          int          `json:"phase"`
+	Status         string       `json:"status"`
+	Updated        string       `json:"updated"`
+	SourceFiles    []SourceFile `json:"source_files"`
+	CoveredSymbols []string     `json:"covered_symbols"`
+	Properties     []string     `json:"properties"`
+	Routes         []Route      `json:"routes"`
+	Assumptions    []string     `json:"assumptions"`
+	EscapeHatches  []string     `json:"escape_hatches"`
+}
+
+// Disallowed undocumented proof escape hatches across Dafny, Gobra, and Lean.
+var escapeHatchPattern = regexp.MustCompile(`(?m)^\s*(assume\b|trusted\b|decreases\s+_\b|sorry\b|axiom\b|expect\b|\{:axiom\})`)
+
+func TestPhase1Manifests(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatalf("resolve repo root: %v", err)
+	}
+
+	requiredPkgs := []string{"shell_sort", "union_find", "heap", "merge_sort", "sll"}
+	seen := make(map[string]bool)
+
+	entries, err := filepath.Glob("*.json")
+	if err != nil {
+		t.Fatalf("glob manifests: %v", err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("no proof manifests found")
+	}
+
+	for _, name := range entries {
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		var m Manifest
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatalf("parse %s: %v", name, err)
+		}
+		seen[m.Package] = true
+
+		if m.SchemaVersion != 1 {
+			t.Errorf("%s: unsupported schema_version %d", name, m.SchemaVersion)
+		}
+		if m.Package == "" || len(m.SourceFiles) == 0 || len(m.Routes) == 0 || len(m.Properties) == 0 {
+			t.Errorf("%s: missing required fields", name)
+		}
+		if len(m.EscapeHatches) != 0 {
+			t.Errorf("%s: unexpected escape_hatches=%v (Phase 1 gate forbids undocumented hatches)", name, m.EscapeHatches)
+		}
+
+		// Verify every covered Pluto production source file matches its pinned SHA-256.
+		for _, sf := range m.SourceFiles {
+			fullPath := filepath.Join(repoRoot, sf.Path)
+			data, err := os.ReadFile(fullPath)
+			if err != nil {
+				t.Errorf("%s: missing source file %s: %v", name, sf.Path, err)
+				continue
+			}
+			sum := sha256.Sum256(data)
+			got := hex.EncodeToString(sum[:])
+			if got != sf.SHA256 {
+				t.Errorf("%s: source file %s SHA-256 drifted!\n  manifest: %s\n  actual:   %s\n  Re-verify proofs and update the manifest.",
+					name, sf.Path, sf.SHA256, got)
+			}
+		}
+
+		// Verify every referenced proof file exists and has zero escape hatches.
+		for _, r := range m.Routes {
+			if r.Tool == "" || r.ToolVersion == "" || r.ClaimType == "" || len(r.ProofFiles) == 0 {
+				t.Errorf("%s: incomplete route %+v", name, r)
+			}
+			for _, pf := range r.ProofFiles {
+				fullPath := filepath.Join(repoRoot, pf)
+				data, err := os.ReadFile(fullPath)
+				if err != nil {
+					t.Errorf("%s: missing proof file %s: %v", name, pf, err)
+					continue
+				}
+				// Strip single-line comments before checking escape hatches.
+				var uncommented strings.Builder
+				for _, line := range strings.Split(string(data), "\n") {
+					trimmed := strings.TrimSpace(line)
+					if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "--") {
+						continue
+					}
+					uncommented.WriteString(line)
+					uncommented.WriteByte('\n')
+				}
+				if loc := escapeHatchPattern.FindString(uncommented.String()); loc != "" {
+					t.Errorf("%s: proof file %s contains disallowed escape hatch %q", name, pf, strings.TrimSpace(loc))
+				}
+			}
+		}
+	}
+
+	for _, pkg := range requiredPkgs {
+		if !seen[pkg] {
+			t.Errorf("missing required Phase 1 proof manifest for package %q", pkg)
+		}
+	}
+}

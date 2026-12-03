@@ -139,3 +139,41 @@ zero value as an empty heap and reports `false`.
 mutex-guarded twin, link:../heap_ts[`heap_ts`]; this package is not
 safe for concurrent use.
 
+== Formal Verification
+
+Phase 1 verification artifacts for `heap` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/heap.json[`verification/manifests/heap.json`]
+(checked against the live SHA-256 of `heap.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/heap.dfy[`verification/dafny/heap.dfy`]
+  (with link:../verification/specs/common.dfy[`common.dfy`], 23/23 verified)
+  models `Push`, `Pop`, `Peek`, `Delete`, `Fix`, `up`, and `down` (including
+  Pluto's exact `compare(data[j], data[i]) > 0` sift-up condition), proving:
+** *Heap-order invariant & global minimum:* `IsMinHeap(data)` is preserved by
+   every operation, and `Peek`/`Pop` always return an element `<=` every element
+   in the heap (`MinHeapRootIsMinAll`).
+** *Multiset refinement:* `Push(x)` adds `multiset{x}`, `Pop()` removes the
+   returned minimum, `Delete(ii)` removes `old(data[ii])`, and `Fix(ii, v)`
+   replaces `old(data[ii])` with `v`.
+** *Out-of-range safety & total termination:* out-of-range `Delete`/`Fix`
+   return `false` without mutating state or panicking; `up` and `down` carry
+   explicit termination measures (`decreases j` and `decreases n - i`).
+** *Go differential test:* `TestHeapDifferentialAgainstDafny` in
+   link:../verification/dafny/diff_test.go[`verification/dafny/diff_test.go`]
+   replays a 300-step randomized trace plus empty ops and full drain, matching
+   every return value and internal backing-slice snapshot against Pluto.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/heap_int/heap_int.go[`verification/go2lean/heap_int/`]
+  checks 10 properties (`no_panic`, `no_hang`, sorted drain, multiset
+  preservation, `Fix`/`Delete` bounds and ordering) across up to 204,204
+  exhaustive inputs with 0 counterexamples.  Ten of eleven compiled `heap`
+  methods translate as `complete`; `Heap[int].Push` translates as `partial`
+  because `go2lean` models the function-field check `hp.cmp == nil` as havoc
+  (covered by the `NewHeap[int]` wrapper and full Dafny proof).
+* *Scope & assumptions:* covers the `int` specialization under `Compare[int]`
+  with a non-nil constructed receiver on `Push` (nil/zero-value `Push` panics
+  by contract).  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

@@ -160,3 +160,41 @@ Everything else tolerates a nil list and the zero value as an empty
 list — including the set-convenience capabilities, which are total
 functions: none of them panics, on a nil list or anywhere else.
 
+== Formal Verification
+
+Phase 1 verification artifacts for `sll` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/sll.json[`verification/manifests/sll.json`]
+(checked against the live SHA-256 of `sll.go` and `capabilities.go` with zero
+`assume`/`trust`/`decreases _` escape hatches).
+
+* *Unbounded separation-logic proof (Gobra `v26.09` [`d2c5af54`] + Z3 `4.16.0` on OpenJDK `11.0.28`):*
+  link:../verification/gobra/sll/sll.gobra[`verification/gobra/sll/sll.gobra`]
+  (0 errors) verifies an `int`-specialized implementation of 14 methods
+  (`NewSll`, `IsEmpty`, `Len`, `Peek`, `InsertBeforeHead`, `Push`,
+  `InsertAfterTail`, `Pop`, `Truncate`, `Search`, `Reverse`, `Delete`, `Equal`,
+  and `Clone`), proving:
+** *Heap ownership & structural invariant:* length-parameterized acyclic list
+   segments `Seg(start, end, n)` and full representation invariant `Mem()`
+   (empty iff `head == nil && tail == nil && length == 0`; non-empty iff
+   `Seg(head, tail, length-1)` plus `tail` with `tail.next == nil`).
+** *Sequence abstraction (`Elems()`):* exact head prepend (`InsertBeforeHead`/`Push`),
+   O(1) tail append (`InsertAfterTail`), head removal with tail reset on drain
+   (`Pop`), first-match index (`Search`), first-match splice with tail repair
+   (`Delete`), in-place pointer reversal (`Reverse` == `revSeq(old(Elems()))`),
+   order-sensitive sequence equality (`Equal`), and disjoint deep copy (`Clone`).
+** *Tolerant nil/empty reads & total termination:* nil and empty receivers
+   behave as empty lists without panicking; every recursive lemma and loop
+   uses an explicit integer `decreases` measure.
+* *Go differential test:* `TestSllGobraDifferentialAgainstPluto` in
+  link:../verification/gobra/sll/diff_test.go[`verification/gobra/sll/diff_test.go`]
+  drives a 400-step fixed-seed randomized trace (plus nil-receiver checks)
+  through both the erased Go implementation of `sll.gobra` and Pluto's generic
+  `sll.NewSll[int]()`.
+* *Scope & assumptions:* verifies a non-generic `int` specialization because
+  Gobra `v26.09` does not parse Go generics (`[T any]`) or Go 1.23+
+  `range`-over-func (`iter.Seq2`, so `IterateOver`, JSON marshaling, and `Dump`
+  are outside Gobra's scope); insert-family methods assume a non-nil
+  constructed receiver (nil/zero-value inserts panic by contract).  Rerun via
+  `make -C verification gobra regressions manifests`.
+

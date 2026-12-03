@@ -94,3 +94,37 @@ rewrites with no behavioral difference:
   Java values and dispatching comparisons through `compareTo`.  Pluto's
   typed slices and comparator avoid that comparator-path boxing; no
   matched Java/Go speedup is claimed without a preserved benchmark.
+
+== Formal Verification
+
+Phase 1 verification artifacts for `shell_sort` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/shell_sort.json[`verification/manifests/shell_sort.json`]
+(checked against the live SHA-256 of `shell_sort.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/shell_sort.dfy[`verification/dafny/shell_sort.dfy`]
+  (with link:../verification/specs/common.dfy[`common.dfy`], 9/9 verified)
+  proves the exact `3h+1` gap schedule (`IsGap`, guaranteeing descending
+  `h /= 3` hits `h == 1` before terminating) and hoisted-value gapped
+  insertion pass (`HSortPass`):
+** *Sortedness:* output is non-decreasing (`SortedInt(data[..])`).
+** *Permutation preservation:* output multiset equals input multiset
+   (`multiset(data[..]) == old(multiset(data[..]))`).
+** *Bounds safety and total termination:* no out-of-bounds indexing and
+   explicit `decreases` measures on every loop.
+** *Go differential test:* `TestShellSortDifferentialAgainstDafny` in
+   link:../verification/dafny/diff_test.go[`verification/dafny/diff_test.go`]
+   runs 33 edge, adversarial, and fixed-seed randomized cases (up to `n = 125`)
+   through both the compiled Dafny model (`.NET 8.0.134`) and `shell_sort.Sort`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/shell_sort_int/shell_sort_int.go[`verification/go2lean/shell_sort_int/`]
+  translates `shell_sort.Sort[int]`, `shell[int]`, and `cmp.Compare[int]`
+  directly from Go SSA (`all complete`) and checks `no_panic`, sortedness, and
+  permutation over 2,000 random trials and 9,724 exhaustive inputs per property
+  with 0 counterexamples.
+* *Scope & assumptions:* covers the `int` specialization under standard `<`/`>`
+  ordering; Dafny uses unbounded mathematical `int` (Go `int` is 64-bit signed,
+  overflow-free on addressable slice indices); `SortFunc(data, nil)` panics by
+  contract.  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

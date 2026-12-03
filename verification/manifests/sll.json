@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "sll",
+  "phase": 1,
+  "status": "verified_phase1",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "sll/sll.go",
+      "sha256": "267cfb5db9d957a6d283fd3a63648f65a9fd235fc7b36f0adcf0d01ad5e51933"
+    },
+    {
+      "path": "sll/capabilities.go",
+      "sha256": "5ba2593f74d4904d0f57bcd26af2ffd62ee1e0f4bdfe4b187b52e622463b52a8"
+    }
+  ],
+  "covered_symbols": [
+    "NewSll",
+    "IsEmpty",
+    "Len",
+    "Peek",
+    "InsertBeforeHead",
+    "Push",
+    "InsertAfterTail",
+    "Pop",
+    "Truncate",
+    "Search",
+    "Reverse",
+    "Delete",
+    "Equal",
+    "Clone"
+  ],
+  "properties": [
+    "acyclic_list_segment_heap_ownership",
+    "head_tail_length_structural_invariant",
+    "sequence_abstraction_refinement",
+    "tolerant_nil_and_empty_reads",
+    "first_match_Delete_splice_and_tail_repair",
+    "in_place_Reverse_exact_revSeq_refinement",
+    "order_sensitive_Equal_and_disjoint_Clone",
+    "total_termination_with_explicit_integer_measures"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/sll/sll.gobra"
+      ],
+      "differential_test": "verification/gobra/sll/diff_test.go#TestSllGobraDifferentialAgainstPluto"
+    }
+  ],
+  "assumptions": [
+    "non-generic int specialization (Gobra v26.09 does not parse Go generics or iter.Seq)",
+    "non-nil constructed receiver on InsertBeforeHead/Push/InsertAfterTail (panics on nil/zero-value by contract)",
+    "iter.Seq2 IterateOver, JSON marshaling, and Dump excluded from Gobra scope"
+  ],
+  "escape_hatches": []
+}
