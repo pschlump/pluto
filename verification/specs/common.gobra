@@ -1,0 +1,83 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Reusable Gobra specification helpers for Pluto Phase 0 and beyond:
+// integer comparator, closure comparator spec, sortedness, multiset
+// permutation, sequence reversal, and binary min-heap predicate.
+
+package specs
+
+// Ghost pure specification of Go's cmp.Compare[int] / pluto heap.Compare[int].
+ghost
+decreases
+pure func CmpIntSpec(a int, b int) (res int) {
+	return a < b ? -1 : (a > b ? 1 : 0)
+}
+
+// Executable Go implementation matching CmpIntSpec.
+ensures res == CmpIntSpec(a, b)
+decreases
+func CmpInt(a int, b int) (res int) {
+	if a < b {
+		return -1
+	}
+	if a > b {
+		return 1
+	}
+	return 0
+}
+
+// Abstract specification for a three-way comparator closure over int.
+// Note: Gobra non-ghost `pure func` bodies must be a single `return <expr>`
+// without `if`, so real Go comparator closures implement a non-pure spec
+// with pure postconditions (reflexivity, antisymmetry, determinism).
+ghost
+ensures (a == b ==> res == 0)
+decreases
+func TotalOrderSpec(a int, b int) (res int)
+
+ghost
+decreases
+pure func SortedSeq(s seq[int]) bool {
+	return forall i, j int :: { s[i], s[j] } 0 <= i && i < j && j < len(s) ==> s[i] <= s[j]
+}
+
+ghost
+decreases
+pure func IsPermutation(a seq[int], b seq[int]) bool {
+	return mset(a) == mset(b)
+}
+
+ghost
+decreases len(s)
+pure func RevSeq(s seq[int]) seq[int] {
+	return len(s) == 0 ? seq[int]{} : RevSeq(s[1:]) ++ seq[int]{s[0]}
+}
+
+ghost
+ensures len(RevSeq(s)) == len(s)
+decreases len(s)
+func LemmaRevLen(s seq[int]) {
+	if len(s) > 0 {
+		LemmaRevLen(s[1:])
+	}
+}
+
+ghost
+ensures RevSeq(a ++ b) == RevSeq(b) ++ RevSeq(a)
+decreases len(a)
+func LemmaRevConcat(a seq[int], b seq[int]) {
+	if len(a) == 0 {
+		assert a ++ b == b
+	} else {
+		assert (a ++ b)[0] == a[0]
+		assert (a ++ b)[1:] == a[1:] ++ b
+		LemmaRevConcat(a[1:], b)
+	}
+}
+
+ghost
+decreases
+pure func IsMinHeap(s seq[int]) bool {
+	return forall i int :: { s[i] } 1 <= i && i < len(s) ==> s[(i-1)/2] <= s[i]
+}

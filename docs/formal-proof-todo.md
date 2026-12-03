@@ -1,6 +1,7 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: proposed research plan; no package is formally verified yet.
+Status: Phase 0 complete (`verification/results/phase0-report.md`); no production
+package has a Phase 1 CI proof manifest yet.
 
 Date: 2026-12-03 (revised from 2026-11-22)
 
@@ -394,21 +395,31 @@ represented here.
 
 ## 7. Recommended phases and acceptance criteria
 
-### Phase 0: specification and tool spike — 3–4 weeks
+### Phase 0: specification and tool spike — 3–4 weeks (complete, 2026-12-03)
 
-- [ ] Pin tool versions and create an isolated `verification/` hierarchy; do not
+- [x] Pin tool versions and create an isolated `verification/` hierarchy; do not
       add verifier runtime dependencies to Pluto's production `go.mod`.
-- [ ] Define reusable comparators, sequences, multisets, finite maps, and panic
-      conventions.
-- [ ] Run go2lean on concrete `int` instantiations of `shell_sort` and `heap`.
-- [ ] Run Gobra on a small linked-list package and on a generic/comparator spike.
-- [ ] Write one Dafny model and differential-test it against Go.
-- [ ] Record verification time, annotation lines, proof lines, unsupported
+      (`verification/tools.versions`, `verification/go.mod`, `verification/Makefile`:
+      Go `1.27.4`, `go2lean v0.1.3`, `elan 4.5.0`, Lean `4.35.0` / Lake
+      `5.0.0-src+eb6cafb`, Dafny `4.11.0` + Z3 `5.4.1` + .NET `8.0.134`, Gobra
+      `v26.09` [`d2c5af54`] + Z3 `4.16.0` + OpenJDK `11.0.28` + `sbt 2.1.2`)
+- [x] Define reusable comparators, sequences, multisets, finite maps, and panic
+      conventions. (`verification/specs/README.md`, `common.dfy`, `common.gobra`)
+- [x] Run go2lean on concrete `int` instantiations of `shell_sort` and `heap`.
+      (`verification/go2lean/shell_sort_int/`, `verification/go2lean/heap_int/`)
+- [x] Run Gobra on a small linked-list package and on a generic/comparator spike.
+      (`verification/gobra/sll/sll.gobra`, `verification/gobra/generics_spike/`)
+- [x] Write one Dafny model and differential-test it against Go.
+      (`verification/dafny/shell_sort.dfy`, `heap.dfy`, `driver.dfy`, `diff_test.go`)
+- [x] Record verification time, annotation lines, proof lines, unsupported
       constructs, trusted dependencies, and maintenance friction.
+      (`verification/results/phase0-report.md`)
 
-**Gate:** select no more than two direct-source routes. If generics require a
-large bespoke rewrite, use generated specializations or Dafny models rather
-than forking production algorithms into an unrelated verified implementation.
+**Gate (passed):** select no more than two direct-source routes (`go2lean` for
+concrete slice/array instantiations with Linux CI `bwrap` for `prove`/replay,
+and `Gobra` on non-generic specializations for pointer/heap containers) plus
+`Dafny` + Go differential testing for algorithmic reference models. See
+`verification/results/phase0-report.md` for all measured timings and tool gaps.
 
 ### Phase 1: first useful proofs — 9–12 additional weeks
 

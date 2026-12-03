@@ -1,0 +1,63 @@
+// Phase 0 capability probe 2: function-valued comparators (Pluto's NewXFunc pattern)
+// using Gobra's closure-specification mechanism (`implements` / `as`).
+package comparator_spike
+
+ghost
+ensures (a == b ==> r == 0)
+decreases
+func IntCmpSpec(a int, b int) (r int)
+
+type OrderedPair struct {
+	first  int
+	second int
+	cmp    func(int, int) int
+}
+
+pred (p *OrderedPair) Inv() {
+	acc(&p.first) && acc(&p.second) && acc(&p.cmp) &&
+	p.cmp implements IntCmpSpec
+}
+
+requires c implements IntCmpSpec
+ensures res.Inv()
+func NewOrderedPair(a int, b int, c func(int, int) int) (res *OrderedPair) {
+	p := &OrderedPair{first: a, second: b, cmp: c}
+	fold p.Inv()
+	return p
+}
+
+requires p.Inv()
+ensures p.Inv()
+func (p *OrderedPair) CompareEndpoints() (r int) {
+	unfold p.Inv()
+	r = p.cmp(p.first, p.second) as IntCmpSpec
+	fold p.Inv()
+	return r
+}
+
+func Client() {
+	c := ensures r == (a < b ? -1 : (a > b ? 1 : 0))
+		decreases
+		func f(a int, b int) (r int) {
+			if a < b {
+				return -1
+			}
+			if a > b {
+				return 1
+			}
+			return 0
+		}
+	proof c implements IntCmpSpec {
+		r = c(a, b) as f
+	}
+	p := NewOrderedPair(3, 3, c)
+	r := p.CompareEndpoints()
+	// IntCmpSpec guarantees reflexivity: equal endpoints compare 0.
+	unfold p.Inv()
+	if p.first == p.second {
+		r2 := p.cmp(p.first, p.second) as IntCmpSpec
+		assert r2 == 0
+	}
+	fold p.Inv()
+	_ = r
+}

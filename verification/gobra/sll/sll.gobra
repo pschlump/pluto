@@ -1,0 +1,427 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 0 Gobra heap-ownership and functional-correctness spike for pluto/sll
+// (specialized to int, because Gobra v26.09 does not parse Go generics).
+//
+// Proves acyclic list-segment ownership, head/tail/length structural
+// consistency, sequence abstraction, tolerant nil/empty reads, O(1) head
+// prepend & tail append, O(1) pop, O(n) search, and O(n) in-place reversal
+// with explicit integer termination measures (no `decreases _`).
+
+package sll
+
+type SllElement struct {
+	next *SllElement
+	data int
+}
+
+type Sll struct {
+	head   *SllElement
+	tail   *SllElement
+	length int
+}
+
+// Acyclic singly linked segment of exact length `n` from `start` up to
+// (and excluding) `end`. Parameterizing by `n` gives an explicit integer
+// termination measure without `decreases _`.
+pred Seg(start *SllElement, end *SllElement, n int) {
+	n >= 0 &&
+	(n == 0 ==> start == end) &&
+	(n > 0 ==> start != end && start != nil && acc(&start.data) && acc(&start.next) && Seg(start.next, end, n-1))
+}
+
+ghost
+requires Seg(start, end, n)
+ensures len(res) == n
+decreases n
+pure func segElems(start *SllElement, end *SllElement, n int) (res seq[int]) {
+	return unfolding Seg(start, end, n) in
+		(n == 0 ? seq[int]{} : seq[int]{start.data} ++ segElems(start.next, end, n-1))
+}
+
+ghost
+requires Seg(a, b, n1) && Seg(b, c, n2)
+requires c != nil ==> acc(&c.next, 1/4)
+ensures Seg(a, c, n1+n2) && segElems(a, c, n1+n2) == old(segElems(a, b, n1)) ++ old(segElems(b, c, n2))
+ensures c != nil ==> acc(&c.next, 1/4) && c.next == old(c.next)
+decreases n1
+func lemmaSegAppend(a *SllElement, b *SllElement, n1 int, c *SllElement, n2 int) {
+	unfold Seg(a, b, n1)
+	if n1 == 0 {
+		// a == b, so Seg(b, c, n2) is already Seg(a, c, n2).
+	} else {
+		lemmaSegAppend(a.next, b, n1-1, c, n2)
+		fold Seg(a, c, n1+n2)
+	}
+}
+
+ghost
+decreases len(s)
+pure func revSeq(s seq[int]) seq[int] {
+	return len(s) == 0 ? seq[int]{} : revSeq(s[1:]) ++ seq[int]{s[0]}
+}
+
+ghost
+ensures len(revSeq(s)) == len(s)
+decreases len(s)
+func lemmaRevLen(s seq[int]) {
+	if len(s) > 0 {
+		lemmaRevLen(s[1:])
+	}
+}
+
+ghost
+ensures revSeq(seq[int]{x}) == seq[int]{x}
+decreases
+func lemmaRevSingle(x int) {
+	s1 := seq[int]{x}
+	assert len(s1) == 1 && s1[0] == x && s1[1:] == seq[int]{}
+	assert revSeq(seq[int]{}) == seq[int]{}
+	assert seq[int]{} ++ s1 == s1
+}
+
+ghost
+ensures revSeq(a ++ b) == revSeq(b) ++ revSeq(a)
+decreases len(a)
+func lemmaRevConcat(a seq[int], b seq[int]) {
+	if len(a) == 0 {
+		assert a ++ b == b
+	} else {
+		assert (a ++ b)[0] == a[0]
+		assert (a ++ b)[1:] == a[1:] ++ b
+		lemmaRevConcat(a[1:], b)
+	}
+}
+
+// Full Sll representation invariant:
+//  - empty list: head == nil && tail == nil && length == 0
+//  - non-empty list: head -> ... -> tail (Seg(head, tail, length-1)), plus
+//    tail node with tail.next == nil, and length >= 1.
+// Keeping tail split out from Seg(head, tail, length-1) gives O(1)
+// InsertAfterTail without a magic wand.
+pred (ns *Sll) Mem() {
+	acc(&ns.head) && acc(&ns.tail) && acc(&ns.length) &&
+	(ns.head == nil ?
+		(ns.tail == nil && ns.length == 0) :
+		(ns.tail != nil &&
+			ns.length >= 1 &&
+			Seg(ns.head, ns.tail, ns.length-1) &&
+			acc(&ns.tail.data) && acc(&ns.tail.next) &&
+			ns.tail.next == nil))
+}
+
+ghost
+requires ns != nil ==> ns.Mem()
+decreases
+pure func (ns *Sll) Elems() seq[int] {
+	return ns == nil ? seq[int]{} :
+		unfolding ns.Mem() in
+			(ns.head == nil ? seq[int]{} : segElems(ns.head, ns.tail, ns.length-1) ++ seq[int]{ns.tail.data})
+}
+
+ensures res != nil && res.Mem() && res.Elems() == seq[int]{}
+decreases
+func NewSll() (res *Sll) {
+	res = &Sll{}
+	fold res.Mem()
+	return res
+}
+
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures res == (len(ns.Elems()) == 0)
+decreases
+func (ns *Sll) IsEmpty() (res bool) {
+	if ns == nil {
+		return true
+	}
+	unfold acc(ns.Mem(), 1/2)
+	res = ns.length == 0
+	fold acc(ns.Mem(), 1/2)
+	return res
+}
+
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures res == len(ns.Elems())
+decreases
+func (ns *Sll) Len() (res int) {
+	if ns == nil {
+		return 0
+	}
+	unfold acc(ns.Mem(), 1/2)
+	res = ns.length
+	fold acc(ns.Mem(), 1/2)
+	return res
+}
+
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures len(ns.Elems()) == 0 ==> (!ok && rv == 0)
+ensures len(ns.Elems()) > 0 ==> (ok && rv == ns.Elems()[0])
+decreases
+func (ns *Sll) Peek() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold acc(ns.Mem(), 1/2)
+	if ns.length == 0 {
+		fold acc(ns.Mem(), 1/2)
+		return 0, false
+	}
+	if ns.length == 1 {
+		unfold acc(Seg(ns.head, ns.tail, 0), 1/2)
+		rv = ns.tail.data
+		fold acc(Seg(ns.head, ns.tail, 0), 1/2)
+	} else {
+		unfold acc(Seg(ns.head, ns.tail, ns.length-1), 1/2)
+		rv = ns.head.data
+		fold acc(Seg(ns.head, ns.tail, ns.length-1), 1/2)
+	}
+	fold acc(ns.Mem(), 1/2)
+	return rv, true
+}
+
+// Mirrors sll.go:InsertBeforeHead (requires non-nil constructed receiver).
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == seq[int]{t} ++ old(ns.Elems())
+decreases
+func (ns *Sll) InsertBeforeHead(t int) {
+	unfold ns.Mem()
+	x := &SllElement{data: t}
+	if ns.head == nil {
+		ns.tail = x
+		ns.head = x
+		fold Seg(x, x, 0)
+	} else {
+		x.next = ns.head
+		ns.head = x
+		fold Seg(x, ns.tail, ns.length)
+	}
+	ns.length++
+	fold ns.Mem()
+}
+
+// Mirrors sll.go:Push.
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == seq[int]{t} ++ old(ns.Elems())
+decreases
+func (ns *Sll) Push(t int) {
+	ns.InsertBeforeHead(t)
+}
+
+// Mirrors sll.go:InsertAfterTail (O(1) via tail pointer).
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == old(ns.Elems()) ++ seq[int]{t}
+decreases
+func (ns *Sll) InsertAfterTail(t int) {
+	unfold ns.Mem()
+	x := &SllElement{data: t}
+	if ns.tail == nil {
+		ns.head = x
+		ns.tail = x
+		fold Seg(x, x, 0)
+	} else {
+		oldTail := ns.tail
+		oldTail.next = x
+		fold Seg(x, x, 0)
+		fold Seg(oldTail, x, 1)
+		lemmaSegAppend(ns.head, oldTail, ns.length-1, x, 1)
+		ns.tail = x
+	}
+	ns.length++
+	fold ns.Mem()
+}
+
+// Mirrors sll.go:Pop.
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures len(old(ns.Elems())) == 0 ==> (!ok && rv == 0 && ns.Elems() == seq[int]{})
+ensures len(old(ns.Elems())) > 0 ==> (ok && old(ns.Elems()) == seq[int]{rv} ++ ns.Elems())
+decreases
+func (ns *Sll) Pop() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return 0, false
+	}
+	if ns.length == 1 {
+		unfold Seg(ns.head, ns.tail, 0)
+		rv = ns.tail.data
+		ns.head = nil
+		ns.tail = nil
+		ns.length = 0
+		fold ns.Mem()
+		return rv, true
+	}
+	unfold Seg(ns.head, ns.tail, ns.length-1)
+	rv = ns.head.data
+	ns.head = ns.head.next
+	ns.length--
+	unfold Seg(ns.head, ns.tail, ns.length-1)
+	fold Seg(ns.head, ns.tail, ns.length-1)
+	fold ns.Mem()
+	return rv, true
+}
+
+// Mirrors sll.go:Truncate.
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == seq[int]{}
+decreases
+func (ns *Sll) Truncate() {
+	if ns == nil {
+		return
+	}
+	unfold ns.Mem()
+	ns.head = nil
+	ns.tail = nil
+	ns.length = 0
+	fold ns.Mem()
+}
+
+// Mirrors sll.go:Search (head-to-tail first-match position, or -1).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == old(ns.Elems())
+ensures found ==> (0 <= pos && pos < len(ns.Elems()) && ns.Elems()[pos] == target &&
+	(forall k int :: 0 <= k && k < pos ==> ns.Elems()[k] != target))
+ensures !found ==> (pos == -1 && (forall k int :: 0 <= k && k < len(ns.Elems()) ==> ns.Elems()[k] != target))
+decreases
+func (ns *Sll) Search(target int) (found bool, pos int) {
+	if ns == nil {
+		return false, -1
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false, -1
+	}
+
+	ghost full := segElems(ns.head, ns.tail, ns.length-1) ++ seq[int]{ns.tail.data}
+	nPrefix := ns.length - 1
+	p := ns.head
+	i := 0
+	fold Seg(ns.head, p, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant Seg(ns.head, p, i) && Seg(p, ns.tail, nPrefix-i)
+	invariant acc(&ns.tail.data) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant segElems(ns.head, p, i) ++ segElems(p, ns.tail, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant forall k int :: 0 <= k && k < i ==> full[k] != target
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(p, ns.tail, nPrefix-i)
+		if p.data == target {
+			fold Seg(p, ns.tail, nPrefix-i)
+			lemmaSegAppend(ns.head, p, i, ns.tail, nPrefix-i)
+			fold ns.Mem()
+			return true, i
+		}
+		next := p.next
+		fold Seg(next, next, 0)
+		// Hold 1/4 permission to next.next before folding Seg(p, next, 1) so
+		// Viper derives p != next (full + 1/4 > 1) and satisfies lemmaSegAppend.
+		if i+1 < nPrefix {
+			unfold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(ns.head, p, i, next, 1)
+			fold acc(Seg(next, ns.tail, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Seg(next, ns.tail, 0), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(ns.head, p, i, next, 1)
+			fold acc(Seg(next, ns.tail, 0), 1/4)
+		}
+		p = next
+		i++
+	}
+	unfold Seg(p, ns.tail, 0)
+	if ns.tail.data == target {
+		fold ns.Mem()
+		return true, i
+	}
+	fold ns.Mem()
+	return false, -1
+}
+
+// Mirrors sll.go:Reverse (in-place O(n) pointer reversal, swapping head/tail).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == revSeq(old(ns.Elems()))
+decreases
+func (ns *Sll) Reverse() {
+	if ns == nil {
+		return
+	}
+	unfold ns.Mem()
+	if ns.head == nil {
+		fold ns.Mem()
+		return
+	}
+	if ns.length == 1 {
+		unfold Seg(ns.head, ns.tail, 0)
+		fold Seg(ns.head, ns.tail, 0)
+		lemmaRevSingle(ns.tail.data)
+		fold ns.Mem()
+		return
+	}
+
+	// Recombine head->tail and tail->nil into a single null-terminated chain Seg(head, nil, length).
+	origHead := ns.head
+	origTail := ns.tail
+	totalLen := ns.length
+	ghost origElems := segElems(origHead, origTail, totalLen-1) ++ seq[int]{origTail.data}
+	fold Seg(origTail.next, nil, 0)
+	fold Seg(origTail, nil, 1)
+	lemmaSegAppend(origHead, origTail, totalLen-1, nil, 1)
+
+	// Peel off origHead first so origHead becomes the new tail with origHead.next == nil.
+	unfold Seg(origHead, nil, totalLen)
+	cp := origHead.next
+	origHead.next = nil
+	prev := origHead
+	fold Seg(prev, origHead, 0)
+	lemmaRevConcat(seq[int]{origHead.data}, segElems(cp, nil, totalLen-1))
+	lemmaRevSingle(origHead.data)
+	ghost doneLen := 0
+	ghost remLen := totalLen - 1
+	unfold Seg(cp, nil, remLen)
+	fold Seg(cp, nil, remLen)
+
+	invariant prev != nil && origHead != nil
+	invariant doneLen >= 0 && remLen >= 0 && doneLen + remLen == totalLen - 1
+	invariant acc(&origHead.data) && acc(&origHead.next) && origHead.next == nil
+	invariant Seg(prev, origHead, doneLen) && Seg(cp, nil, remLen)
+	invariant (cp == nil) == (remLen == 0)
+	invariant revSeq(segElems(cp, nil, remLen)) ++ segElems(prev, origHead, doneLen) ++ seq[int]{origHead.data} == revSeq(origElems)
+	decreases remLen
+	for cp != nil {
+		unfold Seg(cp, nil, remLen)
+		next := cp.next
+		cp.next = prev
+		lemmaRevConcat(seq[int]{cp.data}, segElems(next, nil, remLen-1))
+		lemmaRevSingle(cp.data)
+		prev = cp
+		doneLen = doneLen + 1
+		remLen = remLen - 1
+		fold Seg(prev, origHead, doneLen)
+		cp = next
+		unfold Seg(cp, nil, remLen)
+		fold Seg(cp, nil, remLen)
+	}
+	unfold Seg(cp, nil, 0)
+	lemmaRevLen(origElems)
+	ns.head = prev
+	ns.tail = origHead
+	fold ns.Mem()
+}

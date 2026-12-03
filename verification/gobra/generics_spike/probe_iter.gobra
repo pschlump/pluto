@@ -1,0 +1,17 @@
+// Phase 0 capability probe 3: Go 1.23+ range-over-func iterators.
+// Tests whether Gobra v26.09 parses/verifies func(yield func(int) bool) in range loops.
+package iter_spike
+
+func Single(x int) func(func(int) bool) {
+	return func(yield func(int) bool) {
+		yield(x)
+	}
+}
+
+func SumSingle(x int) int {
+	total := 0
+	for v := range Single(x) {
+		total += v
+	}
+	return total
+}

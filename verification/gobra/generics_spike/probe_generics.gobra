@@ -1,0 +1,11 @@
+// Phase 0 capability probe 1: Go generics (type parameters & cmp.Ordered).
+// Expected to test whether Gobra v26.09 parses/verifies Go 1.18+ type parameters.
+package genericsspike
+
+type Box[T any] struct {
+	val T
+}
+
+func Id[T any](x T) T {
+	return x
+}
