@@ -1,0 +1,48 @@
+= grep, egrep, fgrep on pluto's NFA/DFA
+
+Complete implementations of `grep` (POSIX BRE + GNU `\+ \? \|`),
+`egrep` (`grep -E`) and `fgrep` (`grep -F`), built from pluto's
+`regex_ast`, `nfa` and `dfa` packages. They exist to show
+how a parser feeds an NFA, and when to run the NFA directly versus
+converting it to a DFA (see link:../../docs/nfa-vs-dfa.md[nfa-vs-dfa]).
+
+----
+go build -o /tmp/grep ./examples/grep/grep      # also egrep, fgrep
+grep -n 'foo\|bar' file.txt
+egrep -o '[0-9]+(\.[0-9]+)?' file.txt
+fgrep -f words.txt --show-pattern file.txt
+egrep --stats --engine=nfa '(a|b)*a(a|b){14}' file.txt
+----
+
+Options: `-E -F -G -e -f -i -v -w -x -c -l -L -q -n -b -o -H -h -m -A -B -C -r -s`,
+plus `--engine=auto|nfa|dfa`, `--stats`, `--show-pattern`. Exit status
+0 = selected, 1 = none, 2 = error.
+
+== How it is put together
+
+[options="header"]
+|===
+| File | Role
+| `greplib/syntax.go` | The *parser*: BRE/ERE/fixed text to `regex_ast.Node`, with positions
+| `greplib/matcher.go` | Builds one NFA rule per pattern (the rule index says which pattern matched), picks NFA or DFA, `-i`/`-x` rewrites, `-w` search
+| `greplib/grep.go` | Options, files, recursion, context, output
+|===
+
+Two automata per pattern set: an *unanchored* one (`regex_ast.Unanchored`)
+answers "does the line match" in one pass; an *anchored* one finds
+match extents for `-o` and `-w`. `^` is an NFA/DFA start-state
+distinction and `$` a transition on the end-of-input symbol, so anchors
+cost nothing per byte.
+
+== Error positions
+
+Every pattern remembers where it came from (`-e` argument N, or file and
+line of a `-f` file), and every parse error is a `srcpos.Error`:
+
+----
+$ egrep -f pats.txt x
+egrep: pats.txt:2:3: unmatched (
+----
+
+Not supported (and explained as such): back-references and `\b \< \>`
+(they are not regular / need extra assertions).

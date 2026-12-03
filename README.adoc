@@ -7,7 +7,8 @@ ordering and equality are either the type's built-in operators or a
 caller-supplied function, never a method call through an interface.
 
 Zero external dependencies (stdlib only, including tests); no binaries
-or servers — every structure is its own package.
+or servers — every structure is its own package. The one exception is
+link:examples/[examples/]: runnable demo programs (grep, egrep, fgrep).
 
 Every structure comes with tests, checked examples, and — where sharing
 between goroutines matters — a thread-safe twin in a `_ts` directory
@@ -141,6 +142,10 @@ with an identical public API.
 | link:segment_tree_ts/[segment_tree_ts]     | Thread-safe segment tree (RWMutex, Lock+Nl* compound ops).
 | link:sparse_vector/[sparse_vector]         | Sparse vector, generic over numeric types — canonical map of nonzeros, dot/axpy for sparse elimination (§3.5).
 | link:sparse_vector_ts/[sparse_vector_ts]   | Thread-safe sparse vector (RWMutex, snapshot Each, operand-snapshot two-vector ops).
+| link:srcpos/[srcpos]                       | Source positions (file:line:col) and located errors, carried through a compiler pipeline.
+| link:regex_ast/[regex_ast]                 | Regex syntax tree with per-node source positions, plus a lexer-style pattern parser.
+| link:nfa/[nfa]                             | Thompson NFA builder (multi-rule, `^`/`$`, source-tracked states) and a zero-allocation direct simulator.
+| link:dfa/[dfa]                             | Subset construction, byte-class compression, minimization, state-limit guard, DFA runner (see docs/nfa-vs-dfa.md).
 | link:trie/[trie]                           | String-keyed R-way trie symbol table (prefix/wildcard queries, Sedgwick §5.4 TrieST).
 | link:trie_ts/[trie_ts]                     | Thread-safe R-way trie (RWMutex, snapshot iterators, Lock+Nl* compound ops).
 | link:tst/[tst]                             | String-keyed ternary search trie (memory-efficient trie, Sedgwick §5.5 TST).
