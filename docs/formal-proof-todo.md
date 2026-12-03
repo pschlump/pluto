@@ -2,7 +2,7 @@
 
 Status: proposed research plan; no package is formally verified yet.
 
-Date: 2026-11-22
+Date: 2026-12-03 (revised from 2026-11-22)
 
 ## 1. Executive summary
 
@@ -28,18 +28,24 @@ heap, and one pointer-based container, while establishing a repeatable CI and
 proof-maintenance workflow.
 
 A high-value sequential core—linear containers, union-find, heaps, sorting,
-ordered arrays, Fenwick/segment trees, substring search, and the basic graph
-traversals—is approximately **24–48 person-months** with one experienced
-verification engineer and a library maintainer available for specification
-questions. Verifying essentially the whole repository, including the `_ts`
-variants, codecs, numerical error bounds, probabilistic structures, and disk
-formats, is more plausibly **150–400 person-months**. These are planning ranges,
-not quotations; the pilot is intended to replace them with measurements.
+ordered arrays, checked integer math, ranges, Fenwick/segment trees, substring
+search, and the basic graph traversals—is approximately **24–48 person-months**
+with one experienced verification engineer and a library maintainer available
+for specification questions. Verifying essentially the whole repository,
+including the `_ts` variants, the lock-free sharded `cache`, the
+`srcpos`/`regex_ast`/`nfa`/`dfa` automata pipeline, the Guava-style collection,
+math, and statistics packages, codecs, numerical error bounds, probabilistic
+structures, and disk formats, is more plausibly **190–500 person-months**.
+These are planning ranges, not quotations; the pilot is intended to replace
+them with measurements.
 
 The strongest existing assets are the model-based randomized tests, structural
-invariant checkers, independent oracles, and optimality/correctness certificates.
-They should become the specifications and proof lemmas rather than being
-replaced by a parallel, less precise contract language.
+invariant checkers, independent oracles (including pinned Guava differential
+traces, `math/big` exact-arithmetic oracles, preserved pre-optimization
+reference implementations, and NFA-vs-DFA differential checks), and
+optimality/correctness certificates. They should become the specifications and
+proof lemmas rather than being replaced by a parallel, less precise contract
+language.
 
 ## 2. What “formally validated” must mean
 
@@ -78,21 +84,46 @@ The following claims should remain separate:
 
 ## 3. Repository baseline
 
-At the time of this plan the repository contains approximately:
+At the time of this revision the repository contains approximately:
 
-- 136 package directories with top-level Go files;
-- 102,000 production Go lines; and
-- 198,000 test Go lines.
+- **173** top-level package directories with Go files (**111** non-`_ts`
+  packages, **55** paired `_ts` twins, and **7** standalone `_ts` packages:
+  `b_tree_disk_ts`, `cuckoo_grow15_ts`, `database_disk_ts`,
+  `hash_index_disk_ts`, `lru_disk_ts`, `sharded_hash_ts`, and `stack_sll_ts`),
+  plus **5** `internal/` packages (`guava_compare`, `lzmacore`, `murmur3`,
+  `tableview`, and `testgraphs`) and the `examples/grep` demo suite;
+- **130,000** production Go lines across top-level packages (~133,400 including
+  `internal/`, ~134,700 including `examples/`); and
+- **224,000** test Go lines across top-level packages (~224,500 including
+  `internal/`).
 
-There are no proof artifacts or verification-tool dependencies in the module.
-The tests already provide several useful specification patterns:
+The module remains on Go 1.27.0 with zero external dependencies (stdlib only,
+including tests), and there are still no proof artifacts or verification-tool
+dependencies in the module. The tests already provide several useful
+specification patterns:
 
-- sequence and map models for lists, queues, hash tables, and tries;
-- sorted-slice models and permutation checks for heaps and sorting;
-- structural checks for AVL, red-black, B-tree, interval, and skip-list
-  invariants;
-- independent brute-force oracles for suffix arrays, geometry, matching, and
-  graph algorithms;
+- sequence and map models for lists, queues, hash tables, linked maps,
+  multisets, multimaps, bimaps, tables, immutable snapshots, and tries;
+- sorted-slice models and permutation checks for heaps, `min_max_pq`,
+  `ordering`, and sorting;
+- structural checks for AVL, red-black, B-tree, interval, skip-list,
+  open-addressing backward-shift table, and disjoint-range invariants;
+- independent brute-force oracles for suffix arrays, geometry, matching,
+  graph algorithms, and `cache` expiration queues;
+- pinned Guava differential traces and committed goldens
+  (`internal/guava_compare`, pinned to Guava commit
+  `36e3995499d6c3b74b1207d362fa9e19915d2589`) covering `multiset`, `multimap`,
+  `bimap`, `table`, `evicting_queue`, `min_max_pq`, `immutable`, `ranges`,
+  `range_set`, `range_map`, `cache`, `hashing`, `bloom_filter`,
+  `generic_graph`, `ordering`, `math_util`, `stats`, `intern`, and
+  `linked_hash_map`;
+- `math/big` exact-arithmetic oracles and threshold sweeps for `math_util`,
+  plus preserved pre-optimization reference implementations for `range_set`,
+  `range_map`, `stats` (introselect), `bloom_filter`, and `generic_graph`;
+- NFA-vs-DFA differential testing (`examples/grep`'s `TestEnginesAgree`) across
+  `srcpos`, `regex_ast`, `nfa`, and `dfa`;
+- mutation-tested concurrency guards for `cache`'s lock-free reads, lossless
+  buffered LRU, and expiration queues;
 - LP-duality certificates for `assignment_problem`;
 - capacity, conservation, and min-cut certificates for `maxflow`; and
 - solution and infeasibility certificates for `gauss`.
@@ -219,10 +250,13 @@ storage proofs are multi-person-month projects.
 TLA+/PlusCal with TLC is suitable for:
 
 - lock acquisition and `Nl*` calling protocols;
-- snapshot-iterator semantics;
-- multi-lock operations and lock ordering;
-- LRU/LFU/TinyLFU admission and eviction state machines;
-- sharded-table resizing and migration; and
+- snapshot-iterator semantics and live write-through view isolation;
+- multi-lock operations, lock ordering, and double-checked canonicalization
+  (`intern`);
+- LRU/LFU/TinyLFU admission and eviction state machines, plus `cache`'s
+  lock-free read path, lossless MPSC read buffer, single-flight load coalescing,
+  detached refresh, and per-shard expiration queues;
+- sharded-table resizing, cuckoo background resizing, and migration; and
 - disk write, free-list, recovery, and crash protocols.
 
 TLC normally explores finite configurations. A passing finite model is bounded
@@ -253,34 +287,44 @@ cost of later packages; difficult specifications or tool gaps can increase it.
 
 | Packages or family | Properties to prove | Preferred route | Typical effort |
 |---|---|---|---|
-| `stack`, `queue`, `bag`, `dqueue`, `queue_dll` | Sequence abstraction, order, capacity/index safety, no lost elements | go2lean for slices; Gobra for linked forms | 2–5 weeks each |
+| `stack`, `stack_sll_ts`, `queue`, `bag`, `dqueue`, `queue_dll`, `evicting_queue` | Sequence abstraction, order, capacity/index safety, ring-buffer wraparound/eviction, no lost elements | go2lean for slices/rings; Gobra for linked forms | 2–5 weeks each |
 | `sll`, `dll`, `quicklist`, `stream` | Ownership, acyclic list shape, links, sequence/map abstraction, mutation safety | Gobra | 4–10 weeks each |
 | `union_find` | Parent forest, representative consistency, partition preservation, rank bounds, termination of path halving | go2lean or Dafny, then Gobra if needed | 4–8 weeks |
-| `heap`, `priority_queue`, `multiway_pq`, `stable_pq` | Heap order, multiset preservation, min result, index maps, stable tie order | go2lean/Dafny | 4–10 weeks each |
+| `heap`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq` | Heap/min-max alternating-level order, multiset preservation, min/max result, bounded eviction, index maps, stable tie order | go2lean/Dafny | 4–10 weeks each |
 | `index_pq`, `fib_heap`, `binomial_queue` | Heap order plus inverse index map, linking/cutting, degrees/marks, amortized state | Gobra plus Dafny model | 8–24 weeks each; Fibonacci heap may take longer |
 | `shell_sort`, `heap_sort`, `merge_sort`, `quick_sort` | Sortedness, permutation preservation, stability where promised, termination, index safety | go2lean/Dafny | 4–10 weeks each; quicksort 8–14 |
-| `multiway_merge`, `string_sort` | Sorted output, input multiset, stream stability, radix invariants, termination | Dafny or go2lean | 5–12 weeks each |
+| `multiway_merge`, `string_sort`, `ordering` | Sorted output, input multiset, stream stability, radix invariants, comparator composition laws, bounded-heap top-k (`LeastOf`/`GreatestOf`), termination | Dafny or go2lean | 3–12 weeks each |
+| `hash_tab`, `hash_tab_bt`, `hash_tab_dll`, `hash_grow`, `cuckoo`, `cuckoo_grow15_ts`, `sharded_hash_ts` | Finite-map/set refinement under eq/hash agreement, backward-shift deletion reachability, single-probe `Upsert`/`UpsertFunc` panic-atomicity, cuckoo kick-chain rollback, background resize & `Scan` cursor coverage | Gobra plus TLA+ for resize/stripe protocols | 6–18 weeks each; cuckoo/sharded longer |
 | `binary_search_st`, `tree_set`, `hash_set` | Finite-map/set abstraction, ordering/rank laws, duplicate replacement, batch operations | go2lean for arrays; Gobra for composed structures | 5–12 weeks each |
+| `linked_hash_map`, `bimap`, `intern` | First-insertion list/index agreement, dual native-map vs probing-table parity, coupled forward/inverse bijection and conflict rollback, non-detaching JSON replace, double-checked concurrent first-representative canonicalization | Gobra; TLA+ for `intern` concurrency | 5–14 weeks each |
+| `multiset`, `multimap`, `table` (and `internal/tableview`) | Positive-count/non-empty-key invariants, signed-`int` count overflow safety, AVL `TreeMultiset`/`TreeTable` invariants, intrusive-linked order, dense `ArrayTable` fixed universe & `present` bitmap, transpose/live-view consistency | Gobra plus Dafny for private tables/bulk merges | 8–20 weeks each |
+| `immutable` | Defensive copy isolation across 11 collection families, read-only index publication safety, duplicate rejection vs first-occurrence collapse, shared backing-slice/group non-exposure, subview bounds | Gobra for ownership/immutability; go2lean for sorted slices | 6–14 weeks |
+| `ranges`, `range_set`, `range_map` | Endpoint order/bound algebra, discrete-domain `Canonical` & overflow-checked `ContiguousSet`, sorted pairwise-disjoint/non-empty invariant enabling binary-searched `connectedWindow` splices, exact split/coalesce/complement | go2lean or Dafny | 5–12 weeks each |
+| `set_view`, `set_util`, `map_util`, `iter_util` | Algebraic set-view membership/dedup without auxiliary sets, write-through `MutableView` predicate enforcement, odometer Cartesian / binary PowerSet early stop, `UniqueIndex`/4-way map diff, `iter.Seq`/`Seq2` composition and `iter.Pull` cleanup | go2lean/Dafny for pure logic; Gobra for live views | 2–6 weeks each |
 | `fenwick_tree`, `segment_tree`, `sparse_vector` | Indexed map abstraction, prefix/range combination, canonical nonzero representation | go2lean/Dafny | 4–8 weeks each |
-| `bitmap`, `crc` | Bit-vector semantics, index rules, polynomial/table equivalence | go2lean or Dafny with bit vectors | 3–8 weeks each |
+| `bitmap`, `crc`, `hashing` (and `internal/murmur3`) | Bit-vector semantics, index rules, polynomial/table equivalence, endian-explicit `HashCode`, chunk-independent Murmur3/SipHash/FarmHash/Fingerprint2011, `ConsistentHash` jump LCG bounds | go2lean or Dafny with bit vectors | 3–10 weeks each |
+| `math_util` | Checked/saturating signed & unsigned arithmetic and conversions, exact `RoundingMode` divide/log2/log10/sqrt (threshold tables, no irrational ties), 128-bit `Binomial` overflow soundness, Montgomery-multiplication deterministic Miller–Rabin `IsPrime` over all `uint64` | go2lean/Dafny (bit-vector/SMT) plus Rocq/Lean for primality witness completeness | 6–14 weeks |
 | `binary_tree`, `splay_tree` | BST order, parent/child ownership, node multiset, rotations and deletion | Gobra | 8–18 weeks each |
 | `avl_tree`, `rb_tree`, `interval_tree` | BST plus cached height/color/max endpoint, rotations, deletion, rank where present | Gobra with Dafny support | 10–24 weeks each |
 | `b_tree` | Node occupancy, sorted keys/children, recursive ownership, split/merge/rebalancing | Gobra/Dafny | 16–32 weeks |
 | `skip_list` | Ordered level lists, spans/ranks, tower bounds, probabilistic-height assumptions | Gobra | 12–24 weeks |
 | `trie`, `tst`, `patricia_trie` | String-keyed finite-map abstraction, path compression, pruning, prefix queries | Gobra/Dafny | 8–18 weeks each |
 | `substring` | Leftmost-match semantics, DFA/skip-table invariants, rolling-hash verification | Dafny or go2lean | KMP 5–9; Rabin–Karp 3–6; Boyer–Moore 8–16 weeks |
-| `suffix_array`, `string_sort` | Suffix permutation/order, Kasai LCP, separator correctness for LCS | Dafny | 10–20 weeks for suffix array |
+| `suffix_array` | Suffix permutation/order, Kasai LCP, separator correctness for LCS | Dafny | 10–20 weeks |
+| `srcpos`, `regex_ast`, `nfa`, `dfa` | Newline-aware source-position mapping; regex parse soundness and error location; Thompson NFA `^`/`$` boundary semantics and zero-alloc simulation; subset construction, byte-class compression, minimization preserving `Start`/`StartBOL` and lowest-rule tie-breaking, `MaxStates` guard, NFA≡DFA language equivalence | Dafny or Lean/Rocq for automata equivalence; Gobra/go2lean for parser/simulator | 12–28 weeks for the pipeline |
 | `graph`, `digraph`, `symbol_graph` | Adjacency multiset, reachability, shortest BFS paths, components, cycles, SCC, Euler certificates | Gobra for containers; Dafny for algorithms | 2–8 weeks per query after the container proof |
+| `generic_graph` | Directed/undirected `Graph`/`ValueGraph`/`Network` refinement, stable non-reused node/edge IDs, capped arena windows, per-node degree-threshold open-addressing index, lazy BFS/DFS, transitive closure, immutable snapshots, dense/Dijkstra adapters | Gobra for storage/arena ownership; Dafny for traversals/closure | 10–24 weeks |
 | `dijkstra`, `bellman_ford`, `floyd_warshall` | Path validity and minimality, relaxation invariants, negative-cycle meaning | Dafny plus verified dependencies | 8–18 weeks per algorithm family |
 | `mst`, `global_mincut`, `bipartite` | Spanning/cut/matching certificates, minimality/maximality, component changes | Dafny | 10–24 weeks each |
 | `maxflow`, `assignment_problem` | Conservation/capacity/min-cut or primal-dual certificates and construction correctness | Dafny; Gobra for the implementation | 16–36 weeks each |
 | `lzw`, `huffman`, `run_length`, `compress_z` | Bitstream grammar, encoder/decoder relation, table lockstep, malformed-input bounds | Dafny model plus direct safety proof | 8–20 weeks each |
-| `deflate`, `gzip`, `zlib`, `bzip2`, `lz4`, `xz`, `lzma`, `zstd`, `ppmd`, `ppmd8` | Format conformance, bit/Huffman/BWT/state-machine correctness, hostile-input bounds | Layered Dafny models and implementation proofs | 3–12 months per substantial codec |
+| `deflate`, `gzip`, `zlib`, `bzip2`, `lz4`, `xz`, `lzma` (and `internal/lzmacore`), `zstd`, `ppmd`, `ppmd8` | Format conformance, bit/Huffman/BWT/state-machine correctness, hostile-input bounds | Layered Dafny models and implementation proofs | 3–12 months per substantial codec |
 | `fft`, `gauss`, `geometry`, `g_lib`, `kd_tree`, `geo` | Exact arithmetic relation, then a separate IEEE-754 rounding/error and termination analysis | Dafny/Rocq plus a floating-point framework | 2–6 months each for basic bounds; robust float proofs 6–18 months |
-| `bloom`, `hyperloglog` | Deterministic state transitions and no false negatives for Bloom; probabilistic error bounds separately | Gobra/Dafny plus probability theory | 4–10 weeks deterministic; 3–12 months probabilistic |
-| `lru`, `lfu`, `tiny_lfu`, caches and shards | Map contents plus recency/frequency policy, admission/eviction, capacity, concurrent linearizability | TLA+ then Gobra/Goose | 2–6 months per family |
+| `stats` | Introselect order-statistics correctness and Hoare/`partition3` termination, Type-7 quantile interpolation, Welford online/paired merge algebra, `minFloat`/`maxFloat` NaN/±Inf parity with `math.Min`/`math.Max`, then separate IEEE-754 rounding bounds | go2lean/Dafny for selection/algebra; floating-point framework for Welford error bounds | 4–10 weeks selection/algebra; 2–6 months float bounds |
+| `bloom`, `bloom_filter`, `hyperloglog` | Deterministic state transitions, pooled `probeSink` equivalence to `hashing`, PBF1/Guava wire codecs, and no false negatives for Bloom; probabilistic error bounds separately | Gobra/Dafny plus probability theory | 4–10 weeks deterministic; 3–12 months probabilistic |
+| `lru`, `lfu`, `tiny_lfu`, `cache` | Map contents plus recency/frequency/expiration policy, admission/eviction, capacity/weight conservation; for `cache`, lock-free open-addressing reads, entry-state release/acquire, lossless MPSC read buffer, single-flight coalescing, recursive-load detection, detached refresh, and O(expired) time-ordered queues | TLA+ then Gobra/Goose | 2–6 months per family; `cache` 4–12 months |
 | `b_tree_disk_ts`, `database_disk_ts`, `hash_index_disk_ts`, `lru_disk_ts` | In-memory correctness, encoding, free lists, isolation, crash atomicity and recovery | TLA+ and Goose/Perennial | 6–18 months each |
-| `_ts` twins | Underlying invariant, lock ownership, race freedom, linearizability, iterator snapshot semantics, absence of deadlock | Gobra; TLA+ for protocols; Goose for exceptional cases | Add 50–150% to each sequential proof |
+| `_ts` twins (55 paired twins, incl. `bimap_ts`, `bloom_filter_ts`, `evicting_queue_ts`, `linked_hash_map_ts`, `min_max_pq_ts`, `multimap_ts`, `multiset_ts`, `range_map_ts`, `range_set_ts`, `table_ts`) | Underlying invariant, lock ownership, race freedom, linearizability, iterator/view snapshot semantics, absence of deadlock (single-lock discipline across two-operand ops, shared forward/inverse lock in `bimap_ts`) | Gobra; TLA+ for protocols; Goose for exceptional cases | Add 50–150% to each sequential proof |
 
 The rows are not additive estimates: proving common comparator, multiset, list,
 tree, graph, and iterator libraries once creates substantial reuse. Conversely,
@@ -292,23 +336,61 @@ represented here.
 - **Comparator-based generic code:** require antisymmetry, totality, and
   transitivity, and require equality under the comparator to agree with the
   abstract key relation. A comparison function that subtracts integers can
-  overflow; it cannot silently be assumed to implement a lawful order.
-- **Hash tables:** prove map refinement independently of hash quality. Treat the
-  hash function as deterministic for equal keys and bounded in cost. Prove the
-  actual Cuckoo displacement/rebuild termination only under explicit cycle or
-  fallback assumptions.
+  overflow; it cannot silently be assumed to implement a lawful order. This
+  applies equally to `ordering`, `ranges`, `range_set`, `range_map`,
+  `min_max_pq`, `multiset.TreeMultiset`, `table.TreeTable`, and
+  `immutable.SortedSet`/`SortedMap`.
+- **Hash tables and dual native/Func indexes:** prove map refinement
+  independently of hash quality. Treat the hash function as deterministic for
+  equal keys and bounded in cost. Prove the actual Cuckoo displacement/rebuild
+  termination only under explicit cycle or fallback assumptions. Several newer
+  packages (`multiset`, `multimap`, `table`, `linked_hash_map`, `intern`,
+  `immutable`, and `generic_graph`) maintain private linear-probing tables with
+  backward-shift deletion and Fibonacci home slots, and pair a closure-wrapped
+  native Go `map` path for natural constructors with a Func table path for
+  custom equality/hash; proofs must establish semantic parity between both
+  backings (including NaN and `±0` behavior under `==`) and verify single-probe
+  panic-atomicity (e.g., `hash_grow.UpsertFunc`).
+- **Integer overflow, checked arithmetic, and discrete domains:** prove exact
+  width-parametric bounds for `math_util`'s checked/saturating operations,
+  128-bit `Binomial` early-overflow cutoff, and Montgomery residue reduction in
+  `IsPrime`; similarly prove signed-`int` total-count overflow checks in
+  `multiset` and `multimap`, and `2^64`-size overflow reporting in
+  `ranges.ContiguousSet`.
 - **Randomized skip lists and Bloom/HyperLogLog:** separate the deterministic
-  transition theorem from distributional and expected-complexity claims.
-- **Float algorithms:** proving equality over mathematical reals is not a proof
-  about `float64`. NaN, infinities, signed zero, overflow, FMA contraction, and
-  rounding must be explicit. The documented geometry failures show why this
-  matters.
-- **Iterators and JSON:** verify them as separate layers. Range-over-func,
-  reflection, generic unmarshalling, and live-versus-snapshot behavior add
-  substantial language and specification complexity.
-- **Concurrent wrappers:** proving that a mutex is present is not enough. Specify
-  atomicity for compound methods, the lock caller owns during `Nl*` calls,
-  callback reentrancy, two-object lock ordering, and snapshot consistency.
+  transition theorem from distributional and expected-complexity claims. For
+  `bloom_filter`, also prove that the pooled allocation-free `probeSink`
+  encodes every primitive identically to `hashing.Hasher` and that Guava/PBF1
+  serialization round-trips safely on malformed streams.
+- **Float algorithms and statistics:** proving equality over mathematical reals
+  is not a proof about `float64`. NaN, infinities, signed zero, overflow, FMA
+  contraction, and rounding must be explicit. The documented geometry failures
+  and `stats`'s explicit `minFloat`/`maxFloat` NaN/±Inf handling and NaN
+  pre-scan before `QuantilesInPlace` selection show why this matters.
+- **Iterators, live views, and JSON:** verify them as separate layers.
+  Range-over-func, `iter.Pull` cleanup (`iter_util.NewPeeking`), live
+  write-through views (`set_view`, `multimap`, `table`, `internal/tableview`),
+  non-detaching in-place JSON replacement (`bimap`), reflection, generic
+  unmarshalling, and live-versus-snapshot behavior add substantial language and
+  specification complexity.
+- **Regex and automata compilation (`srcpos`, `regex_ast`, `nfa`, `dfa`):**
+  separate language-equivalence proofs (AST → Thompson NFA → subset DFA →
+  minimized DFA, including `^`/`$` boundary semantics and lowest-rule
+  tie-breaking) from informational `LiveRules`/`LivePos` metadata (excluded
+  from minimization equivalence) and resource bounds (`MaxStates` blow-up guard
+  and `{m,n}` AST cloning).
+- **Concurrent wrappers, lock-free reads, and immutable snapshots:** proving
+  that a mutex is present is not enough. Specify atomicity for compound
+  methods, the lock caller owns during `Nl*` calls, callback reentrancy,
+  two-object lock ordering (or operand-snapshot single-lock discipline),
+  shared forward/inverse locks (`bimap_ts`), double-checked read/write locking
+  (`intern`), and snapshot consistency. For `cache`, verify the release/acquire
+  entry-state protocol (`state == entryLive`), lossless MPSC read-buffer
+  draining, single-flight coalescing/cancellation, and timestamp monotonicity
+  for O(expired) queue draining. For `immutable`, `ranges`, `generic_graph`
+  snapshots, and `nfa`/`dfa` automata, verify post-construction immutability
+  (no exposed mutable backing slices) so lock-free concurrent reads follow from
+  data-race freedom.
 
 ## 7. Recommended phases and acceptance criteria
 
@@ -341,30 +423,47 @@ than forking production algorithms into an unrelated verified implementation.
 become regression tests; each package has a machine-readable proof manifest;
 and no proof uses an undocumented `trust`/`assume` escape hatch.
 
-### Phase 2: reusable sequential core — 4–8 months
+### Phase 2: reusable sequential core — 6–10 months
 
-- [ ] Linear containers and their iterators' basic sequence contracts.
-- [ ] Remaining heaps and sorting algorithms, including `index_pq`.
-- [ ] `binary_search_st`, Fenwick and segment trees, and sparse vectors.
+- [ ] Linear containers (including `evicting_queue`) and their iterators' basic
+      sequence contracts.
+- [ ] Remaining heaps and sorting/ordering packages, including `index_pq`,
+      `min_max_pq`, and `ordering`.
+- [ ] `binary_search_st`, `ranges`/`range_set`/`range_map`, Fenwick and segment
+      trees, and sparse vectors.
+- [ ] `math_util` (checked/saturating arithmetic, exact rounding, primality)
+      and `hashing` (`HashCode`, chunk-independent hashes, `ConsistentHash`).
+- [ ] Core hash tables and Guava-family maps/sets (`hash_grow`, `bimap`,
+      `linked_hash_map`, `multiset`, `multimap`, `table`, `immutable`, and
+      `set_view`/`set_util`/`map_util`/`iter_util`).
 - [ ] KMP and Rabin–Karp, then suffix array.
 - [ ] Basic graph/digraph containers, DFS/BFS/components, and topological sort.
 - [ ] Publish a proof coverage matrix and proof maintenance instructions.
 
-### Phase 3: high-value complex algorithms — 9–18 months
+### Phase 3: high-value complex algorithms — 12–22 months
 
 - [ ] AVL and red-black trees, then interval and B-trees.
 - [ ] Tries and ordered/ranked skip-list operations.
+- [ ] `generic_graph` storage/arena invariants, traversals, closure, and
+      adapters.
+- [ ] `srcpos`, `regex_ast`, `nfa`, and `dfa`: parser location soundness,
+      NFA≡DFA language equivalence, minimization, and `MaxStates` safety.
+- [ ] `stats`: introselect order-statistics and Hoare/`partition3` termination,
+      Type-7 quantiles, and algebraic Welford merge laws.
 - [ ] Dijkstra, Bellman–Ford, Floyd–Warshall, and MST certificates.
 - [ ] Max-flow/min-cut, bipartite matching, and assignment duality.
 - [ ] Huffman and LZW bitstream/table proofs, including malformed input.
 
 ### Phase 4: specialized assurance — multi-year, only by requirement
 
-- [ ] Linearizability and deadlock properties for selected `_ts` packages.
+- [ ] Linearizability, lock-free read safety, and deadlock properties for
+      `cache`, `intern`, `tiny_lfu_ts`, `sharded_hash_ts`, `cuckoo_ts`, and
+      other selected `_ts` packages.
 - [ ] Crash safety and recovery for disk-backed structures.
 - [ ] Full external codec conformance and hostile-input resource bounds.
-- [ ] Floating-point accuracy and robust geometry.
-- [ ] Probabilistic error bounds for Bloom and HyperLogLog.
+- [ ] Floating-point accuracy for `stats`, `fft`, `gauss`, and robust geometry.
+- [ ] Probabilistic error bounds for `bloom`, `bloom_filter`, and
+      `hyperloglog`.
 
 ### Ongoing maintenance
 
@@ -443,6 +542,33 @@ Pluto therefore both prevent a hash collision from becoming a false positive.
 The remaining differences are Pluto's fixed `2^31-1` prime, deterministic
 output, raw-byte strings, `-1` miss result, and empty-pattern handling.
 
+### 8.4 Guava reference harness and documented contract differences
+
+The newer Guava-inspired packages are checked by `internal/guava_compare`, an
+opt-in differential and benchmark harness pinned to Guava commit
+`36e3995499d6c3b74b1207d362fa9e19915d2589` (`make guava-bench`; normal
+`go test ./...` reads only committed golden files). As with algs4, deliberate
+contract differences are separated from defects and documented in
+`docs/packages/*.md` and `internal/guava_compare/README.md`:
+
+- **`table.ArrayTable`:** Pluto supports cell removal via a parallel `present`
+  bitmap, whereas Guava's `ArrayTable` does not support removal (`set(null)`
+  is used in matched traces).
+- **`math_util.Log10`:** Pluto's `halfPowersOf10[18]` differs by 1 from Guava's
+  table entry because Pluto compares `value > T(f)` directly instead of Guava's
+  comparison convention; both are checked against `math/big` exact arithmetic.
+- **`stats` quantiles:** Pluto uses deterministic introselect with a
+  median-of-five fallback (sub-quadratic worst case, not linear BFPRT) and
+  bit-identical NaN/±Inf handling pinned against both Guava goldens and the
+  pre-optimization reference implementation.
+- **`cache`:** Pluto uses lock-free open-addressing reads and a lossless
+  64-slot MPSC read buffer per shard, while matching Guava's shard sizing
+  (`shards*20`), per-shard LRU/weight bounds, and expiration/eviction counter
+  semantics.
+- **`srcpos`/`regex_ast`/`nfa`/`dfa`:** extracted from `github.com/pschlump/lexie`
+  rather than algs4 or Guava; cross-checked by NFA-vs-DFA differential tests in
+  `examples/grep`.
+
 ## 9. Boxing, interface dispatch, and performance evidence
 
 ### 9.1 Direct repository evidence
@@ -465,16 +591,30 @@ string field was selected because its interface conversion requires storage
 beyond a single interface data word and can allocate per comparison.
 
 The benchmark was deleted in commit `1c892cd` when stale “sibling library”
-references were removed. **No benchmark result file is present in Git history**,
-so this document records the verified experimental design but intentionally does
-not invent a speedup or allocation count. Rebuild a current standalone benchmark
-before publishing numerical claims.
+references were removed. **No benchmark result file from that binary-tree
+experiment is present in Git history**, so this document records the verified
+experimental design without inventing a speedup or allocation count. Rebuild a
+current standalone benchmark before publishing numerical claims for that
+historical comparison.
+
+For the newer Guava-inspired packages, however, matched Go (`testing.B`) and
+Java (JMH) benchmark suites **are** committed under `docs/benchmarks/` (driven
+by `internal/guava_compare` at pinned Guava commit
+`36e3995499d6c3b74b1207d362fa9e19915d2589`), alongside `docs/nfa-vs-dfa.md`
+for the automata pipeline.
 
 The current generic design is documented in the root README: ordered structures
 use built-in `<`/`>` for `cmp.Ordered` or a typed `func(a, b T) int`; elements
-are stored and returned by value. The most directly affected operations are
-comparison-heavy tree insertion/search/deletion, heap sifts, priority queues,
-and sorting. Iteration alone does not exercise comparator boxing.
+are stored and returned by value. Several newer packages (`linked_hash_map`,
+`intern`, `immutable`, `generic_graph`, and `table.ArrayTable`) also wrap a
+built-in Go `map[K]...` inside typed closures for natural constructors so
+comparable keys get native map performance without boxing. One documented
+exception exists for API compatibility: `evicting_queue.Queue.Equal` currently
+compares elements via `any(x) != any(y)` (which boxes elements and panics on
+non-comparable dynamic types; see `docs/packages/evicting_queue.md`). The most
+directly affected operations remain comparison-heavy tree
+insertion/search/deletion, heap sifts, priority queues, and sorting; iteration
+alone does not exercise comparator boxing.
 
 ### 9.2 Java/algs4 cases where the same issue arises
 
@@ -501,15 +641,22 @@ they are not properties that a correctness proof establishes.
 
 ## 10. Per-package reference-difference documentation
 
-The package READMEs are the canonical user-facing location for these details.
-Existing sections already cover `quick_sort`, `merge_sort`, `shell_sort`,
+The package READMEs and the committed per-package implementation notes under
+`docs/packages/` are the canonical locations for these details. Existing README
+sections already cover `quick_sort`, `merge_sort`, `shell_sort`,
 `multiway_merge`, `string_sort`, `substring`, `lzw`, `huffman`, `fft`,
-`geometry`, `maxflow`, `kd_tree`, and `interval_tree`. This audit adds or
-corrects the binary-tree boxing history, Rabin–Karp's current upstream status,
-the assignment-problem summary, and the binary-search symbol-table comparison.
+`geometry`, `maxflow`, `kd_tree`, and `interval_tree`; `docs/packages/*.md`
+documents invariants, test oracles, lock discipline (`docs/packages/twins.md`),
+and reference differences for every package, including the Guava-inspired
+families (`internal/guava_compare` and `docs/benchmarks/`) and the
+`srcpos`/`regex_ast`/`nfa`/`dfa` pipeline (`docs/packages/nfa_dfa.md`). This
+audit adds or corrects the binary-tree boxing history, Rabin–Karp's current
+upstream status, the assignment-problem summary, the binary-search symbol-table
+comparison, and the Guava-harness contract summary.
 
 Future ports should use a consistent README section named **“Deviations from
-the algs4 reference”** and label each item as one of:
+the algs4 reference”** (or **“Deviations from the Guava reference”** where
+applicable) and label each item as one of:
 
 - confirmed reference defect;
 - malformed-input hardening;
@@ -533,5 +680,9 @@ historical note with versions/dates instead of silently rewriting history.
 - [Perennial](https://www.chajed.io/perennial/)
 - [Dafny reference manual](https://dafny.org/latest/DafnyRef/DafnyRef)
 - [algs4 source index](https://algs4.cs.princeton.edu/code/)
+- Local per-package notes and lock discipline: `docs/packages/README.md`,
+  `docs/packages/twins.md`, `docs/packages/nfa_dfa.md`, and `docs/nfa-vs-dfa.md`.
+- Local Guava differential/benchmark harness: `internal/guava_compare/README.md`
+  and `docs/benchmarks/`.
 - Local historical benchmark: `git show 4b0e608:bench_compare/README.adoc` and
   `git show 4b0e608:bench_compare/bench_test.go`.
