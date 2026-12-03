@@ -17,20 +17,20 @@ Steady-state scan of a 2200-byte line that does not match:
 
 | pattern                                  | NFA          | DFA           |
 |------------------------------------------|--------------|---------------|
-| `lazy cat`                               | 39 us (56 MB/s) | 6.9 us (317 MB/s) |
-| `(quick\|slow) (brown\|red) (fox\|wolf)s? +jumped` | 68 us (32 MB/s) | 6.4 us (342 MB/s) |
-| `[a-z]+ing [a-z]+ed`                     | 60 us (37 MB/s) | 5.5 us (396 MB/s) |
+| `lazy cat`                               | 41 us (54 MB/s) | 5.2 us (422 MB/s) |
+| `(quick\|slow) (brown\|red) (fox\|wolf)s? +jumped` | 71 us (31 MB/s) | 5.4 us (411 MB/s) |
+| `[a-z]+ing [a-z]+ed`                     | 62 us (35 MB/s) | 5.2 us (425 MB/s) |
 
-Compile + search a single 22-byte line: NFA 12 us, DFA 469 us. The DFA
-loses by ~40x because construction + minimization is never repaid.
+Compile + search a single 22-byte line: NFA 12.6 us, DFA 482 us. The DFA
+loses by ~38x because construction + minimization is never repaid.
 
 Pathological `(a|b)*a(a|b){n}c` on a 1000-byte line (build + run):
 
 | n  | NFA     | DFA                                   |
 |----|---------|---------------------------------------|
-| 4  | 88 us   | 400 us                                |
-| 8  | 123 us  | 8.5 ms                                |
-| 12 | 165 us  | cannot be built (> 4000 states)       |
+| 4  | 91 us   | 406 us                                |
+| 8  | 128 us  | 8.6 ms                                |
+| 12 | 170 us  | cannot be built (> 4000 states)       |
 
 The NFA grows linearly with n; the minimal DFA is 2^(n+1) states.
 
