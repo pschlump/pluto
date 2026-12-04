@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "package": "quick_sort",
+  "phase": 4,
+  "status": "verified_phase4",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "quick_sort/quick_sort.go",
+      "sha256": "3c55eb3ee3c5a214341caec5f2cf7bd132fa5e9f3c95f7704bf53f05123be19b"
+    }
+  ],
+  "covered_symbols": [
+    "Sort[int]",
+    "SortFunc",
+    "sort3way",
+    "insertionSort",
+    "Partition3Way"
+  ],
+  "properties": [
+    "dutch_3way_partition_less_equal_greater_bands",
+    "median_of_3_pivot_placement",
+    "insertion_cutoff_12",
+    "sortedness",
+    "multiset_permutation_preservation",
+    "bounds_safety",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/quick_sort.dfy"
+      ],
+      "differential_test": "verification/dafny/phase4_diff_test.go#TestQuickSortDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/quick_sort_int/quick_sort_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials + 14425 exhaustive inputs per property; 0 counterexamples"
+    }
+  ],
+  "assumptions": [
+    "int specialization with standard total order",
+    "SortFunc(data, nil) panics by contract",
+    "Dafny model recurses on both partitions; Go's recurse-smaller/iterate-larger loop yields the identical permutation"
+  ],
+  "escape_hatches": []
+}

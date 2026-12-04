@@ -100,3 +100,46 @@ improvements:
   The Java example uses strings, so it does not itself demonstrate
   primitive wrapper boxing; the typed representation removes the
   interface-dispatch difference without claiming a Java speedup.
+
+== Formal Verification
+
+Phase 4 verification artifacts for `multiway_merge` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/multiway_merge.json[`verification/manifests/multiway_merge.json`]
+(checked against the live SHA-256 of `multiway_merge.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/multiway_merge.dfy[`verification/dafny/multiway_merge.dfy`]
+  (105/105 verified) models tagged elements and any number of sorted streams,
+  proving:
+** *Sortedness:* the merged output is non-decreasing.
+** *Stability:* for every key, the equal elements appear in the same order as
+  in the concatenated input — earlier streams win on ties and within-stream
+  order is kept.
+** *Permutation preservation:* the output multiset equals the concatenation of
+  all streams.
+** *Total termination.*
+** *Go differential test:* `TestMultiwayMergeDifferentialAgainstDafny` in
+   link:../verification/dafny/phase4_diff_test.go[`verification/dafny/phase4_diff_test.go`]
+   merges up to 5 streams with heavy cross-stream ties through the Dafny model
+   and `MergeKFunc`, comparing every `(key, stream, position)` triple.
+* *Direct-source search (`go2lean v0.1.3` + Lean `4.35.0`) — a documented
+  limitation:* link:../verification/go2lean/multiway_merge_int/multiway_merge_int.go[`verification/go2lean/multiway_merge_int/`]
+  reports that `MergeTwoSorted` violates the stability spec.  This finding is a
+  *model artefact, not a bug*: go2lean leaves `index_pq`'s `compare` method
+  unmodeled, so in its model the priority queue's order is arbitrary and it can
+  emit streams out of order.  Evidence: all three reported witnesses (seeds 42,
+  7, 1234) pass when run against the real Go code
+  (`TestMultiwayMergeGo2leanWitness` pins the seed-42 inputs in
+  link:../verification/regressions_test.go[`verification/regressions_test.go`]);
+  65,536 exhaustive two-stream input pairs are sorted and stable; and the Dafny
+  model above proves stability unconditionally.  go2lean's bounded search is
+  therefore *uninformative* for this property and is not counted as a pass; the
+  empty-stream contract (`MergeKEmpty`) does hold exhaustively.
+* *Scope & assumptions:* covers `int` and `Pair{Key, Tag}` specializations;
+  `MergeKFunc(nil, ...)` panics by contract; every input stream must already be
+  sorted by the same order (the documented precondition — an overflow-prone
+  subtracting comparator silently breaks it, which is why the wrappers compare
+  with `<`/`>`).  `index_pq` is scheduled for its own proof in Phase 5.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

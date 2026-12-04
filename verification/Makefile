@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–3).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–4).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -46,13 +46,21 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/quicklist.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/stream.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase3_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/quick_sort.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/heap_sort.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/multiway_merge.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/string_sort.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/ordering.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase4_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
 
 GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 stack_int queue_int evicting_queue_int bag_int \
-                quicklist_int
+                quicklist_int \
+                quick_sort_int heap_sort_int multiway_merge_int \
+                string_sort_int ordering_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \

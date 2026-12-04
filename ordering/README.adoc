@@ -13,3 +13,42 @@ Composable function-backed generic ordering without interface boxing.
 Ordering values are immutable after construction and safe for concurrent use
 when their caller-supplied comparison and key functions are safe. No `_ts` twin
 is needed.
+
+== Formal Verification
+
+Phase 4 verification artifacts for `ordering` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/ordering.json[`verification/manifests/ordering.json`]
+(checked against the live SHA-256 of `ordering.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/ordering.dfy[`verification/dafny/ordering.dfy`]
+  (32/32 verified) proves:
+** *Combinators preserve a total order:* given a lawful comparator,
+  `AllEqual`, `Reverse`, `Then`, `ByKey`, and `Lexicographical` are again lawful
+  total orders (reflexive, antisymmetric, transitive).
+** *`Min` and `Max`* return an element of the input that is `<=` (respectively
+  `>=`) every element, or `false` for an empty input.
+** *`IsOrdered` / `IsStrictlyOrdered`* agree exactly with non-decreasing
+  (respectively strictly increasing).
+** *`LeastOf` (bounded worst-first heap top-k):* the result is sorted, has
+  `min(count, n)` elements, and there is a remainder multiset such that result
+  plus remainder equals the input and *every kept element is `<=` every
+  discarded element*.  `GreatestOf` satisfies the dual property.
+** *Total termination.*
+** *Go differential test:* `TestOrderingDifferentialAgainstDafny` in
+   link:../verification/dafny/phase4_diff_test.go[`verification/dafny/phase4_diff_test.go`]
+   compares `LeastOf` and `GreatestOf` with the Dafny model for sizes 0–60 and
+   `k` in {0, 1, 3, 10, 80} (covering `k = 0`, `k < n`, `k = n`, `k > n`).
+* *Direct-source bounded search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/ordering_int/ordering_int.go[`verification/go2lean/ordering_int/`]
+  checks that `LeastOf`/`GreatestOf` agree with `SortedCopy` over 2,000 random
+  trials (11/23 mutation kills, 0 counterexamples; exhaustive search was
+  skipped because the input domain is too large).
+* *Scope & assumptions:* `Min`/`Max`/`IsOrdered`/top-k are proved over
+  sequences, whereas the Go methods consume `iter.Seq` (the iterator plumbing
+  itself is outside the model and covered by the differential test);
+  `SortedCopy` delegates to the standard library's `slices.SortStableFunc`,
+  which is not modelled; a negative top-k count panics by contract.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

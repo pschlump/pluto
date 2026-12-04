@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–3; 14 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–4; 19 verified packages).
 
 ## Isolation contract
 
@@ -33,12 +33,12 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`), CLI drivers, and Go differential tests |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 9 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`) |
+| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`), CLI drivers, and Go differential tests |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 14 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`) |
 | `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll`, plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 14 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 19 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
 | `regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`) |
+| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -61,6 +61,10 @@ make all          # run all of the above
 Any counterexample produced by `go2lean`, Dafny, or Gobra is promoted into a
 deterministic Go test in `verification/regressions_test.go` (and, if it reveals
 a defect in production code, also added to the package's own `*_test.go`).
+A counterexample that does *not* reproduce on the real Go code is recorded in
+the package manifest under `known_spurious_counterexamples` together with the
+evidence, so that a model gap is never mistaken for either a defect or a clean
+run; `manifest_test.go` carries that field through.
 Changing a verified production source file invalidates its SHA-256 in
 `verification/manifests/<pkg>.json`; re-verify all routes for that package and
 update its manifest before merging.

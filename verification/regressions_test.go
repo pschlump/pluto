@@ -21,14 +21,19 @@ import (
 	"github.com/pschlump/pluto/dqueue"
 	"github.com/pschlump/pluto/evicting_queue"
 	"github.com/pschlump/pluto/heap"
+	"github.com/pschlump/pluto/heap_sort"
 	"github.com/pschlump/pluto/merge_sort"
+	"github.com/pschlump/pluto/multiway_merge"
+	"github.com/pschlump/pluto/ordering"
 	"github.com/pschlump/pluto/queue"
 	"github.com/pschlump/pluto/queue_dll"
+	"github.com/pschlump/pluto/quick_sort"
 	"github.com/pschlump/pluto/quicklist"
 	"github.com/pschlump/pluto/shell_sort"
 	"github.com/pschlump/pluto/sll"
 	"github.com/pschlump/pluto/stack"
 	"github.com/pschlump/pluto/stream"
+	"github.com/pschlump/pluto/string_sort"
 	"github.com/pschlump/pluto/union_find"
 )
 
@@ -373,5 +378,192 @@ func TestPhase3DllQuickListStreamRegressions(t *testing.T) {
 	claimed, _, deleted := st.AutoClaim("g", "c2", 0, stream.MinID, 0)
 	if len(claimed) != 1 || claimed[0].ID != id2 || len(deleted) != 1 || deleted[0] != id1 {
 		t.Fatalf("AutoClaim mismatch: claimed=%v deleted=%v", claimed, deleted)
+	}
+}
+
+// TestPhase4SortingAndOrderingRegressions pins Phase 4 boundary witnesses:
+//   - quick_sort at the insertionSortCutoff=12 boundary and on all-equal keys;
+//   - heap_sort empty drains and mixed Insert/InsertArray reuse;
+//   - multiway_merge stream-order stability on ties and the empty-stream cases;
+//   - string_sort at insertCutoff=15, the prefix rule, and LSD's two panics;
+//   - ordering LeastOf/GreatestOf at k = 0, k = n, and k > n.
+func TestPhase4SortingAndOrderingRegressions(t *testing.T) {
+	// quick_sort: sizes straddling the cutoff 12, all-equal, organ-pipe.
+	for _, n := range []int{0, 1, 11, 12, 13, 23, 24, 25} {
+		for _, shape := range []string{"equal", "sorted", "rev", "organ"} {
+			a := make([]int, n)
+			for i := range a {
+				switch shape {
+				case "equal":
+					a[i] = 7
+				case "sorted":
+					a[i] = i
+				case "rev":
+					a[i] = n - i
+				default:
+					if i < n/2 {
+						a[i] = i
+					} else {
+						a[i] = n - i
+					}
+				}
+			}
+			quick_sort.Sort(a)
+			if !slices.IsSorted(a) {
+				t.Fatalf("quick_sort n=%d shape=%s not sorted: %v", n, shape, a)
+			}
+		}
+	}
+
+	// heap_sort: empty drain, reuse after drain, mixed Insert + InsertArray.
+	hs := heap_sort.NewHeapSort[int]()
+	if out := hs.Sort(); len(out) != 0 {
+		t.Fatalf("empty Sort = %v, want []", out)
+	}
+	hs.Insert(5)
+	hs.InsertArray([]int{3, 9})
+	hs.Insert(1)
+	if got := hs.Sort(); !slices.Equal(got, []int{1, 3, 5, 9}) {
+		t.Fatalf("mixed insert Sort = %v", got)
+	}
+	if !hs.IsEmpty() {
+		t.Fatal("sorter not empty after Sort")
+	}
+	hs.InsertArray([]int{2, 1})
+	if got := hs.SortDown(); !slices.Equal(got, []int{2, 1}) {
+		t.Fatalf("reused SortDown = %v", got)
+	}
+
+	// multiway_merge: stream-order stability on ties, nil/empty streams.
+	type pair struct{ key, tag int }
+	cmp := func(a, b pair) int { return a.key - b.key }
+	got := multiway_merge.MergeKFunc(cmp,
+		[]pair{{1, 0}, {1, 1}, {3, 2}},
+		nil,
+		[]pair{{1, 10}, {2, 11}},
+		[]pair{},
+	)
+	want := []pair{{1, 0}, {1, 1}, {1, 10}, {2, 11}, {3, 2}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("MergeKFunc stability: got %v, want %v", got, want)
+	}
+	if out := multiway_merge.MergeK[int](); out == nil || len(out) != 0 {
+		t.Fatalf("MergeK() = %#v, want empty non-nil", out)
+	}
+
+	// string_sort: at/beyond insertCutoff=15, prefix sorts first, binary-safe.
+	keys := make([]string, 0, 20)
+	for i := 0; i < 18; i++ { // 18 > 15 forces the recursive paths
+		keys = append(keys, string([]byte{'a', byte('a' + i%3)})+string(rune('a'+i%4)))
+	}
+	keys = append(keys, "a", "a", "ab", "", "\x00\xff", "\xff\x00")
+	for _, mode := range []string{"msd", "q3"} {
+		a := slices.Clone(keys)
+		if mode == "msd" {
+			string_sort.MSDSort(a)
+		} else {
+			string_sort.Quick3String(a)
+		}
+		if !slices.IsSorted(a) {
+			t.Fatalf("%s not byte-sorted: %q", mode, a)
+		}
+	}
+	if a := slices.Clone(keys); !slices.Equal(func() []string {
+		string_sort.MSDSort(a)
+		return a
+	}(), func() []string {
+		b := slices.Clone(keys)
+		string_sort.Quick3String(b)
+		return b
+	}()) {
+		t.Fatal("MSDSort and Quick3String disagree on output permutation (both should match Go byte order)")
+	}
+
+	// LSD: the two documented panics.
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("LSDSort(w = -1) should panic")
+			}
+		}()
+		string_sort.LSDSort([]string{"ab"}, -1)
+	}()
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("LSDSort with a key shorter than w should panic")
+			}
+		}()
+		string_sort.LSDSort([]string{"a", "abc"}, 2)
+	}()
+	w2 := []string{"bb", "aa", "\x00\x01", "\xff\xff"}
+	string_sort.LSDSort(w2, 2)
+	if !slices.IsSorted(w2) {
+		t.Fatalf("LSDSort w=2 not sorted: %q", w2)
+	}
+
+	// ordering: LeastOf/GreatestOf at k = 0, k = n, k > n.
+	nat := ordering.Natural[int]()
+	vals := []int{5, 1, 4, 1, 3}
+	if got := nat.LeastOf(slices.Values(vals), 0); len(got) != 0 {
+		t.Fatalf("LeastOf k=0 = %v", got)
+	}
+	if got := nat.LeastOf(slices.Values(vals), 2); !slices.Equal(got, []int{1, 1}) {
+		t.Fatalf("LeastOf k=2 = %v", got)
+	}
+	if got := nat.GreatestOf(slices.Values(vals), 99); !slices.Equal(got, []int{5, 4, 3, 1, 1}) {
+		t.Fatalf("GreatestOf k>n = %v", got)
+	}
+	if nat.IsStrictlyOrdered(slices.Values([]int{1, 2, 3})) != true || nat.IsStrictlyOrdered(slices.Values([]int{1, 1})) {
+		t.Fatal("IsStrictlyOrdered wrong")
+	}
+}
+
+// TestMultiwayMergeGo2leanWitness pins the exact input go2lean reported as a
+// counterexample to stream-order stability (Phase 4). It reproduces only in
+// go2lean's model, where index_pq.compare is an unmodeled call; on real Go the
+// merge is stable. If this test ever fails, the model finding has become real.
+//
+// The comparator MUST be written with < / > and never as a.key - b.key: the
+// witness contains MinInt64 beside MaxInt64, and a subtracting comparator
+// overflows and reports the inputs as unsorted (violating MergeKFunc's
+// documented precondition).
+func TestMultiwayMergeGo2leanWitness(t *testing.T) {
+	type pair struct{ key, tag int }
+	cmp := func(a, b pair) int {
+		if a.key < b.key {
+			return -1
+		}
+		if a.key > b.key {
+			return 1
+		}
+		return 0
+	}
+	a := []int{1062147688336549073, 2541104282491002651, 5394047589315793651, 8797659533360908600, 5854565966045740104, 8373095959049215512, 2}
+	b := []int{1, 2, 9223372036854775807, -1, 615732988165054429, 1357900131827847936, -9223372036854775808, -9223372036854775807}
+
+	sa := slices.Clone(a)
+	sb := slices.Clone(b)
+	slices.Sort(sa)
+	slices.Sort(sb)
+	pa := make([]pair, len(sa))
+	pb := make([]pair, len(sb))
+	for i, v := range sa {
+		pa[i] = pair{v, i}
+	}
+	for i, v := range sb {
+		pb[i] = pair{v, len(sa) + i}
+	}
+	merged := multiway_merge.MergeKFunc(cmp, pa, pb)
+	if len(merged) != len(pa)+len(pb) {
+		t.Fatalf("merged length %d, want %d", len(merged), len(pa)+len(pb))
+	}
+	for i := 1; i < len(merged); i++ {
+		if merged[i-1].key > merged[i].key {
+			t.Fatalf("not sorted at %d: %v", i, merged)
+		}
+		if merged[i-1].key == merged[i].key && merged[i-1].tag >= merged[i].tag {
+			t.Fatalf("stability violated at %d (equal keys out of stream order): %v", i, merged)
+		}
 	}
 }

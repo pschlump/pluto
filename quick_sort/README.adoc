@@ -100,3 +100,37 @@ already-sorted and 1,000,000 reverse-sorted ints sort correctly
 without stack-growth problems.  No correctness bugs were found in the
 algs4 `Quick3way` partitioning loop itself; the changes above are
 robustness measures, not bug fixes.
+
+== Formal Verification
+
+Phase 4 verification artifacts for `quick_sort` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/quick_sort.json[`verification/manifests/quick_sort.json`]
+(checked against the live SHA-256 of `quick_sort.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/quick_sort.dfy[`verification/dafny/quick_sort.dfy`]
+  (170/170 verified) models the exact algorithm — median-of-3 pivot placement,
+  Dijkstra Dutch-national-flag 3-way partition (`data[lo..lt-1] < v`,
+  `data[lt..gt] == v`, `data[gt+1..hi] > v`), insertion-sort cutoff of 12, and
+  the insertion sort — proving:
+** *Sortedness:* the output is non-decreasing.
+** *Permutation preservation:* the output multiset equals the input multiset.
+** *Bounds safety and total termination:* no out-of-bounds indexing; every loop
+   and recursive call carries an explicit `decreases` measure.
+** *Go differential test:* `TestQuickSortDifferentialAgainstDafny` in
+   link:../verification/dafny/phase4_diff_test.go[`verification/dafny/phase4_diff_test.go`]
+   runs edge cases and fixed-seed inputs (sizes 11–15 around the cutoff, up to
+   n = 120, heavy duplicates) through both the Dafny model and `quick_sort.Sort`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/quick_sort_int/quick_sort_int.go[`verification/go2lean/quick_sort_int/`]
+  translates `Sort[int]`, `sort3way`, and `insertionSort` as `complete` and
+  checks `no_panic`, sortedness, and permutation over 2,000 random trials and
+  14,425 exhaustive inputs per property (0 counterexamples).
+* *Scope & assumptions:* covers the `int` specialization under standard `<`/`>`;
+  `SortFunc(data, nil)` panics by contract. The Dafny model recurses into both
+  partitions, whereas the Go code recurses into the smaller side and loops on
+  the larger — the two perform the same swaps, so the result is the same
+  permutation; the O(log n) stack bound itself is *not* proved.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.
