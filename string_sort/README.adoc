@@ -132,3 +132,41 @@ the source, are:
   sorts are out of scope: keys are always raw bytes (which covers
   every Go string), and the three shipped sorts are the §5.1 classics
   the book teaches.
+
+== Formal Verification
+
+Phase 4 verification artifacts for `string_sort` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/string_sort.json[`verification/manifests/string_sort.json`]
+(checked against the live SHA-256 of `string_sort.go`, `lsd.go`, `msd.go`, and `quick3.go` with zero `assume`/`trust`
+escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/string_sort.dfy[`verification/dafny/string_sort.dfy`]
+  (867/867 verified) models keys as byte strings (so binary and UTF-8 keys are
+  both covered) and proves all three sorts:
+** *`LSDSort`:* each of the `w` key-indexed counting passes is stable and
+  composes into a sort by the first `w` bytes.
+** *`MSDSort`:* most-significant-byte-first counting with the `-1`
+  end-of-key sentinel yields Go's byte-wise string order, so a key that is a
+  prefix of another sorts first; buckets are recursed with the insertion cutoff
+  of 15.
+** *`Quick3String`:* 3-way radix quicksort with the median-of-3 pivot byte gives
+  the same byte-wise order; the equal band is recursed one byte deeper unless
+  the pivot was the end-of-key sentinel.
+** *Permutation preservation and total termination* for all three.
+** *Go differential test:* `TestStringSortDifferentialAgainstDafny` in
+   link:../verification/dafny/phase4_diff_test.go[`verification/dafny/phase4_diff_test.go`]
+   runs fixed-seed inputs of sizes 0–60 (empty keys, shared prefixes, bytes
+   `0x00` and `0xff`, sizes beyond the cutoff) through the Dafny model and all
+   three Pluto functions, comparing exact output permutations.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/string_sort_int/string_sort_int.go[`verification/go2lean/string_sort_int/`]
+  checks that `MSDSort` and `Quick3String` agree on sorted output (2,000 random
+  trials plus 12,720 exhaustive inputs, 9/14 mutation kills) and that `LSDSort`
+  on fixed-width keys agrees with `MSDSort` (2,000 random trials; exhaustive
+  search stopped at its 10-second budget after 6,737 of 25,260 inputs). 0
+  counterexamples.
+* *Scope & assumptions:* `LSDSort` requires `w >= 0` and every key at least `w`
+  bytes long (it panics otherwise, by contract).  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

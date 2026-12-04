@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "heap_sort",
+  "phase": 4,
+  "status": "verified_phase4",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "heap_sort/heap_sort.go",
+      "sha256": "928087336cd5c65a7d86f23cf90c24821f606f3b09e656c014785eefbf3a3ba1"
+    }
+  ],
+  "covered_symbols": [
+    "NewHeapSort",
+    "NewHeapSortFunc",
+    "Insert",
+    "InsertArray",
+    "Sort",
+    "SortDown",
+    "Len",
+    "IsEmpty",
+    "Truncate"
+  ],
+  "properties": [
+    "bottom_up_floyd_heapify_restores_IsMinHeap",
+    "Insert_preserves_min_heap",
+    "ascending_Sort_and_descending_SortDown_drains",
+    "exact_multiset_preservation",
+    "sorter_emptied_after_drain",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/heap_sort.dfy"
+      ],
+      "differential_test": "verification/dafny/phase4_diff_test.go#TestHeapSortDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/heap_sort_int/heap_sort_int.go"
+      ],
+      "translation_status": "all_exercised_methods_complete",
+      "bounds": "2000 random trials + 9724 exhaustive inputs per property; 0 counterexamples"
+    }
+  ],
+  "assumptions": [
+    "int specialization with Compare[int]",
+    "nil/zero-value Insert/InsertArray panic by contract",
+    "heap itself verified in Phase 1 (verification/dafny/heap.dfy)"
+  ],
+  "escape_hatches": []
+}

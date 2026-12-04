@@ -1,11 +1,14 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phases 0, 1, 2, and 3 complete (`verification/results/phase3-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 14 core
+Status: Phases 0–4 complete (`verification/results/phase4-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 19 core
 packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
 `queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`, `dll`, `quicklist`,
-`stream`) carry machine-readable proof manifests verified with zero escape
-hatches.
+`stream`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`,
+`ordering`) carry machine-readable proof manifests verified with zero escape
+hatches. One go2lean counterexample (`multiway_merge` stability) is recorded as
+a shown-spurious model artefact, not a pass — see
+`verification/manifests/multiway_merge.json`.
 
 Date: 2026-12-03 (revised from 2026-11-22)
 
@@ -451,7 +454,11 @@ A phase merges only when all of the following hold:
    assumptions.
 5. Any counterexample found becomes a regression test in
    `verification/regressions_test.go`, and any defect it exposes is fixed in
-   production code on the same branch.
+   production code on the same branch. A counterexample that does **not**
+   reproduce on the real Go code is recorded in the package manifest under
+   `known_spurious_counterexamples` with its evidence, the regression test still
+   pins its inputs, and that property is reported as *uninformative* — never as
+   a pass.
 6. The phase checklist below is ticked and this document records measured
    timings and anything learned about the tools.
 
@@ -549,14 +556,21 @@ codecs and disk stores that warrant their own phase).
     manifests, README sections, and regressions pass. See
     `verification/results/phase3-report.md`.
 
-- [ ] **Phase 4 (`verify/phase-04-sorting-and-ordering`)** — 5 packages (~1,000 LOC):
-  `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`.
-  - *Routes:* Dafny + `go2lean`.
-  - *Properties:* 3-way Dutch partition & median-of-3/cutoff termination
-    (`quick_sort`), heap-sort build/drain (`heap_sort`), stable k-way merge
-    tie-break (`multiway_merge`), LSD/MSD/Quick3string byte-order equivalence
-    (`string_sort`), comparator composition laws & bounded-heap `LeastOf`/`GreatestOf`
-    (`ordering`).
+- [x] **Phase 4 (`verify/phase-04-sorting-and-ordering`, complete 2026-12-03)** —
+  5 packages (~1,000 LOC): `quick_sort`, `heap_sort`, `multiway_merge`,
+  `string_sort`, `ordering`.
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) + `go2lean v0.1.3`.
+  - *Results:* Dafny 0 errors for all five — `quick_sort.dfy` 170/170 (15.9s),
+    `heap_sort.dfy` 22/22 (1.0s), `multiway_merge.dfy` 105/105 (1.9s),
+    `string_sort.dfy` 867/867 (49.4s), `ordering.dfy` 32/32 (1.9s),
+    `phase4_driver.dfy` 11/11; 5 Go differential tests pass. go2lean holds for
+    `quick_sort` (3/3), `heap_sort` (4/4), `string_sort` (6/6), `ordering`
+    (3/3), and `multiway_merge.MergeKEmpty`; `multiway_merge.MergeTwoSorted`
+    reports 1 counterexample that is a **model artefact** (`index_pq.compare`
+    unmodeled): all three witnesses pass on real Go, 65,536 exhaustive pairs
+    pass, and the Dafny model proves stability. It is recorded as spurious with
+    evidence, and that go2lean property is not counted as a pass. See
+    `verification/results/phase4-report.md`.
 
 - [ ] **Phase 5 (`verify/phase-05-priority-queues`)** — 5 packages (~2,600 LOC):
   `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`.

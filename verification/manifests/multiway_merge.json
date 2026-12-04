@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "package": "multiway_merge",
+  "phase": 4,
+  "status": "verified_phase4",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "multiway_merge/multiway_merge.go",
+      "sha256": "5763e51f7f48dd6989650c2e8880b058c2d7abf91b96f2a42a5c9f16c285259e"
+    }
+  ],
+  "covered_symbols": [
+    "MergeK",
+    "MergeKFunc",
+    "head"
+  ],
+  "properties": [
+    "stable_k_way_merge_via_(key,streamID)_lexicographic_tie_break",
+    "sorted_output",
+    "exact_multiset_preservation_across_streams",
+    "earlier_stream_wins_on_ties_within_stream_order_kept",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/multiway_merge.dfy"
+      ],
+      "differential_test": "verification/dafny/phase4_diff_test.go#TestMultiwayMergeDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/multiway_merge_int/multiway_merge_int.go"
+      ],
+      "translation_status": "MergeKFunc_partial: its dependency index_pq.(*IndexPQ).less calls q.compare, which go2lean left unmodeled (havoc), so the priority queue's order is unconstrained in the model",
+      "bounds": "2000 random trials per property. MergeKEmpty: holds exhaustively (7/7 mutation kills). MergeTwoSorted: NO SEARCH EVIDENCE EITHER WAY - see known_spurious_counterexamples. go2lean's own replay stage could not run (requires Linux bwrap); witnesses were replayed with plain Go tests instead."
+    }
+  ],
+  "assumptions": [
+    "int/Pair{Key,Tag} specializations",
+    "MergeKFunc(nil, ...) panics by contract",
+    "each input stream must already be sorted by the same order (documented precondition)",
+    "index_pq verified separately in Phase 5"
+  ],
+  "known_spurious_counterexamples": [
+    {
+      "id": "cx_..._mergetwosorted_specmergetwosorted_random_{s42,s7,s1234}",
+      "cause": "index_pq.(*IndexPQ).less -> q.compare is an unmodeled call in the go2lean model. Every havoc site in each witness originates in index_pq, so the model is free to emit streams out of order and the stability spec is violated at trial 0 on every seed tried.",
+      "evidence": "(1) all three witnesses replayed against pluto/multiway_merge in Go: pass (verification/regressions_test.go#TestMultiwayMergeGo2leanWitness pins the seed-42 inputs); (2) 65536 exhaustive 2-stream input pairs: all sorted and stable; (3) verification/dafny/multiway_merge.dfy proves stability unconditionally (105/105 verified).",
+      "status": "model artefact, not a defect in Pluto; go2lean bounded search is uninformative for this property until index_pq.compare is modeled"
+    }
+  ],
+  "escape_hatches": []
+}

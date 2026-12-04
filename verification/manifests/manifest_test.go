@@ -44,6 +44,17 @@ type Manifest struct {
 	Routes         []Route      `json:"routes"`
 	Assumptions    []string     `json:"assumptions"`
 	EscapeHatches  []string     `json:"escape_hatches"`
+
+	// KnownSpurious records counterexamples a bounded-search tool reported that
+	// were shown NOT to reproduce on the real Go code, with the evidence. They
+	// are recorded so a later reader does not mistake them for open defects —
+	// or mistake a silently-dropped finding for a clean run.
+	KnownSpurious []struct {
+		ID       string `json:"id"`
+		Cause    string `json:"cause"`
+		Evidence string `json:"evidence"`
+		Status   string `json:"status"`
+	} `json:"known_spurious_counterexamples,omitempty"`
 }
 
 // Disallowed undocumented proof escape hatches across Dafny, Gobra, and Lean.
@@ -62,6 +73,8 @@ func TestProofManifests(t *testing.T) {
 		"stack", "queue", "bag", "evicting_queue", "queue_dll", "dqueue",
 		// Phase 3
 		"dll", "quicklist", "stream",
+		// Phase 4
+		"quick_sort", "heap_sort", "multiway_merge", "string_sort", "ordering",
 	}
 	seen := make(map[string]bool)
 

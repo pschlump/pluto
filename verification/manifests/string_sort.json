@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "package": "string_sort",
+  "phase": 4,
+  "status": "verified_phase4",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "string_sort/string_sort.go",
+      "sha256": "851b684da0d064439fffa47c2a23273d74a2de120395a493c2c924d455f77cc8"
+    },
+    {
+      "path": "string_sort/lsd.go",
+      "sha256": "71d81c125c2e515f4f8f9812c930d9be6ced61c712837408ed2f3d72d3534777"
+    },
+    {
+      "path": "string_sort/msd.go",
+      "sha256": "d1120d2e9556e26e6526e997d3e4d2de23a82e72ba6899a4f04eafe059e06ae1"
+    },
+    {
+      "path": "string_sort/quick3.go",
+      "sha256": "468f84de53b3fdb72489cb382e273381bcb244da0e7194850a6dfd9bf5659e71"
+    }
+  ],
+  "covered_symbols": [
+    "LSDSort",
+    "MSDSort",
+    "Quick3String",
+    "byteAt",
+    "less",
+    "insertion",
+    "msdSort",
+    "q3sort",
+    "med3"
+  ],
+  "properties": [
+    "LSD_w_stable_counting_passes_least_significant_byte_first_sorted_on_first_w_bytes",
+    "MSD_-1_end_of-key_sentinel_prefix_sorts_first_byte-wise_Go_string_order",
+    "Quick3String_med3_pivot_3-way_partition_equal_band_recursion_at_d+1",
+    "insertion_cutoff_15",
+    "multiset_preservation_for_all_three",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/string_sort.dfy"
+      ],
+      "differential_test": "verification/dafny/phase4_diff_test.go#TestStringSortDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/string_sort_int/string_sort_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials; 12720 exhaustive inputs on SortAllThreeAgree; LSDFixedWidth exhaustive stopped by 10s budget after 6737 of 25260 inputs; 0 counterexamples"
+    }
+  ],
+  "assumptions": [
+    "keys modeled as byte sequences 0..255 (covers every Go string)",
+    "LSDSort requires w >= 0 and every key length >= w (panics by contract otherwise)"
+  ],
+  "escape_hatches": []
+}
