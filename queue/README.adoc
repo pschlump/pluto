@@ -130,3 +130,36 @@ long-lived queue that grows and drains repeatedly will periodically
 reallocate as the window walks off the front of the backing array — for
 stable O(1) memory across arbitrary push/pop patterns, use the
 doubly-linked-list queue in link:../dll/[`dll`] (`Enqueue`/`Pop`).
+
+== Formal Verification
+
+Phase 2 verification artifacts for `queue` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/queue.json[`verification/manifests/queue.json`]
+(checked against the live SHA-256 of `queue.go` and `capabilities.go` with zero
+`assume`/`trust` escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/queue.dfy[`verification/dafny/queue.dfy`]
+  (18/18 verified) proves `Push`, `Enqueue`, `Pop`, `Dequeue`, `Peek`, `Len`,
+  `IsEmpty`, `Truncate`, `Slice`, `Equal`, and `Clone`:
+** *FIFO sequence abstraction:* `Push`/`Enqueue` append at the tail, `Pop` and
+   `Dequeue` remove from index 0, and `Slice()` returns exact FIFO order.
+** *Order-sensitive `Equal` & independent `Clone`:* `Equal` agrees with
+   sequence equality (`data == other.data`), and `Clone` returns a fresh copy.
+** *Bounds safety & total termination:* empty `Pop`/`Dequeue`/`Peek` report
+   empty without panicking; every loop carries an explicit `decreases` measure.
+** *Go differential test:* `TestQueueDifferentialAgainstDafny` in
+   link:../verification/dafny/linear_diff_test.go[`verification/dafny/linear_diff_test.go`]
+   replays a 300-step randomized trace through both Dafny (`.NET 8.0.134`) and
+   `queue.Queue[int]`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/queue_int/queue_int.go[`verification/go2lean/queue_int/`]
+  translates all 9 exercised `queue.Queue[int]` methods as `complete` and
+  checks `no_panic`, `no_hang`, FIFO ordering, `Slice()`, and `Clone()` over
+  2,000 random trials and 9,724 exhaustive inputs (18/24 mutation kills, 0
+  counterexamples).
+* *Scope & assumptions:* covers the `int` specialization (comparable elements
+  for `Equal`) with a non-nil receiver on `Push`/`Enqueue` (nil writes panic by
+  contract); `iter.Seq2` iterators and JSON are outside Phase 2 scope.  Rerun
+  via `make -C verification dafny dafny-diff go2lean manifests`.

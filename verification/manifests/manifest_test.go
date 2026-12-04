@@ -49,13 +49,18 @@ type Manifest struct {
 // Disallowed undocumented proof escape hatches across Dafny, Gobra, and Lean.
 var escapeHatchPattern = regexp.MustCompile(`(?m)^\s*(assume\b|trusted\b|decreases\s+_\b|sorry\b|axiom\b|expect\b|\{:axiom\})`)
 
-func TestPhase1Manifests(t *testing.T) {
+func TestProofManifests(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatalf("resolve repo root: %v", err)
 	}
 
-	requiredPkgs := []string{"shell_sort", "union_find", "heap", "merge_sort", "sll"}
+	requiredPkgs := []string{
+		// Phase 1
+		"shell_sort", "union_find", "heap", "merge_sort", "sll",
+		// Phase 2
+		"stack", "queue", "bag", "evicting_queue", "queue_dll", "dqueue",
+	}
 	seen := make(map[string]bool)
 
 	entries, err := filepath.Glob("*.json")

@@ -173,3 +173,36 @@ left out, so it is also slightly faster on a single goroutine.
 copying an eager value snapshot — the deque must not be modified while
 an iterator runs.  `dqueue_ts` snapshots, so its loops may mutate the
 deque.
+
+== Formal Verification
+
+Phase 2 verification artifacts for `dqueue` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/dqueue.json[`verification/manifests/dqueue.json`]
+(checked against the live SHA-256 of `dqueue.go` and `capabilities.go` with zero
+`assume`/`trust`/`decreases _` escape hatches).
+
+* *Unbounded separation-logic proof (Gobra `v26.09` [`d2c5af54`] + Z3 `4.16.0` on OpenJDK `11.0.28`):*
+  link:../verification/gobra/dqueue/dqueue.gobra[`verification/gobra/dqueue/dqueue.gobra`]
+  (0 errors) verifies an `int`-specialized implementation of `NewDeque`,
+  `IsEmpty`, `Len`, `PushFront`, `PushBack`, `PopFront`, `PopBack`,
+  `PeekFront`, `PeekBack`, `Truncate`, `Equal`, and `Clone`, proving:
+** *Bidirectional heap ownership (`Dseg`):* acyclic doubly linked segment
+   `Dseg(head, nil, tail, tail.prev, length-1)` plus `tail` (`tail.next == nil`),
+   enforcing both `next` and `prev` pointer consistency at both ends.
+** *Double-ended sequence abstraction:* O(1) `PushFront`/`PushBack` prepend and
+   append to `Elems()`, O(1) `PopFront` repairs `head.prev = nil`, O(1)
+   `PopBack` extracts `tail.prev` via `lemmaDsegSplitLast` and sets
+   `tail.next = nil`, `Equal` checks order-sensitive equality, and `Clone`
+   builds an independent doubly linked copy.
+** *Tolerant nil/empty reads & total termination:* nil/empty reads never panic;
+   explicit integer `decreases` measures on all recursive lemmas and loops.
+* *Go differential test:* `TestDqueueGobraDifferentialAgainstPluto` in
+  link:../verification/gobra/dqueue/diff_test.go[`verification/gobra/dqueue/diff_test.go`]
+  runs a 500-step randomized trace (asserting bidirectional `prev`/`next`
+  integrity at every step) against Pluto's generic `dqueue.Deque[int]`.
+* *Scope & assumptions:* verifies a non-generic `int` specialization (Gobra
+  `v26.09` does not parse Go generics or `iter.Seq2`, so `All`/`Backward` and
+  JSON are outside Gobra scope); `PushFront`/`PushBack` assume a non-nil
+  receiver (nil writes panic by contract).  Rerun via
+  `make -C verification gobra regressions manifests`.

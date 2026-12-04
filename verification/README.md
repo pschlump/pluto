@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phase 0 & Phase 1).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–2; 11 verified packages).
 
 ## Isolation contract
 
@@ -33,12 +33,12 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phase 0 
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (`shell_sort.dfy`, `heap.dfy`, `union_find.dfy`, `merge_sort.dfy`), executable driver (`driver.dfy`), and Go differential tests (`diff_test.go`) |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for `shell_sort`, `heap`, `union_find`, and `merge_sort` |
-| `gobra/` | Full separation-logic `sll` verification (`sll/sll.gobra`, `sll/diff_test.go`) and Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable Phase 1 proof manifests (`*.json`) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`), CLI drivers (`driver.dfy`, `linear_driver.dfy`), and Go differential tests (`diff_test.go`, `linear_diff_test.go`) |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 8 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`) |
+| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, and `dqueue`, plus Go-subset probes (`generics_spike/`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 11 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
 | `regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase 0 (`phase0-report.md`) and Phase 1 (`phase1-report.md`) measurement and gate reports |
+| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run

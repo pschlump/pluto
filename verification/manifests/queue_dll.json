@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "package": "queue_dll",
+  "phase": 2,
+  "status": "verified_phase2",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "queue_dll/queue.go",
+      "sha256": "2389548d520e7e224076875ae2c5a13acfa8059204c93f296d436d172042d25f"
+    },
+    {
+      "path": "queue_dll/capabilities.go",
+      "sha256": "669eec34343dc7bdd91605f880b2adb65094b28fecebf17b3b62deef9820bb1c"
+    }
+  ],
+  "covered_symbols": [
+    "Push",
+    "Enqueue",
+    "Pop",
+    "Dequeue",
+    "Peek",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Truncate",
+    "Equal",
+    "Clone"
+  ],
+  "properties": [
+    "bidirectional_doubly_linked_segment_ownership_Dseg",
+    "prev_next_link_consistency_and_head_tail_length_invariant",
+    "fifo_sequence_abstraction",
+    "O1_tail_Push_Enqueue_and_O1_head_Pop_Dequeue_with_prev_repair",
+    "tolerant_nil_empty_reads_order_sensitive_Equal_and_disjoint_Clone",
+    "total_termination_with_explicit_integer_measures"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/queue_dll/queue_dll.gobra"
+      ],
+      "differential_test": "verification/gobra/queue_dll/diff_test.go#TestQueueDllGobraDifferentialAgainstPluto"
+    }
+  ],
+  "assumptions": [
+    "non-generic int specialization in Gobra (Gobra v26.09 does not parse Go generics or iter.Seq2)",
+    "non-nil receiver on Push/Enqueue (nil Push/Enqueue panics by contract)",
+    "iter.Seq2 All/Backward and JSON marshaling outside Phase 2 Gobra scope"
+  ],
+  "escape_hatches": []
+}

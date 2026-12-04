@@ -1,8 +1,8 @@
-name: Formal Verification (Phase 1)
+name: Formal Verification (Phases 1–2)
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'verify/**']
     paths:
       - 'verification/**'
       - 'shell_sort/**'
@@ -10,6 +10,12 @@ on:
       - 'heap/**'
       - 'merge_sort/**'
       - 'sll/**'
+      - 'stack/**'
+      - 'queue/**'
+      - 'bag/**'
+      - 'evicting_queue/**'
+      - 'queue_dll/**'
+      - 'dqueue/**'
       - '.github/workflows/verification.yml'
   pull_request:
     paths:
@@ -19,6 +25,12 @@ on:
       - 'heap/**'
       - 'merge_sort/**'
       - 'sll/**'
+      - 'stack/**'
+      - 'queue/**'
+      - 'bag/**'
+      - 'evicting_queue/**'
+      - 'queue_dll/**'
+      - 'dqueue/**'
       - '.github/workflows/verification.yml'
   workflow_dispatch:
 
@@ -34,10 +46,10 @@ jobs:
       - name: Verify Pluto root module has zero external deps
         run: |
           test ! -f go.sum
-          go test -count=1 ./shell_sort ./union_find ./heap ./merge_sort ./sll
+          go test -count=1 ./shell_sort ./union_find ./heap ./merge_sort ./sll ./stack ./queue ./bag ./evicting_queue ./queue_dll ./dqueue
       - name: Verify proof manifests (SHA-256 + no escape hatches) and regressions
         working-directory: verification
-        run: go test -v -count=1 . ./manifests ./gobra/sll
+        run: go test -v -count=1 . ./manifests ./gobra/sll ./gobra/bag ./gobra/queue_dll ./gobra/dqueue
 
   dafny:
     name: Dafny 4.11.0 Proofs & Go Differential Tests

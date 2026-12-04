@@ -1,0 +1,307 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 2 Gobra heap-ownership and functional-correctness proof for pluto/bag
+// (bag/bag.go, bag/capabilities.go; specialized to int).
+//
+// Proves acyclic singly linked segment ownership, head/tail/length structural
+// consistency, insertion-order sequence abstraction, O(1) tail Add, tolerant
+// nil/empty reads, Truncate, order-sensitive Equal, disjoint Clone, and
+// explicit integer termination measures (zero escape hatches).
+
+package bag
+
+type bagElement struct {
+	data int
+	next *bagElement
+}
+
+type Bag struct {
+	head   *bagElement
+	tail   *bagElement
+	length int
+}
+
+pred Seg(start *bagElement, end *bagElement, n int) {
+	n >= 0 &&
+	(n == 0 ==> start == end) &&
+	(n > 0 ==> start != end && start != nil && acc(&start.data) && acc(&start.next) && Seg(start.next, end, n-1))
+}
+
+ghost
+requires Seg(start, end, n)
+ensures len(res) == n
+decreases n
+pure func segElems(start *bagElement, end *bagElement, n int) (res seq[int]) {
+	return unfolding Seg(start, end, n) in
+		(n == 0 ? seq[int]{} : seq[int]{start.data} ++ segElems(start.next, end, n-1))
+}
+
+ghost
+requires Seg(a, b, n1) && Seg(b, c, n2)
+requires c != nil ==> acc(&c.next, 1/4)
+ensures Seg(a, c, n1+n2) && segElems(a, c, n1+n2) == old(segElems(a, b, n1)) ++ old(segElems(b, c, n2))
+ensures c != nil ==> acc(&c.next, 1/4) && c.next == old(c.next)
+decreases n1
+func lemmaSegAppend(a *bagElement, b *bagElement, n1 int, c *bagElement, n2 int) {
+	unfold Seg(a, b, n1)
+	if n1 == 0 {
+		// a == b
+	} else {
+		lemmaSegAppend(a.next, b, n1-1, c, n2)
+		fold Seg(a, c, n1+n2)
+	}
+}
+
+pred (b *Bag) Mem() {
+	acc(&b.head) && acc(&b.tail) && acc(&b.length) &&
+	(b.head == nil ?
+		(b.tail == nil && b.length == 0) :
+		(b.tail != nil &&
+			b.length >= 1 &&
+			Seg(b.head, b.tail, b.length-1) &&
+			acc(&b.tail.data) && acc(&b.tail.next) &&
+			b.tail.next == nil))
+}
+
+ghost
+requires b != nil ==> b.Mem()
+decreases
+pure func (b *Bag) Elems() seq[int] {
+	return b == nil ? seq[int]{} :
+		unfolding b.Mem() in
+			(b.head == nil ? seq[int]{} : segElems(b.head, b.tail, b.length-1) ++ seq[int]{b.tail.data})
+}
+
+ensures res != nil && res.Mem() && res.Elems() == seq[int]{}
+decreases
+func NewBag() (res *Bag) {
+	res = &Bag{}
+	fold res.Mem()
+	return res
+}
+
+requires b != nil ==> acc(b.Mem(), 1/2)
+ensures b != nil ==> acc(b.Mem(), 1/2)
+ensures res == (len(b.Elems()) == 0)
+decreases
+func (b *Bag) IsEmpty() (res bool) {
+	if b == nil {
+		return true
+	}
+	unfold acc(b.Mem(), 1/2)
+	res = b.length == 0
+	fold acc(b.Mem(), 1/2)
+	return res
+}
+
+requires b != nil ==> acc(b.Mem(), 1/2)
+ensures b != nil ==> acc(b.Mem(), 1/2)
+ensures res == len(b.Elems())
+decreases
+func (b *Bag) Len() (res int) {
+	if b == nil {
+		return 0
+	}
+	unfold acc(b.Mem(), 1/2)
+	res = b.length
+	fold acc(b.Mem(), 1/2)
+	return res
+}
+
+// Mirrors bag.go:Add (O(1) tail append preserving insertion order).
+requires b != nil && b.Mem()
+ensures b.Mem()
+ensures b.Elems() == old(b.Elems()) ++ seq[int]{t}
+decreases
+func (b *Bag) Add(t int) {
+	unfold b.Mem()
+	e := &bagElement{data: t}
+	if b.head == nil {
+		b.head = e
+		b.tail = e
+		fold Seg(e, e, 0)
+	} else {
+		oldTail := b.tail
+		oldTail.next = e
+		fold Seg(e, e, 0)
+		fold Seg(oldTail, e, 1)
+		lemmaSegAppend(b.head, oldTail, b.length-1, e, 1)
+		b.tail = e
+	}
+	b.length++
+	fold b.Mem()
+}
+
+// Mirrors bag.go:Truncate.
+requires b != nil ==> b.Mem()
+ensures b != nil ==> b.Mem()
+ensures b.Elems() == seq[int]{}
+decreases
+func (b *Bag) Truncate() {
+	if b == nil {
+		return
+	}
+	unfold b.Mem()
+	b.head = nil
+	b.tail = nil
+	b.length = 0
+	fold b.Mem()
+}
+
+// Mirrors bag/capabilities.go:Equal (order-sensitive sequence equality).
+requires b != nil ==> b.Mem()
+requires (other != nil && other != b) ==> other.Mem()
+ensures b != nil ==> b.Mem()
+ensures (other != nil && other != b) ==> other.Mem()
+ensures b != nil ==> b.Elems() == old(b.Elems())
+ensures (other != nil && other != b) ==> other.Elems() == old(other.Elems())
+ensures res == (b.Elems() == other.Elems())
+decreases
+func (b *Bag) Equal(other *Bag) (res bool) {
+	if b == other {
+		return true
+	}
+	if b.Len() != other.Len() {
+		return false
+	}
+	if b.Len() == 0 {
+		assert b.Elems() == seq[int]{} && other.Elems() == seq[int]{}
+		return true
+	}
+	unfold b.Mem()
+	unfold other.Mem()
+	nPrefix := b.length - 1
+	ghost aFull := segElems(b.head, b.tail, nPrefix) ++ seq[int]{b.tail.data}
+	ghost bFull := segElems(other.head, other.tail, nPrefix) ++ seq[int]{other.tail.data}
+
+	p := b.head
+	op := other.head
+	i := 0
+	fold Seg(b.head, p, 0)
+	fold Seg(other.head, op, 0)
+
+	invariant acc(&b.head) && acc(&b.tail) && acc(&b.length)
+	invariant acc(&other.head) && acc(&other.tail) && acc(&other.length)
+	invariant b.head != nil && b.tail != nil && b.length == nPrefix + 1
+	invariant other.head != nil && other.tail != nil && other.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant Seg(b.head, p, i) && Seg(p, b.tail, nPrefix-i)
+	invariant Seg(other.head, op, i) && Seg(op, other.tail, nPrefix-i)
+	invariant acc(&b.tail.data) && acc(&b.tail.next) && b.tail.next == nil
+	invariant acc(&other.tail.data) && acc(&other.tail.next) && other.tail.next == nil
+	invariant segElems(b.head, p, i) ++ segElems(p, b.tail, nPrefix-i) ++ seq[int]{b.tail.data} == aFull
+	invariant segElems(other.head, op, i) ++ segElems(op, other.tail, nPrefix-i) ++ seq[int]{other.tail.data} == bFull
+	invariant forall k int :: 0 <= k && k < i ==> aFull[k] == bFull[k]
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(p, b.tail, nPrefix-i)
+		unfold Seg(op, other.tail, nPrefix-i)
+		if p.data != op.data {
+			assert aFull[i] != bFull[i]
+			fold Seg(p, b.tail, nPrefix-i)
+			fold Seg(op, other.tail, nPrefix-i)
+			lemmaSegAppend(b.head, p, i, b.tail, nPrefix-i)
+			lemmaSegAppend(other.head, op, i, other.tail, nPrefix-i)
+			fold b.Mem()
+			fold other.Mem()
+			return false
+		}
+		pNext := p.next
+		opNext := op.next
+		fold Seg(pNext, pNext, 0)
+		fold Seg(opNext, opNext, 0)
+		if i+1 < nPrefix {
+			unfold acc(Seg(pNext, b.tail, nPrefix-i-1), 1/4)
+			fold Seg(p, pNext, 1)
+			lemmaSegAppend(b.head, p, i, pNext, 1)
+			fold acc(Seg(pNext, b.tail, nPrefix-i-1), 1/4)
+
+			unfold acc(Seg(opNext, other.tail, nPrefix-i-1), 1/4)
+			fold Seg(op, opNext, 1)
+			lemmaSegAppend(other.head, op, i, opNext, 1)
+			fold acc(Seg(opNext, other.tail, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Seg(pNext, b.tail, 0), 1/4)
+			fold Seg(p, pNext, 1)
+			lemmaSegAppend(b.head, p, i, pNext, 1)
+			fold acc(Seg(pNext, b.tail, 0), 1/4)
+
+			unfold acc(Seg(opNext, other.tail, 0), 1/4)
+			fold Seg(op, opNext, 1)
+			lemmaSegAppend(other.head, op, i, opNext, 1)
+			fold acc(Seg(opNext, other.tail, 0), 1/4)
+		}
+		p = pNext
+		op = opNext
+		i++
+	}
+	unfold Seg(p, b.tail, 0)
+	unfold Seg(op, other.tail, 0)
+	same := b.tail.data == other.tail.data
+	if same {
+		assert forall k int :: 0 <= k && k < len(aFull) ==> aFull[k] == bFull[k]
+		assert aFull == bFull
+	} else {
+		assert aFull[nPrefix] != bFull[nPrefix]
+	}
+	fold b.Mem()
+	fold other.Mem()
+	return same
+}
+
+// Mirrors bag/capabilities.go:Clone (fresh disjoint deep copy).
+requires b != nil ==> b.Mem()
+ensures b != nil ==> b.Mem()
+ensures b == nil ==> res == nil
+ensures b != nil ==> (res != nil && res.Mem() && res.Elems() == b.Elems())
+decreases
+func (b *Bag) Clone() (res *Bag) {
+	if b == nil {
+		return nil
+	}
+	out := NewBag()
+	unfold b.Mem()
+	if b.length == 0 {
+		fold b.Mem()
+		return out
+	}
+	nPrefix := b.length - 1
+	ghost full := segElems(b.head, b.tail, nPrefix) ++ seq[int]{b.tail.data}
+	p := b.head
+	i := 0
+	fold Seg(b.head, p, 0)
+
+	invariant out != nil && out.Mem()
+	invariant acc(&b.head) && acc(&b.tail) && acc(&b.length)
+	invariant b.head != nil && b.tail != nil && b.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant Seg(b.head, p, i) && Seg(p, b.tail, nPrefix-i)
+	invariant acc(&b.tail.data) && acc(&b.tail.next) && b.tail.next == nil
+	invariant segElems(b.head, p, i) ++ segElems(p, b.tail, nPrefix-i) ++ seq[int]{b.tail.data} == full
+	invariant out.Elems() == segElems(b.head, p, i)
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Seg(p, b.tail, nPrefix-i)
+		out.Add(p.data)
+		next := p.next
+		fold Seg(next, next, 0)
+		if i+1 < nPrefix {
+			unfold acc(Seg(next, b.tail, nPrefix-i-1), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(b.head, p, i, next, 1)
+			fold acc(Seg(next, b.tail, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Seg(next, b.tail, 0), 1/4)
+			fold Seg(p, next, 1)
+			lemmaSegAppend(b.head, p, i, next, 1)
+			fold acc(Seg(next, b.tail, 0), 1/4)
+		}
+		p = next
+		i++
+	}
+	unfold Seg(p, b.tail, 0)
+	out.Add(b.tail.data)
+	fold b.Mem()
+	return out
+}

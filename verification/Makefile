@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phase 0 & Phase 1).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–2).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./gobra/sll/
+	go test -v -count=1 . ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -39,29 +39,33 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/union_find.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/merge_sort.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/stack.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/queue.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/evicting_queue.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/linear_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
 
+GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
+                stack_int queue_int evicting_queue_int bag_int
+
 go2lean:
-	rm -rf "$(GO2LEAN_TMP)-shell" "$(GO2LEAN_TMP)-heap" "$(GO2LEAN_TMP)-uf" "$(GO2LEAN_TMP)-merge"
-	go2lean compile -workspace "$(GO2LEAN_TMP)-shell" -module . ./go2lean/shell_sort_int
-	go2lean props   -workspace "$(GO2LEAN_TMP)-shell" -module . -package github.com/pschlump/pluto/verification/go2lean/shell_sort_int
-	go2lean hunt    -prove=false -workspace "$(GO2LEAN_TMP)-shell" -module .
-	go2lean compile -workspace "$(GO2LEAN_TMP)-heap"  -module . ./go2lean/heap_int
-	go2lean props   -workspace "$(GO2LEAN_TMP)-heap"  -module . -package github.com/pschlump/pluto/verification/go2lean/heap_int
-	go2lean hunt    -prove=false -workspace "$(GO2LEAN_TMP)-heap"  -module .
-	go2lean compile -workspace "$(GO2LEAN_TMP)-uf"    -module . ./go2lean/union_find_int
-	go2lean props   -workspace "$(GO2LEAN_TMP)-uf"    -module . -package github.com/pschlump/pluto/verification/go2lean/union_find_int
-	go2lean hunt    -prove=false -workspace "$(GO2LEAN_TMP)-uf"    -module .
-	go2lean compile -workspace "$(GO2LEAN_TMP)-merge" -module . ./go2lean/merge_sort_int
-	go2lean props   -workspace "$(GO2LEAN_TMP)-merge" -module . -package github.com/pschlump/pluto/verification/go2lean/merge_sort_int
-	go2lean hunt    -prove=false -workspace "$(GO2LEAN_TMP)-merge" -module .
+	@for p in $(GO2LEAN_PKGS); do \
+	  ws="$(GO2LEAN_TMP)-$$p"; \
+	  rm -rf "$$ws"; \
+	  go2lean compile -workspace "$$ws" -module . "./go2lean/$$p" || exit 1; \
+	  go2lean props   -workspace "$$ws" -module . -package "github.com/pschlump/pluto/verification/go2lean/$$p" || exit 1; \
+	  go2lean hunt    -prove=false -workspace "$$ws" -module . || exit 1; \
+	done
 
 gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i specs/common.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/generics_spike/probe_comparator.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/sll/sll.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bag/bag.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/queue_dll/queue_dll.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dqueue/dqueue.gobra
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:
@@ -71,4 +75,4 @@ gobra-probes:
 	-Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/generics_spike/probe_iter.gobra
 
 clean:
-	rm -rf "$(GO2LEAN_TMP)-shell" "$(GO2LEAN_TMP)-heap" "$(GO2LEAN_TMP)-uf" "$(GO2LEAN_TMP)-merge" "$(GO2LEAN_TMP)-direct"
+	rm -rf "$(GO2LEAN_TMP)"-*

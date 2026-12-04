@@ -129,3 +129,37 @@ elements are actually compared (see above).
 `Pop` zeroes the vacated slot so the backing array does not keep popped
 elements alive, and releases the backing array entirely when the stack
 drains completely (verified by `TestStackPopZeroesSlot`).
+
+== Formal Verification
+
+Phase 2 verification artifacts for `stack` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/stack.json[`verification/manifests/stack.json`]
+(checked against the live SHA-256 of `stack.go` and `capabilities.go` with zero
+`assume`/`trust` escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/stack.dfy[`verification/dafny/stack.dfy`]
+  (19/19 verified) proves `Push`, `Pop`, `Peek`, `Len`, `IsEmpty`, `Truncate`,
+  `Slice`, `Equal`, and `Clone`:
+** *LIFO sequence abstraction:* `Push(t)` prepends `t` to `TopDown()`, `Pop()`
+   removes and returns `TopDown()[0]`, and `Slice()` equals `RevSeq(data)`.
+** *Order-sensitive `Equal` & independent `Clone`:* `Equal` agrees with
+   sequence equality (`TopDown() == other.TopDown()`), and `Clone` returns a
+   fresh independent stack.
+** *Bounds safety & total termination:* empty `Pop`/`Peek` report `(0, false)`
+   without panicking; every loop carries an explicit `decreases` measure.
+** *Go differential test:* `TestStackDifferentialAgainstDafny` in
+   link:../verification/dafny/linear_diff_test.go[`verification/dafny/linear_diff_test.go`]
+   replays a 300-step randomized trace (plus empty ops and `Clone`/`Equal`
+   checks) through both Dafny (`.NET 8.0.134`) and `stack.Stack[int]`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/stack_int/stack_int.go[`verification/go2lean/stack_int/`]
+  translates all 7 exercised `stack.Stack[int]` methods as `complete` and
+  checks `no_panic`, `no_hang`, LIFO ordering, `Slice()`, and `Clone()` over
+  2,000 random trials and 9,724 exhaustive inputs (18/24 mutation kills, 0
+  counterexamples).
+* *Scope & assumptions:* covers the `int` specialization (comparable elements
+  for `Equal`) with a non-nil receiver on `Push` (nil `Push` panics by
+  contract); `iter.Seq2` iterators and JSON are outside Phase 2 scope.  Rerun
+  via `make -C verification dafny dafny-diff go2lean manifests`.

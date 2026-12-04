@@ -15,10 +15,16 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/pschlump/pluto/bag"
+	"github.com/pschlump/pluto/dqueue"
+	"github.com/pschlump/pluto/evicting_queue"
 	"github.com/pschlump/pluto/heap"
 	"github.com/pschlump/pluto/merge_sort"
+	"github.com/pschlump/pluto/queue"
+	"github.com/pschlump/pluto/queue_dll"
 	"github.com/pschlump/pluto/shell_sort"
 	"github.com/pschlump/pluto/sll"
+	"github.com/pschlump/pluto/stack"
 	"github.com/pschlump/pluto/union_find"
 )
 
@@ -205,5 +211,92 @@ func TestSllTailDeleteAndSingleReverseRegression(t *testing.T) {
 	want := []int{9, 7, 13}
 	if !slices.Equal(l.Slice(), want) {
 		t.Fatalf("got %v, want %v", l.Slice(), want)
+	}
+}
+
+// TestEvictingQueueWrapAndFastPathRegression pins capacity-0/1 wraparound,
+// two-segment Slice materialization, rotation-independent Equal ignoring
+// capacity, and fast-path PushAll (len(values) >= capacity) parity.
+func TestEvictingQueueWrapAndFastPathRegression(t *testing.T) {
+	q0 := evicting_queue.NewQueue[int](0)
+	q0.Push(1)
+	q0.PushAll([]int{2, 3})
+	if q0.Len() != 0 || q0.RemainingCapacity() != 0 {
+		t.Fatalf("cap=0 queue retained elements: len=%d rem=%d", q0.Len(), q0.RemainingCapacity())
+	}
+
+	// Build identical logical sequence [4, 5, 6] at two different ring rotations
+	// and two different capacities, then assert Equal ignores both rotation and capacity.
+	qA := evicting_queue.NewQueue[int](3)
+	qA.PushAll([]int{1, 2, 3, 4, 5})
+	qA.Pop()
+	qA.Push(6) // wrapped ring holding [4, 5, 6] with head != 0
+
+	qB := evicting_queue.NewQueue[int](5)
+	qB.PushAll([]int{4, 5, 6}) // unwrapped ring holding [4, 5, 6] with head == 0
+
+	if !slices.Equal(qA.Slice(), []int{4, 5, 6}) || !qA.Equal(qB) || !qB.Equal(qA) {
+		t.Fatalf("wrapped vs unwrapped Equal failed: qA=%v qB=%v", qA.Slice(), qB.Slice())
+	}
+}
+
+// TestLinearContainersDrainAndBidirectionalRegression pins Phase 2 edge cases:
+// stack top-down Slice vs backing order, queue full-drain & refill, bag
+// insertion-order preservation, queue_dll single-element drain, and dqueue
+// alternating PushFront/PopBack + PushBack/PopFront.
+func TestLinearContainersDrainAndBidirectionalRegression(t *testing.T) {
+	var st stack.Stack[int]
+	st.Push(1)
+	st.Push(2)
+	st.Push(3)
+	if !slices.Equal(st.Slice(), []int{3, 2, 1}) {
+		t.Fatalf("stack Slice must be top-down: got %v", st.Slice())
+	}
+
+	var q queue.Queue[int]
+	q.Push(10)
+	if v, err := q.Dequeue(); err != nil || v != 10 {
+		t.Fatalf("queue Dequeue=%d,%v", v, err)
+	}
+	q.Enqueue(20)
+	if v, err := q.Peek(); err != nil || v != 20 {
+		t.Fatalf("queue refill Peek=%d,%v", v, err)
+	}
+
+	var b1, b2 bag.Bag[int]
+	b1.Add(1)
+	b1.Add(2)
+	b2.Add(2)
+	b2.Add(1)
+	if b1.Equal(&b2) || !slices.Equal(b1.Slice(), []int{1, 2}) {
+		t.Fatalf("bag must preserve insertion order: b1=%v b2=%v", b1.Slice(), b2.Slice())
+	}
+
+	var qd queue_dll.Queue[int]
+	qd.Push(1)
+	qd.Push(2)
+	if err := qd.Pop(); err != nil {
+		t.Fatalf("queue_dll Pop: %v", err)
+	}
+	if v, err := qd.Dequeue(); err != nil || v != 2 || !qd.IsEmpty() {
+		t.Fatalf("queue_dll drain mismatch: v=%d err=%v empty=%v", v, err, qd.IsEmpty())
+	}
+	qd.Enqueue(99)
+	if !slices.Equal(qd.Slice(), []int{99}) {
+		t.Fatalf("queue_dll refill after drain failed: %v", qd.Slice())
+	}
+
+	var dq dqueue.Deque[int]
+	dq.PushFront(2)
+	dq.PushFront(1)
+	dq.PushBack(3)
+	if v, err := dq.PopBack(); err != nil || v != 3 {
+		t.Fatalf("dqueue PopBack=%d,%v, want 3", v, err)
+	}
+	if v, err := dq.PopFront(); err != nil || v != 1 {
+		t.Fatalf("dqueue PopFront=%d,%v, want 1", v, err)
+	}
+	if v, err := dq.PopBack(); err != nil || v != 2 || !dq.IsEmpty() {
+		t.Fatalf("dqueue final PopBack=%d,%v empty=%v", v, err, dq.IsEmpty())
 	}
 }

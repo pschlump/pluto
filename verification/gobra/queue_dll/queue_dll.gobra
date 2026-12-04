@@ -1,0 +1,418 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 2 Gobra separation-logic proof for pluto/queue_dll
+// (queue_dll/queue.go, queue_dll/capabilities.go; specialized to int).
+//
+// Proves bidirectional doubly linked segment ownership Dseg(start, prev, end,
+// last, n) — verifying both `next` AND `prev` pointer consistency, head/tail/
+// length invariants, FIFO sequence abstraction, O(1) Push/Enqueue, O(1)
+// Pop/Dequeue, Peek, Truncate, Equal, and Clone with explicit integer
+// termination measures (zero escape hatches).
+
+package queue_dll
+
+type queueElement struct {
+	data int
+	prev *queueElement
+	next *queueElement
+}
+
+type Queue struct {
+	head   *queueElement
+	tail   *queueElement
+	length int
+}
+
+// Acyclic bidirectional doubly linked segment of exact length `n`:
+// starts at `start` (whose `.prev == prev`), ends just before `end`,
+// and `last` is the final node in the segment (or `prev` when `n == 0`).
+pred Dseg(start *queueElement, prev *queueElement, end *queueElement, last *queueElement, n int) {
+	n >= 0 &&
+	(n == 0 ==> start == end && last == prev) &&
+	(n > 0 ==> start != end && start != nil &&
+		acc(&start.data) && acc(&start.prev) && acc(&start.next) &&
+		start.prev == prev &&
+		Dseg(start.next, start, end, last, n-1))
+}
+
+ghost
+requires Dseg(start, prev, end, last, n)
+ensures len(res) == n
+decreases n
+pure func dsegElems(start *queueElement, prev *queueElement, end *queueElement, last *queueElement, n int) (res seq[int]) {
+	return unfolding Dseg(start, prev, end, last, n) in
+		(n == 0 ? seq[int]{} : seq[int]{start.data} ++ dsegElems(start.next, start, end, last, n-1))
+}
+
+ghost
+requires Dseg(a, prevA, b, lastAB, n1) && Dseg(b, lastAB, c, lastBC, n2)
+requires c != nil ==> acc(&c.next, 1/4)
+ensures Dseg(a, prevA, c, lastBC, n1+n2) &&
+	dsegElems(a, prevA, c, lastBC, n1+n2) == old(dsegElems(a, prevA, b, lastAB, n1)) ++ old(dsegElems(b, lastAB, c, lastBC, n2))
+ensures c != nil ==> acc(&c.next, 1/4) && c.next == old(c.next)
+decreases n1
+func lemmaDsegAppend(a *queueElement, prevA *queueElement, b *queueElement, lastAB *queueElement, n1 int, c *queueElement, lastBC *queueElement, n2 int) {
+	unfold Dseg(a, prevA, b, lastAB, n1)
+	if n1 == 0 {
+		// a == b && lastAB == prevA
+	} else {
+		lemmaDsegAppend(a.next, a, b, lastAB, n1-1, c, lastBC, n2)
+		fold Dseg(a, prevA, c, lastBC, n1+n2)
+	}
+}
+
+// Full Queue representation invariant:
+//  - empty: head == nil && tail == nil && length == 0
+//  - non-empty: tail node owned directly (tail.next == nil), and prefix
+//    Dseg(head, nil, tail, tail.prev, length-1) links head -> ... -> tail.prev -> tail
+//    bidirectionally!
+pred (q *Queue) Mem() {
+	acc(&q.head) && acc(&q.tail) && acc(&q.length) &&
+	(q.head == nil ?
+		(q.tail == nil && q.length == 0) :
+		(q.tail != nil &&
+			q.length >= 1 &&
+			acc(&q.tail.data) && acc(&q.tail.prev) && acc(&q.tail.next) &&
+			q.tail.next == nil &&
+			Dseg(q.head, nil, q.tail, q.tail.prev, q.length-1)))
+}
+
+ghost
+requires q != nil ==> q.Mem()
+decreases
+pure func (q *Queue) Elems() seq[int] {
+	return q == nil ? seq[int]{} :
+		unfolding q.Mem() in
+			(q.head == nil ? seq[int]{} : dsegElems(q.head, nil, q.tail, q.tail.prev, q.length-1) ++ seq[int]{q.tail.data})
+}
+
+ensures res != nil && res.Mem() && res.Elems() == seq[int]{}
+decreases
+func NewQueue() (res *Queue) {
+	res = &Queue{}
+	fold res.Mem()
+	return res
+}
+
+requires q != nil ==> acc(q.Mem(), 1/2)
+ensures q != nil ==> acc(q.Mem(), 1/2)
+ensures res == (len(q.Elems()) == 0)
+decreases
+func (q *Queue) IsEmpty() (res bool) {
+	if q == nil {
+		return true
+	}
+	unfold acc(q.Mem(), 1/2)
+	res = q.length == 0
+	fold acc(q.Mem(), 1/2)
+	return res
+}
+
+requires q != nil ==> acc(q.Mem(), 1/2)
+ensures q != nil ==> acc(q.Mem(), 1/2)
+ensures res == len(q.Elems())
+decreases
+func (q *Queue) Len() (res int) {
+	if q == nil {
+		return 0
+	}
+	unfold acc(q.Mem(), 1/2)
+	res = q.length
+	fold acc(q.Mem(), 1/2)
+	return res
+}
+
+// Mirrors queue_dll/queue.go:Push (O(1) tail append maintaining prev/next).
+requires q != nil && q.Mem()
+ensures q.Mem()
+ensures q.Elems() == old(q.Elems()) ++ seq[int]{t}
+decreases
+func (q *Queue) Push(t int) {
+	unfold q.Mem()
+	e := &queueElement{data: t, prev: q.tail}
+	if q.head == nil {
+		q.head = e
+		q.tail = e
+		fold Dseg(e, nil, e, nil, 0)
+	} else {
+		oldTail := q.tail
+		oldPrev := oldTail.prev
+		oldTail.next = e
+		fold Dseg(e, oldTail, e, oldTail, 0)
+		fold Dseg(oldTail, oldPrev, e, oldTail, 1)
+		lemmaDsegAppend(q.head, nil, oldTail, oldPrev, q.length-1, e, oldTail, 1)
+		q.tail = e
+	}
+	q.length++
+	fold q.Mem()
+}
+
+// Mirrors queue_dll/queue.go:Enqueue.
+requires q != nil && q.Mem()
+ensures q.Mem()
+ensures q.Elems() == old(q.Elems()) ++ seq[int]{t}
+decreases
+func (q *Queue) Enqueue(t int) {
+	q.Push(t)
+}
+
+// Mirrors queue_dll/queue.go:Peek.
+requires q != nil ==> acc(q.Mem(), 1/2)
+ensures q != nil ==> acc(q.Mem(), 1/2)
+ensures len(q.Elems()) == 0 ==> (!ok && rv == 0)
+ensures len(q.Elems()) > 0 ==> (ok && rv == q.Elems()[0])
+decreases
+func (q *Queue) Peek() (rv int, ok bool) {
+	if q == nil {
+		return 0, false
+	}
+	unfold acc(q.Mem(), 1/2)
+	if q.length == 0 {
+		fold acc(q.Mem(), 1/2)
+		return 0, false
+	}
+	if q.length == 1 {
+		unfold acc(Dseg(q.head, nil, q.tail, q.tail.prev, 0), 1/2)
+		rv = q.tail.data
+		fold acc(Dseg(q.head, nil, q.tail, q.tail.prev, 0), 1/2)
+	} else {
+		unfold acc(Dseg(q.head, nil, q.tail, q.tail.prev, q.length-1), 1/2)
+		rv = q.head.data
+		fold acc(Dseg(q.head, nil, q.tail, q.tail.prev, q.length-1), 1/2)
+	}
+	fold acc(q.Mem(), 1/2)
+	return rv, true
+}
+
+// Mirrors queue_dll/queue.go:Dequeue (O(1) head removal repairing head.prev = nil).
+requires q != nil ==> q.Mem()
+ensures q != nil ==> q.Mem()
+ensures len(old(q.Elems())) == 0 ==> (!ok && rv == 0 && q.Elems() == seq[int]{})
+ensures len(old(q.Elems())) > 0 ==> (ok && old(q.Elems()) == seq[int]{rv} ++ q.Elems())
+decreases
+func (q *Queue) Dequeue() (rv int, ok bool) {
+	if q == nil {
+		return 0, false
+	}
+	unfold q.Mem()
+	if q.length == 0 {
+		fold q.Mem()
+		return 0, false
+	}
+	if q.length == 1 {
+		unfold Dseg(q.head, nil, q.tail, q.tail.prev, 0)
+		rv = q.tail.data
+		q.head = nil
+		q.tail = nil
+		q.length = 0
+		fold q.Mem()
+		return rv, true
+	}
+	unfold Dseg(q.head, nil, q.tail, q.tail.prev, q.length-1)
+	e := q.head
+	rv = e.data
+	q.head = e.next
+	q.length--
+	if q.length == 1 {
+		unfold Dseg(q.head, e, q.tail, q.tail.prev, 0)
+		q.head.prev = nil
+		fold Dseg(q.head, nil, q.tail, nil, 0)
+	} else {
+		unfold Dseg(q.head, e, q.tail, q.tail.prev, q.length-1)
+		q.head.prev = nil
+		fold Dseg(q.head, nil, q.tail, q.tail.prev, q.length-1)
+	}
+	fold q.Mem()
+	return rv, true
+}
+
+// Mirrors queue_dll/queue.go:Pop.
+requires q != nil ==> q.Mem()
+ensures q != nil ==> q.Mem()
+ensures len(old(q.Elems())) == 0 ==> (!ok && q.Elems() == seq[int]{})
+ensures len(old(q.Elems())) > 0 ==> (ok && q.Elems() == old(q.Elems())[1:])
+decreases
+func (q *Queue) Pop() (ok bool) {
+	_, ok = q.Dequeue()
+	return ok
+}
+
+// Mirrors queue_dll/queue.go:Truncate.
+requires q != nil ==> q.Mem()
+ensures q != nil ==> q.Mem()
+ensures q.Elems() == seq[int]{}
+decreases
+func (q *Queue) Truncate() {
+	if q == nil {
+		return
+	}
+	unfold q.Mem()
+	q.head = nil
+	q.tail = nil
+	q.length = 0
+	fold q.Mem()
+}
+
+// Mirrors queue_dll/capabilities.go:Equal (order-sensitive sequence equality).
+requires q != nil ==> q.Mem()
+requires (other != nil && other != q) ==> other.Mem()
+ensures q != nil ==> q.Mem()
+ensures (other != nil && other != q) ==> other.Mem()
+ensures q != nil ==> q.Elems() == old(q.Elems())
+ensures (other != nil && other != q) ==> other.Elems() == old(other.Elems())
+ensures res == (q.Elems() == other.Elems())
+decreases
+func (q *Queue) Equal(other *Queue) (res bool) {
+	if q == other {
+		return true
+	}
+	if q.Len() != other.Len() {
+		return false
+	}
+	if q.Len() == 0 {
+		assert q.Elems() == seq[int]{} && other.Elems() == seq[int]{}
+		return true
+	}
+	unfold q.Mem()
+	unfold other.Mem()
+	nPrefix := q.length - 1
+	ghost aFull := dsegElems(q.head, nil, q.tail, q.tail.prev, nPrefix) ++ seq[int]{q.tail.data}
+	ghost bFull := dsegElems(other.head, nil, other.tail, other.tail.prev, nPrefix) ++ seq[int]{other.tail.data}
+
+	a := q.head
+	var aPrev *queueElement = nil
+	b := other.head
+	var bPrev *queueElement = nil
+	i := 0
+	fold Dseg(q.head, nil, a, aPrev, 0)
+	fold Dseg(other.head, nil, b, bPrev, 0)
+
+	invariant acc(&q.head) && acc(&q.tail) && acc(&q.length)
+	invariant acc(&other.head) && acc(&other.tail) && acc(&other.length)
+	invariant q.head != nil && q.tail != nil && q.length == nPrefix + 1
+	invariant other.head != nil && other.tail != nil && other.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&q.tail.data) && acc(&q.tail.prev) && acc(&q.tail.next) && q.tail.next == nil
+	invariant acc(&other.tail.data) && acc(&other.tail.prev) && acc(&other.tail.next) && other.tail.next == nil
+	invariant Dseg(q.head, nil, a, aPrev, i) && Dseg(a, aPrev, q.tail, q.tail.prev, nPrefix-i)
+	invariant Dseg(other.head, nil, b, bPrev, i) && Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+	invariant dsegElems(q.head, nil, a, aPrev, i) ++ dsegElems(a, aPrev, q.tail, q.tail.prev, nPrefix-i) ++ seq[int]{q.tail.data} == aFull
+	invariant dsegElems(other.head, nil, b, bPrev, i) ++ dsegElems(b, bPrev, other.tail, other.tail.prev, nPrefix-i) ++ seq[int]{other.tail.data} == bFull
+	invariant forall k int :: 0 <= k && k < i ==> aFull[k] == bFull[k]
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(a, aPrev, q.tail, q.tail.prev, nPrefix-i)
+		unfold Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+		if a.data != b.data {
+			assert aFull[i] != bFull[i]
+			fold Dseg(a, aPrev, q.tail, q.tail.prev, nPrefix-i)
+			fold Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+			lemmaDsegAppend(q.head, nil, a, aPrev, i, q.tail, q.tail.prev, nPrefix-i)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, other.tail, other.tail.prev, nPrefix-i)
+			fold q.Mem()
+			fold other.Mem()
+			return false
+		}
+		aNext := a.next
+		bNext := b.next
+		fold Dseg(aNext, a, aNext, a, 0)
+		fold Dseg(bNext, b, bNext, b, 0)
+		if i+1 < nPrefix {
+			unfold acc(Dseg(aNext, a, q.tail, q.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(a, aPrev, aNext, a, 1)
+			lemmaDsegAppend(q.head, nil, a, aPrev, i, aNext, a, 1)
+			fold acc(Dseg(aNext, a, q.tail, q.tail.prev, nPrefix-i-1), 1/4)
+
+			unfold acc(Dseg(bNext, b, other.tail, other.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(b, bPrev, bNext, b, 1)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, bNext, b, 1)
+			fold acc(Dseg(bNext, b, other.tail, other.tail.prev, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Dseg(aNext, a, q.tail, q.tail.prev, 0), 1/4)
+			fold Dseg(a, aPrev, aNext, a, 1)
+			lemmaDsegAppend(q.head, nil, a, aPrev, i, aNext, a, 1)
+			fold acc(Dseg(aNext, a, q.tail, q.tail.prev, 0), 1/4)
+
+			unfold acc(Dseg(bNext, b, other.tail, other.tail.prev, 0), 1/4)
+			fold Dseg(b, bPrev, bNext, b, 1)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, bNext, b, 1)
+			fold acc(Dseg(bNext, b, other.tail, other.tail.prev, 0), 1/4)
+		}
+		aPrev = a
+		a = aNext
+		bPrev = b
+		b = bNext
+		i++
+	}
+	unfold Dseg(a, aPrev, q.tail, q.tail.prev, 0)
+	unfold Dseg(b, bPrev, other.tail, other.tail.prev, 0)
+	same := q.tail.data == other.tail.data
+	if same {
+		assert forall k int :: 0 <= k && k < len(aFull) ==> aFull[k] == bFull[k]
+		assert aFull == bFull
+	} else {
+		assert aFull[nPrefix] != bFull[nPrefix]
+	}
+	fold q.Mem()
+	fold other.Mem()
+	return same
+}
+
+// Mirrors queue_dll/capabilities.go:Clone (fresh disjoint deep copy).
+requires q != nil ==> q.Mem()
+ensures q != nil ==> q.Mem()
+ensures q == nil ==> res == nil
+ensures q != nil ==> (res != nil && res.Mem() && res.Elems() == q.Elems())
+decreases
+func (q *Queue) Clone() (res *Queue) {
+	if q == nil {
+		return nil
+	}
+	out := NewQueue()
+	unfold q.Mem()
+	if q.length == 0 {
+		fold q.Mem()
+		return out
+	}
+	nPrefix := q.length - 1
+	ghost full := dsegElems(q.head, nil, q.tail, q.tail.prev, nPrefix) ++ seq[int]{q.tail.data}
+	p := q.head
+	var pPrev *queueElement = nil
+	i := 0
+	fold Dseg(q.head, nil, p, pPrev, 0)
+
+	invariant out != nil && out.Mem()
+	invariant acc(&q.head) && acc(&q.tail) && acc(&q.length)
+	invariant q.head != nil && q.tail != nil && q.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&q.tail.data) && acc(&q.tail.prev) && acc(&q.tail.next) && q.tail.next == nil
+	invariant Dseg(q.head, nil, p, pPrev, i) && Dseg(p, pPrev, q.tail, q.tail.prev, nPrefix-i)
+	invariant dsegElems(q.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, q.tail, q.tail.prev, nPrefix-i) ++ seq[int]{q.tail.data} == full
+	invariant out.Elems() == dsegElems(q.head, nil, p, pPrev, i)
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(p, pPrev, q.tail, q.tail.prev, nPrefix-i)
+		out.Push(p.data)
+		next := p.next
+		fold Dseg(next, p, next, p, 0)
+		if i+1 < nPrefix {
+			unfold acc(Dseg(next, p, q.tail, q.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(q.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, q.tail, q.tail.prev, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Dseg(next, p, q.tail, q.tail.prev, 0), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(q.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, q.tail, q.tail.prev, 0), 1/4)
+		}
+		pPrev = p
+		p = next
+		i++
+	}
+	unfold Dseg(p, pPrev, q.tail, q.tail.prev, 0)
+	out.Push(q.tail.data)
+	fold q.Mem()
+	return out
+}
