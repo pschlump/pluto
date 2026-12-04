@@ -165,3 +165,41 @@ every step — and `checkInvariants` verifies the structural contracts
 (entries strictly ascending, PELs owned by registered consumers,
 `Pending` agreement). Benchmarks cover the request note's targets: 1M
 adds, ranges over a 1M-entry stream, and AutoClaim over 100k pending.
+
+== Formal Verification
+
+Phase 3 verification artifacts for `stream` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/stream.json[`verification/manifests/stream.json`]
+(checked against the live SHA-256 of `stream.go`, `id.go`, and `group.go` with
+zero `assume`/`trust` escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/stream.dfy[`verification/dafny/stream.dfy`]
+  (51/51 verified) models the Redis stream log and consumer-group PEL state
+  machine, proving:
+** *ID ordering & monotonic `Add`:* `CompareID` is a strict total order;
+   `AutoSeq` resolution handles same-ms increment, `ErrIDExhausted`, and
+   `ErrIDTooSmall` (rejecting `0-0` even on an empty stream); entries remain
+   strictly ascending.
+** *Log reads, deletes, and trims:* inclusive ascending `Range` and descending
+   `RevRange` (with count limits); `Delete`, `TrimMaxLen`, and `TrimMinID`
+   preserve `LastID` and leave all consumer-group PELs untouched.
+** *Consumer groups & PEL invariants:* every group PEL stays strictly ascending
+   by ID, every PEL entry's owner is registered in `group.consumers`, and every
+   delivery count is `>= 1`.  `ReadGroup` (`>` auto floor vs. replay floor)
+   never re-delivers a live pending entry and advances `lastDelivered` only on
+   `>` when delivering; `Ack` clears pending entries; `Claim` gates on
+   `minIdle`, increments delivery count, and silently drops dangling PEL
+   entries; `AutoClaim` enforces the `10 × count` attempt cap, defers PEL
+   mutations until after the walk, and reports `deletedIDs` and `nextStart`.
+** *Go differential test:* `TestStreamDifferentialAgainstDafny` in
+   link:../verification/dafny/phase3_diff_test.go[`verification/dafny/phase3_diff_test.go`]
+   replays a 260-step randomized trace (entries, trims, deletes, groups,
+   `ReadGroup`, `Ack`, `Claim`, `AutoClaim`, and full snapshots) through both
+   Dafny (`.NET 8.0.134`) and `stream.Stream`.
+* *Scope & assumptions:* `Add` and `CreateGroup` assume a non-nil receiver
+  (nil calls panic by contract); Dafny models time as integer timestamps (the
+  differential test uses deterministic `minIdle` values `0` and `1h`); `ParseID`
+  and the underlying `skip_list` container are verified separately (`skip_list`
+  in Phase 17).  Rerun via `make -C verification dafny dafny-diff manifests`.

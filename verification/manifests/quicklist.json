@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "package": "quicklist",
+  "phase": 3,
+  "status": "verified_phase3",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "quicklist/quicklist.go",
+      "sha256": "dc0c28a71e49fe9ca43adbaed30fb9d4ebe95ed7fff824ab068aa0db0e4c2e61"
+    },
+    {
+      "path": "quicklist/capabilities.go",
+      "sha256": "6725b9988c3aae7cb2f3cd278beaa81ef62c44ee3fe41f66a750002942aa3e93"
+    }
+  ],
+  "covered_symbols": [
+    "NewQuickList",
+    "WithSegmentFill",
+    "Len",
+    "PushHead",
+    "PushTail",
+    "PopHead",
+    "PopTail",
+    "PeekHead",
+    "PeekTail",
+    "At",
+    "Set",
+    "InsertBefore",
+    "InsertAfter",
+    "Delete",
+    "DeleteRange",
+    "Trim",
+    "MoveHeadToTail",
+    "Slice",
+    "Clone"
+  ],
+  "properties": [
+    "segment_bounds_invariant_1_le_n_le_segCap",
+    "cascading_maybeMerge_no_adjacent_pair_le_segCap_div_2",
+    "exact_Flatten_sequence_abstraction",
+    "redis_negative_index_Norm_NormRange_and_seek_Locate",
+    "splitAt_n_div_2_soundness_including_fill_1",
+    "DeleteRange_LTRIM_and_self_rotating_MoveHeadToTail",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/quicklist.dfy"
+      ],
+      "differential_test": "verification/dafny/phase3_diff_test.go#TestQuickListDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/quicklist_int/quicklist_int.go"
+      ],
+      "translation_status": "core_ops_complete_optional_Codec_interface_partial",
+      "bounds": "2000 random trials + 14425 exhaustive inputs on PushEndsAndDrain (21/24 and 16/24 mutation kills)"
+    }
+  ],
+  "assumptions": [
+    "uncompressed segment mode (optional Codec.Compress/Decompress interface methods modeled as partial in go2lean and excluded from Dafny model)",
+    "non-nil receiver on PushHead/PushTail (nil writes panic by contract)",
+    "int specialization"
+  ],
+  "escape_hatches": []
+}

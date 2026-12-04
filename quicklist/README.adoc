@@ -137,3 +137,43 @@ The capability methods add no panics of their own; the only caveat is
 `Equal`, which inherits Go's runtime comparison panic when the element
 type is non-comparable and two elements are actually compared (see
 above).
+
+== Formal Verification
+
+Phase 3 verification artifacts for `quicklist` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/quicklist.json[`verification/manifests/quicklist.json`]
+(checked against the live SHA-256 of `quicklist.go` and `capabilities.go` with
+zero `assume`/`trust` escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/quicklist.dfy[`verification/dafny/quicklist.dfy`]
+  (59/59 verified) models the segmented deque across arbitrary `segCap >= 1`,
+  proving:
+** *Segment structural invariants:* every linked segment is non-empty and
+   within capacity (`1 <= |segs[k]| <= segCap`), `length == TotalLen(segs)`,
+   and **no two adjacent segments sum to `<= segCap / 2`** (maintained by
+   cascading `MaybeMerge`).
+** *Exact `Flatten(segs)` sequence abstraction:* `PushHead`, `PushTail`,
+   `PopHead`, `PopTail`, `PeekHead`, `PeekTail`, `At`, `Set`, `InsertBefore`,
+   `InsertAfter` (including `splitAt(n / 2)` for all `segCap >= 1`, incl.
+   `fill = 1`), `Delete`, `DeleteRange`, `Trim` (Redis LTRIM), and
+   `MoveHeadToTail` (including self-rotation `src == dst`).
+** *Redis index normalization & seek-based `Locate`:* negative indexing and
+   range clamping (`Norm`, `NormRange`), plus O(S) segment seeking from the
+   nearer end (`Locate`).
+** *Go differential test:* `TestQuickListDifferentialAgainstDafny` in
+   link:../verification/dafny/phase3_diff_test.go[`verification/dafny/phase3_diff_test.go`]
+   replays 220-step randomized traces across fills `1, 2, 3, 5, 8` through both
+   Dafny (`.NET 8.0.134`) and `quicklist.QuickList[int]`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/quicklist_int/quicklist_int.go[`verification/go2lean/quicklist_int/`]
+  translates all core segment/list methods (`PushHead`, `PushTail`, `PopHead`,
+  `At`, `Slice`, `DeleteRange`, `deleteRangeNorm`, `maybeMerge`, `mergeSegments`,
+  `locate`, `norm`, `normRange`, `All`) as `complete` (optional `Codec`
+  interface methods are `partial`) and checks 6 properties (14,425 exhaustive
+  inputs on `PushEndsAndDrain`, 21/24 & 16/24 mutation kills, 0 counterexamples).
+* *Scope & assumptions:* covers uncompressed `int` segments (`WithCompression`
+  `Codec` callbacks are outside Phase 3 scope); `PushHead`/`PushTail` assume a
+  non-nil receiver (nil writes panic by contract).  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

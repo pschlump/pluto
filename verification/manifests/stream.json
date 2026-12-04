@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "package": "stream",
+  "phase": 3,
+  "status": "verified_phase3",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "stream/stream.go",
+      "sha256": "36f6180f549c1d7d697a3c4b9bdc259be4c34c30f7d6a6b152eaec9b3b0c25de"
+    },
+    {
+      "path": "stream/id.go",
+      "sha256": "8833b21459f44e22ff70b66231ec5cd7526203242e126c454c80d104ef8a49b7"
+    },
+    {
+      "path": "stream/group.go",
+      "sha256": "3554ff80c6053ded7938bffdcb083fd282c5aedb99abb463a179d66e3097bb5e"
+    }
+  ],
+  "covered_symbols": [
+    "CompareID",
+    "Add",
+    "Len",
+    "IsEmpty",
+    "FirstID",
+    "LastID",
+    "SetLastID",
+    "Range",
+    "RevRange",
+    "Delete",
+    "TrimMaxLen",
+    "TrimMinID",
+    "CreateGroup",
+    "DestroyGroup",
+    "GroupSetID",
+    "GroupDeleteConsumer",
+    "ReadGroup",
+    "Ack",
+    "Claim",
+    "AutoClaim"
+  ],
+  "properties": [
+    "CompareID_strict_total_order_and_NextID_PrevID_bounds",
+    "strictly_ascending_entry_log_and_0_0_rejection",
+    "AutoSeq_resolution_ErrIDTooSmall_and_ErrIDExhausted",
+    "LastID_and_PEL_survival_across_Delete_TrimMaxLen_TrimMinID",
+    "group_PEL_strict_ordering_registered_owners_and_delivery_counts_ge_1",
+    "ReadGroup_auto_vs_replay_floor_never_redelivering_live_PEL",
+    "Ack_Claim_minIdle_dangling_drop_and_AutoClaim_10x_attempt_cap_with_deferred_PEL_updates",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/stream.dfy"
+      ],
+      "differential_test": "verification/dafny/phase3_diff_test.go#TestStreamDifferentialAgainstDafny"
+    }
+  ],
+  "assumptions": [
+    "non-nil receiver on Add and CreateGroup (nil calls panic by contract)",
+    "Dafny models time as integer timestamps (Go uses monotonic time.Now(); differential test uses deterministic minIdle 0 and 1h)",
+    "ParseID string parsing and underlying skip_list storage verified separately (skip_list in Phase 17)"
+  ],
+  "escape_hatches": []
+}
