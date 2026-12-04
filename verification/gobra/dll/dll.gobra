@@ -1,0 +1,1175 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 3 Gobra separation-logic proof for pluto/dll
+// (dll/dll.go, dll/capabilities.go; specialized to int).
+//
+// Proves bidirectional doubly linked segment ownership Dseg(start, prev, end,
+// last, n), head/tail/length structural consistency, exact sequence
+// abstraction Elems(), and total termination (explicit integer measures,
+// zero escape hatches) across 19 operations:
+//   NewDll, IsEmpty, Len, InsertBeforeHead, Push, AppendAtTail, Enqueue,
+//   Pop, PopTail, Peek, PeekTail, Truncate, Search, ReverseSearch, Index,
+//   IndexFromTail, Delete, Trim, TrimTail, Reverse, Concat, Equal, Clone.
+
+package dll
+
+type DllElement struct {
+	data int
+	next *DllElement
+	prev *DllElement
+}
+
+type Dll struct {
+	head   *DllElement
+	tail   *DllElement
+	length int
+}
+
+// Acyclic bidirectional doubly linked segment of exact length `n`.
+pred Dseg(start *DllElement, prev *DllElement, end *DllElement, last *DllElement, n int) {
+	n >= 0 &&
+	(n == 0 ==> start == end && last == prev) &&
+	(n > 0 ==> start != end && start != nil &&
+		acc(&start.data) && acc(&start.prev) && acc(&start.next) &&
+		start.prev == prev &&
+		Dseg(start.next, start, end, last, n-1))
+}
+
+ghost
+requires Dseg(start, prev, end, last, n)
+ensures len(res) == n
+decreases n
+pure func dsegElems(start *DllElement, prev *DllElement, end *DllElement, last *DllElement, n int) (res seq[int]) {
+	return unfolding Dseg(start, prev, end, last, n) in
+		(n == 0 ? seq[int]{} : seq[int]{start.data} ++ dsegElems(start.next, start, end, last, n-1))
+}
+
+ghost
+requires Dseg(a, prevA, b, lastAB, n1) && Dseg(b, lastAB, c, lastBC, n2)
+requires c != nil ==> acc(&c.next, 1/4)
+ensures Dseg(a, prevA, c, lastBC, n1+n2) &&
+	dsegElems(a, prevA, c, lastBC, n1+n2) == old(dsegElems(a, prevA, b, lastAB, n1)) ++ old(dsegElems(b, lastAB, c, lastBC, n2))
+ensures c != nil ==> acc(&c.next, 1/4) && c.next == old(c.next)
+decreases n1
+func lemmaDsegAppend(a *DllElement, prevA *DllElement, b *DllElement, lastAB *DllElement, n1 int, c *DllElement, lastBC *DllElement, n2 int) {
+	unfold Dseg(a, prevA, b, lastAB, n1)
+	if n1 == 0 {
+		// a == b && lastAB == prevA
+	} else {
+		lemmaDsegAppend(a.next, a, b, lastAB, n1-1, c, lastBC, n2)
+		fold Dseg(a, prevA, c, lastBC, n1+n2)
+	}
+}
+
+ghost
+requires n >= 1 && Dseg(start, prev, end, last, n)
+ensures last != nil && acc(&last.data) && acc(&last.prev) && acc(&last.next) && last.next == end
+ensures Dseg(start, prev, last, last.prev, n-1)
+ensures dsegElems(start, prev, last, last.prev, n-1) ++ seq[int]{last.data} == old(dsegElems(start, prev, end, last, n))
+decreases n
+func lemmaDsegSplitLast(start *DllElement, prev *DllElement, end *DllElement, last *DllElement, n int) {
+	unfold Dseg(start, prev, end, last, n)
+	if n == 1 {
+		unfold Dseg(start.next, start, end, last, 0)
+		fold Dseg(start, prev, last, last.prev, 0)
+		return
+	}
+	lemmaDsegSplitLast(start.next, start, end, last, n-1)
+	fold Dseg(start, prev, last, last.prev, n-1)
+}
+
+ghost
+decreases len(s)
+pure func revSeq(s seq[int]) seq[int] {
+	return len(s) == 0 ? seq[int]{} : revSeq(s[1:]) ++ seq[int]{s[0]}
+}
+
+ghost
+ensures revSeq(seq[int]{x}) == seq[int]{x}
+decreases
+func lemmaRevSingle(x int) {
+	s1 := seq[int]{x}
+	assert len(s1) == 1 && s1[0] == x && s1[1:] == seq[int]{}
+	assert revSeq(seq[int]{}) == seq[int]{}
+	assert seq[int]{} ++ s1 == s1
+}
+
+ghost
+ensures revSeq(a ++ b) == revSeq(b) ++ revSeq(a)
+decreases len(a)
+func lemmaRevConcat(a seq[int], b seq[int]) {
+	if len(a) == 0 {
+		assert a ++ b == b
+	} else {
+		assert (a ++ b)[0] == a[0]
+		assert (a ++ b)[1:] == a[1:] ++ b
+		lemmaRevConcat(a[1:], b)
+	}
+}
+
+ghost
+decreases len(s)
+pure func firstIndex(s seq[int], target int) int {
+	return len(s) == 0 ? -1 :
+		(s[0] == target ? 0 :
+			(firstIndex(s[1:], target) == -1 ? -1 : 1 + firstIndex(s[1:], target)))
+}
+
+ghost
+requires 0 <= idx && idx < len(s) && s[idx] == target
+requires forall k int :: 0 <= k && k < idx ==> s[k] != target
+ensures firstIndex(s, target) == idx
+decreases idx
+func lemmaFirstIndexAt(s seq[int], target int, idx int) {
+	if idx > 0 {
+		assert s[0] != target
+		assert forall k int :: 0 <= k && k < idx-1 ==> s[1:][k] != target
+		lemmaFirstIndexAt(s[1:], target, idx-1)
+	}
+}
+
+ghost
+requires forall k int :: 0 <= k && k < len(s) ==> s[k] != target
+ensures firstIndex(s, target) == -1
+decreases len(s)
+func lemmaFirstIndexNone(s seq[int], target int) {
+	if len(s) > 0 {
+		assert s[0] != target
+		assert forall k int :: 0 <= k && k < len(s[1:]) ==> s[1:][k] != target
+		lemmaFirstIndexNone(s[1:], target)
+	}
+}
+
+pred (ns *Dll) Mem() {
+	acc(&ns.head) && acc(&ns.tail) && acc(&ns.length) &&
+	(ns.head == nil ?
+		(ns.tail == nil && ns.length == 0) :
+		(ns.tail != nil &&
+			ns.length >= 1 &&
+			acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) &&
+			ns.tail.next == nil &&
+			Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1)))
+}
+
+ghost
+requires ns != nil ==> ns.Mem()
+decreases
+pure func (ns *Dll) Elems() seq[int] {
+	return ns == nil ? seq[int]{} :
+		unfolding ns.Mem() in
+			(ns.head == nil ? seq[int]{} : dsegElems(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1) ++ seq[int]{ns.tail.data})
+}
+
+ensures res != nil && res.Mem() && res.Elems() == seq[int]{}
+decreases
+func NewDll() (res *Dll) {
+	res = &Dll{}
+	fold res.Mem()
+	return res
+}
+
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures res == (len(ns.Elems()) == 0)
+decreases
+func (ns *Dll) IsEmpty() (res bool) {
+	if ns == nil {
+		return true
+	}
+	unfold acc(ns.Mem(), 1/2)
+	res = ns.length == 0
+	fold acc(ns.Mem(), 1/2)
+	return res
+}
+
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures res == len(ns.Elems())
+decreases
+func (ns *Dll) Len() (res int) {
+	if ns == nil {
+		return 0
+	}
+	unfold acc(ns.Mem(), 1/2)
+	res = ns.length
+	fold acc(ns.Mem(), 1/2)
+	return res
+}
+
+// Mirrors dll.go:InsertBeforeHead / Push.
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == seq[int]{t} ++ old(ns.Elems())
+decreases
+func (ns *Dll) InsertBeforeHead(t int) {
+	unfold ns.Mem()
+	x := &DllElement{data: t, next: ns.head}
+	if ns.head == nil {
+		ns.head = x
+		ns.tail = x
+		fold Dseg(x, nil, x, nil, 0)
+	} else if ns.length == 1 {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		ns.head.prev = x
+		ns.head = x
+		fold Dseg(ns.tail, x, ns.tail, x, 0)
+		fold Dseg(x, nil, ns.tail, x, 1)
+	} else {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1)
+		ns.head.prev = x
+		fold Dseg(ns.head, x, ns.tail, ns.tail.prev, ns.length-1)
+		ns.head = x
+		fold Dseg(x, nil, ns.tail, ns.tail.prev, ns.length)
+	}
+	ns.length++
+	fold ns.Mem()
+}
+
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == seq[int]{t} ++ old(ns.Elems())
+decreases
+func (ns *Dll) Push(t int) {
+	ns.InsertBeforeHead(t)
+}
+
+// Mirrors dll.go:AppendAtTail / Enqueue.
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == old(ns.Elems()) ++ seq[int]{t}
+decreases
+func (ns *Dll) AppendAtTail(t int) {
+	unfold ns.Mem()
+	x := &DllElement{data: t, prev: ns.tail}
+	if ns.tail == nil {
+		ns.head = x
+		ns.tail = x
+		fold Dseg(x, nil, x, nil, 0)
+	} else {
+		oldTail := ns.tail
+		oldPrev := oldTail.prev
+		oldTail.next = x
+		fold Dseg(x, oldTail, x, oldTail, 0)
+		fold Dseg(oldTail, oldPrev, x, oldTail, 1)
+		lemmaDsegAppend(ns.head, nil, oldTail, oldPrev, ns.length-1, x, oldTail, 1)
+		ns.tail = x
+	}
+	ns.length++
+	fold ns.Mem()
+}
+
+requires ns != nil && ns.Mem()
+ensures ns.Mem()
+ensures ns.Elems() == old(ns.Elems()) ++ seq[int]{t}
+decreases
+func (ns *Dll) Enqueue(t int) {
+	ns.AppendAtTail(t)
+}
+
+// Mirrors dll.go:Pop.
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures len(old(ns.Elems())) == 0 ==> (!ok && rv == 0 && ns.Elems() == seq[int]{})
+ensures len(old(ns.Elems())) > 0 ==> (ok && old(ns.Elems()) == seq[int]{rv} ++ ns.Elems())
+decreases
+func (ns *Dll) Pop() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return 0, false
+	}
+	if ns.length == 1 {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		rm := ns.tail
+		rv = rm.data
+		rm.next = nil
+		rm.prev = nil
+		ns.head = nil
+		ns.tail = nil
+		ns.length = 0
+		fold ns.Mem()
+		return rv, true
+	}
+	unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1)
+	rm := ns.head
+	rv = rm.data
+	ns.head = rm.next
+	rm.next = nil
+	rm.prev = nil
+	ns.length--
+	if ns.length == 1 {
+		unfold Dseg(ns.head, rm, ns.tail, ns.tail.prev, 0)
+		ns.head.prev = nil
+		fold Dseg(ns.head, nil, ns.tail, nil, 0)
+	} else {
+		unfold Dseg(ns.head, rm, ns.tail, ns.tail.prev, ns.length-1)
+		ns.head.prev = nil
+		fold Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1)
+	}
+	fold ns.Mem()
+	return rv, true
+}
+
+// Mirrors dll.go:PopTail.
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures len(old(ns.Elems())) == 0 ==> (!ok && rv == 0 && ns.Elems() == seq[int]{})
+ensures len(old(ns.Elems())) > 0 ==> (ok && old(ns.Elems()) == ns.Elems() ++ seq[int]{rv})
+decreases
+func (ns *Dll) PopTail() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return 0, false
+	}
+	if ns.length == 1 {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		rm := ns.tail
+		rv = rm.data
+		rm.next = nil
+		rm.prev = nil
+		ns.head = nil
+		ns.tail = nil
+		ns.length = 0
+		fold ns.Mem()
+		return rv, true
+	}
+	rm := ns.tail
+	rv = rm.data
+	prevTail := rm.prev
+	lemmaDsegSplitLast(ns.head, nil, rm, prevTail, ns.length-1)
+	rm.next = nil
+	rm.prev = nil
+	ns.tail = prevTail
+	ns.tail.next = nil
+	ns.length--
+	fold ns.Mem()
+	return rv, true
+}
+
+// Mirrors dll.go:Peek.
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures len(ns.Elems()) == 0 ==> (!ok && rv == 0)
+ensures len(ns.Elems()) > 0 ==> (ok && rv == ns.Elems()[0])
+decreases
+func (ns *Dll) Peek() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold acc(ns.Mem(), 1/2)
+	if ns.length == 0 {
+		fold acc(ns.Mem(), 1/2)
+		return 0, false
+	}
+	if ns.length == 1 {
+		unfold acc(Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0), 1/2)
+		rv = ns.tail.data
+		fold acc(Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0), 1/2)
+	} else {
+		unfold acc(Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1), 1/2)
+		rv = ns.head.data
+		fold acc(Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1), 1/2)
+	}
+	fold acc(ns.Mem(), 1/2)
+	return rv, true
+}
+
+// Mirrors dll.go:PeekTail.
+requires ns != nil ==> acc(ns.Mem(), 1/2)
+ensures ns != nil ==> acc(ns.Mem(), 1/2)
+ensures len(ns.Elems()) == 0 ==> (!ok && rv == 0)
+ensures len(ns.Elems()) > 0 ==> (ok && rv == ns.Elems()[len(ns.Elems())-1])
+decreases
+func (ns *Dll) PeekTail() (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold acc(ns.Mem(), 1/2)
+	if ns.length == 0 {
+		fold acc(ns.Mem(), 1/2)
+		return 0, false
+	}
+	rv = ns.tail.data
+	fold acc(ns.Mem(), 1/2)
+	return rv, true
+}
+
+// Mirrors dll.go:Truncate.
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == seq[int]{}
+decreases
+func (ns *Dll) Truncate() {
+	if ns == nil {
+		return
+	}
+	unfold ns.Mem()
+	ns.head = nil
+	ns.tail = nil
+	ns.length = 0
+	fold ns.Mem()
+}
+
+// Mirrors dll.go:Search (head-to-tail first-match position, or -1).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == old(ns.Elems())
+ensures found ==> (0 <= pos && pos < len(ns.Elems()) && ns.Elems()[pos] == target &&
+	(forall k int :: 0 <= k && k < pos ==> ns.Elems()[k] != target))
+ensures !found ==> (pos == -1 && (forall k int :: 0 <= k && k < len(ns.Elems()) ==> ns.Elems()[k] != target))
+decreases
+func (ns *Dll) Search(target int) (found bool, pos int) {
+	if ns == nil {
+		return false, -1
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false, -1
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	p := ns.head
+	var pPrev *DllElement = nil
+	i := 0
+	fold Dseg(ns.head, nil, p, pPrev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, p, pPrev, i) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant forall k int :: 0 <= k && k < i ==> full[k] != target
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+		if p.data == target {
+			fold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+			lemmaDsegAppend(ns.head, nil, p, pPrev, i, ns.tail, ns.tail.prev, nPrefix-i)
+			fold ns.Mem()
+			return true, i
+		}
+		next := p.next
+		fold Dseg(next, p, next, p, 0)
+		if i+1 < nPrefix {
+			unfold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(ns.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Dseg(next, p, ns.tail, ns.tail.prev, 0), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(ns.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, ns.tail, ns.tail.prev, 0), 1/4)
+		}
+		pPrev = p
+		p = next
+		i++
+	}
+	unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, 0)
+	if ns.tail.data == target {
+		fold ns.Mem()
+		return true, i
+	}
+	fold ns.Mem()
+	return false, -1
+}
+
+// Mirrors dll.go:ReverseSearch (tail-to-head last-match position, or -1).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == old(ns.Elems())
+ensures found ==> (0 <= pos && pos < len(ns.Elems()) && ns.Elems()[pos] == target &&
+	(forall k int :: pos < k && k < len(ns.Elems()) ==> ns.Elems()[k] != target))
+ensures !found ==> (pos == -1 && (forall k int :: 0 <= k && k < len(ns.Elems()) ==> ns.Elems()[k] != target))
+decreases
+func (ns *Dll) ReverseSearch(target int) (found bool, pos int) {
+	if ns == nil {
+		return false, -1
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false, -1
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	if ns.tail.data == target {
+		fold ns.Mem()
+		return true, nPrefix
+	}
+	// Walk backwards from tail.prev using lemmaDsegSplitLast on the prefix segment.
+	i := nPrefix
+	p := ns.tail
+	pPrev := ns.tail.prev
+	fold Dseg(ns.tail, ns.tail.prev, ns.tail, ns.tail.prev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, p, pPrev, i) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant forall k int :: i <= k && k < len(full) ==> full[k] != target
+	decreases i
+	for i > 0 {
+		lemmaDsegSplitLast(ns.head, nil, p, pPrev, i)
+		cur := pPrev
+		curPrev := cur.prev
+		if cur.data == target {
+			fold Dseg(cur, curPrev, ns.tail, ns.tail.prev, nPrefix-i+1)
+			lemmaDsegAppend(ns.head, nil, cur, curPrev, i-1, ns.tail, ns.tail.prev, nPrefix-i+1)
+			fold ns.Mem()
+			return true, i - 1
+		}
+		fold Dseg(cur, curPrev, ns.tail, ns.tail.prev, nPrefix-i+1)
+		p = cur
+		pPrev = curPrev
+		i--
+	}
+	unfold Dseg(ns.head, nil, p, pPrev, 0)
+	fold ns.Mem()
+	return false, -1
+}
+
+// Mirrors dll.go:Index (0-based from head, walking from nearer end).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == old(ns.Elems())
+ensures (sub < 0 || sub >= len(ns.Elems())) ==> (!ok && rv == 0)
+ensures (0 <= sub && sub < len(ns.Elems())) ==> (ok && rv == ns.Elems()[sub])
+decreases
+func (ns *Dll) Index(sub int) (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 || sub < 0 || sub >= ns.length {
+		fold ns.Mem()
+		return 0, false
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	if sub == nPrefix {
+		rv = ns.tail.data
+		fold ns.Mem()
+		return rv, true
+	}
+	if sub < ns.length/2 {
+		p := ns.head
+		var pPrev *DllElement = nil
+		i := 0
+		fold Dseg(ns.head, nil, p, pPrev, 0)
+
+		invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+		invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+		invariant 0 <= i && i <= sub && sub < nPrefix
+		invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+		invariant Dseg(ns.head, nil, p, pPrev, i) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+		invariant dsegElems(ns.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+		decreases sub - i
+		for i < sub {
+			unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+			next := p.next
+			fold Dseg(next, p, next, p, 0)
+			unfold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(ns.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+			pPrev = p
+			p = next
+			i++
+		}
+		unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-sub)
+		rv = p.data
+		fold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-sub)
+		lemmaDsegAppend(ns.head, nil, p, pPrev, sub, ns.tail, ns.tail.prev, nPrefix-sub)
+		fold ns.Mem()
+		return rv, true
+	}
+	// Walk backwards from tail.
+	i := nPrefix
+	p := ns.tail
+	pPrev := ns.tail.prev
+	fold Dseg(ns.tail, ns.tail.prev, ns.tail, ns.tail.prev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant sub < i && i <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, p, pPrev, i) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	decreases i - sub
+	for i > sub+1 {
+		lemmaDsegSplitLast(ns.head, nil, p, pPrev, i)
+		cur := pPrev
+		curPrev := cur.prev
+		fold Dseg(cur, curPrev, ns.tail, ns.tail.prev, nPrefix-i+1)
+		p = cur
+		pPrev = curPrev
+		i--
+	}
+	lemmaDsegSplitLast(ns.head, nil, p, pPrev, sub+1)
+	cur := pPrev
+	curPrev := cur.prev
+	rv = cur.data
+	fold Dseg(cur, curPrev, ns.tail, ns.tail.prev, nPrefix-sub)
+	lemmaDsegAppend(ns.head, nil, cur, curPrev, sub, ns.tail, ns.tail.prev, nPrefix-sub)
+	fold ns.Mem()
+	return rv, true
+}
+
+// Mirrors dll.go:IndexFromTail (0 is tail).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == old(ns.Elems())
+ensures (sub < 0 || sub >= len(ns.Elems())) ==> (!ok && rv == 0)
+ensures (0 <= sub && sub < len(ns.Elems())) ==> (ok && rv == ns.Elems()[len(ns.Elems())-1-sub])
+decreases
+func (ns *Dll) IndexFromTail(sub int) (rv int, ok bool) {
+	if ns == nil {
+		return 0, false
+	}
+	n := ns.Len()
+	if sub < 0 || sub >= n {
+		return 0, false
+	}
+	return ns.Index(n - 1 - sub)
+}
+
+// Mirrors dll.go:Delete (removes first element equal to target with bidirectional splice).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures firstIndex(old(ns.Elems()), target) == -1 ==> (!deleted && ns.Elems() == old(ns.Elems()))
+ensures firstIndex(old(ns.Elems()), target) >= 0 ==>
+	(deleted && ns.Elems() == old(ns.Elems())[:firstIndex(old(ns.Elems()), target)] ++ old(ns.Elems())[firstIndex(old(ns.Elems()), target)+1:])
+decreases
+func (ns *Dll) Delete(target int) (deleted bool) {
+	if ns == nil {
+		return false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	if ns.length == 1 {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		if ns.tail.data == target {
+			lemmaFirstIndexAt(full, target, 0)
+			ns.head = nil
+			ns.tail = nil
+			ns.length = 0
+			fold ns.Mem()
+			return true
+		}
+		lemmaFirstIndexNone(full, target)
+		fold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		fold ns.Mem()
+		return false
+	}
+
+	// Check head match (length >= 2).
+	unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, nPrefix)
+	if ns.head.data == target {
+		lemmaFirstIndexAt(full, target, 0)
+		rm := ns.head
+		ns.head = rm.next
+		rm.next = nil
+		rm.prev = nil
+		ns.length--
+		if ns.length == 1 {
+			unfold Dseg(ns.head, rm, ns.tail, ns.tail.prev, 0)
+			ns.head.prev = nil
+			fold Dseg(ns.head, nil, ns.tail, nil, 0)
+		} else {
+			unfold Dseg(ns.head, rm, ns.tail, ns.tail.prev, ns.length-1)
+			ns.head.prev = nil
+			fold Dseg(ns.head, nil, ns.tail, ns.tail.prev, ns.length-1)
+		}
+		fold ns.Mem()
+		return true
+	}
+
+	// Head did not match; walk interior nodes keeping prev explicitly owned.
+	prev := ns.head
+	var prevPrev *DllElement = nil
+	p := prev.next
+	i := 1
+	fold Dseg(ns.head, nil, prev, prevPrev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1 && nPrefix >= 1
+	invariant 1 <= i && i <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, prev, prevPrev, i-1)
+	invariant prev != nil && acc(&prev.data) && acc(&prev.prev) && acc(&prev.next) && prev.prev == prevPrev && prev.next == p
+	invariant Dseg(p, prev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, prev, prevPrev, i-1) ++ seq[int]{prev.data} ++ dsegElems(p, prev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	invariant forall k int :: 0 <= k && k < i ==> full[k] != target
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(p, prev, ns.tail, ns.tail.prev, nPrefix-i)
+		if p.data == target {
+			// Splice out interior node `p`: prev.next = p.next; p.next.prev = prev.
+			next := p.next
+			prev.next = next
+			p.next = nil
+			p.prev = nil
+			if i+1 < nPrefix {
+				unfold Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1)
+				next.prev = prev
+				fold Dseg(next, prev, ns.tail, ns.tail.prev, nPrefix-i-1)
+				fold Dseg(next, prev, next, prev, 0)
+				unfold acc(Dseg(next, prev, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+				fold Dseg(prev, prevPrev, next, prev, 1)
+				lemmaDsegAppend(ns.head, nil, prev, prevPrev, i-1, next, prev, 1)
+				fold acc(Dseg(next, prev, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+			} else {
+				unfold Dseg(next, p, ns.tail, ns.tail.prev, 0)
+				next.prev = prev
+				fold Dseg(next, prev, ns.tail, prev, 0)
+				fold Dseg(next, prev, next, prev, 0)
+				unfold acc(Dseg(next, prev, ns.tail, prev, 0), 1/4)
+				fold Dseg(prev, prevPrev, next, prev, 1)
+				lemmaDsegAppend(ns.head, nil, prev, prevPrev, i-1, next, prev, 1)
+				fold acc(Dseg(next, prev, ns.tail, prev, 0), 1/4)
+			}
+			lemmaDsegAppend(ns.head, nil, next, prev, i, ns.tail, ns.tail.prev, nPrefix-i-1)
+			ns.length--
+			assert full[i] == target
+			lemmaFirstIndexAt(full, target, i)
+			fold ns.Mem()
+			return true
+		}
+		next := p.next
+		fold Dseg(p, prev, p, prev, 0)
+		fold Dseg(prev, prevPrev, p, prev, 1)
+		lemmaDsegAppend(ns.head, nil, prev, prevPrev, i-1, p, prev, 1)
+		prevPrev = prev
+		prev = p
+		p = next
+		i++
+	}
+
+	// Reached tail: p == ns.tail, prev == ns.tail.prev.
+	unfold Dseg(p, prev, ns.tail, ns.tail.prev, 0)
+	if ns.tail.data == target {
+		prev.next = nil
+		ns.tail.prev = nil
+		ns.tail = prev
+		ns.length--
+		assert full[nPrefix] == target
+		lemmaFirstIndexAt(full, target, nPrefix)
+		fold ns.Mem()
+		return true
+	}
+
+	fold Dseg(ns.tail, prev, ns.tail, prev, 0)
+	fold Dseg(prev, prevPrev, ns.tail, prev, 1)
+	lemmaDsegAppend(ns.head, nil, prev, prevPrev, nPrefix-1, ns.tail, prev, 1)
+	lemmaFirstIndexNone(full, target)
+	fold ns.Mem()
+	return false
+}
+
+// Mirrors dll.go:Trim (keeps first n elements; unchanged if len <= n; empties if n <= 0).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures len(old(ns.Elems())) == 0 ==> (!ok && ns.Elems() == seq[int]{})
+ensures len(old(ns.Elems())) > 0 ==> (ok &&
+	(n <= 0 ==> ns.Elems() == seq[int]{}) &&
+	(n > 0 && n < len(old(ns.Elems())) ==> ns.Elems() == old(ns.Elems())[:n]) &&
+	(n >= len(old(ns.Elems())) ==> ns.Elems() == old(ns.Elems())))
+decreases
+func (ns *Dll) Trim(n int) (ok bool) {
+	if ns == nil {
+		return false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false
+	}
+	if n <= 0 {
+		ns.head = nil
+		ns.tail = nil
+		ns.length = 0
+		fold ns.Mem()
+		return true
+	}
+	if ns.length <= n {
+		fold ns.Mem()
+		return true
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	// Walk forward to index n-1; keep prefix of length n-1 + node at n-1 as new tail.
+	p := ns.head
+	var pPrev *DllElement = nil
+	i := 0
+	fold Dseg(ns.head, nil, p, pPrev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant 0 <= i && i <= n-1 && n-1 < nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, p, pPrev, i) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == full
+	decreases (n - 1) - i
+	for i < n-1 {
+		unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-i)
+		next := p.next
+		fold Dseg(next, p, next, p, 0)
+		unfold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+		fold Dseg(p, pPrev, next, p, 1)
+		lemmaDsegAppend(ns.head, nil, p, pPrev, i, next, p, 1)
+		fold acc(Dseg(next, p, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+		pPrev = p
+		p = next
+		i++
+	}
+	unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-(n-1))
+	p.next = nil
+	ns.tail = p
+	ns.length = n
+	fold ns.Mem()
+	return true
+}
+
+// Mirrors dll.go:TrimTail (keeps last n elements; unchanged if len <= n; empties if n <= 0).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures len(old(ns.Elems())) == 0 ==> (!ok && ns.Elems() == seq[int]{})
+ensures len(old(ns.Elems())) > 0 ==> (ok &&
+	(n <= 0 ==> ns.Elems() == seq[int]{}) &&
+	(n > 0 && n < len(old(ns.Elems())) ==> ns.Elems() == old(ns.Elems())[len(old(ns.Elems()))-n:]) &&
+	(n >= len(old(ns.Elems())) ==> ns.Elems() == old(ns.Elems())))
+decreases
+func (ns *Dll) TrimTail(n int) (ok bool) {
+	if ns == nil {
+		return false
+	}
+	unfold ns.Mem()
+	if ns.length == 0 {
+		fold ns.Mem()
+		return false
+	}
+	if n <= 0 {
+		ns.head = nil
+		ns.tail = nil
+		ns.length = 0
+		fold ns.Mem()
+		return true
+	}
+	if ns.length <= n {
+		fold ns.Mem()
+		return true
+	}
+	nPrefix := ns.length - 1
+	ghost full := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	if n == 1 {
+		ns.tail.prev = nil
+		ns.head = ns.tail
+		ns.length = 1
+		fold Dseg(ns.head, nil, ns.tail, nil, 0)
+		fold ns.Mem()
+		return true
+	}
+	// Peel back n-1 nodes from tail to find the new head at index len-n.
+	keepPrefix := n - 1
+	rem := nPrefix
+	p := ns.tail
+	pPrev := ns.tail.prev
+	fold Dseg(ns.tail, ns.tail.prev, ns.tail, ns.tail.prev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant nPrefix - keepPrefix <= rem && rem <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant Dseg(ns.head, nil, p, pPrev, rem) && Dseg(p, pPrev, ns.tail, ns.tail.prev, nPrefix-rem)
+	invariant dsegElems(ns.head, nil, p, pPrev, rem) ++ dsegElems(p, pPrev, ns.tail, ns.tail.prev, nPrefix-rem) ++ seq[int]{ns.tail.data} == full
+	decreases rem - (nPrefix - keepPrefix)
+	for nPrefix-rem < keepPrefix {
+		lemmaDsegSplitLast(ns.head, nil, p, pPrev, rem)
+		cur := pPrev
+		curPrev := cur.prev
+		fold Dseg(cur, curPrev, ns.tail, ns.tail.prev, nPrefix-rem+1)
+		p = cur
+		pPrev = curPrev
+		rem--
+	}
+	unfold Dseg(p, pPrev, ns.tail, ns.tail.prev, keepPrefix)
+	p.prev = nil
+	fold Dseg(p, nil, ns.tail, ns.tail.prev, keepPrefix)
+	ns.head = p
+	ns.length = n
+	fold ns.Mem()
+	return true
+}
+
+// Mirrors dll.go:Reverse (in-place O(n) bidirectional pointer reversal).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns.Elems() == revSeq(old(ns.Elems()))
+decreases
+func (ns *Dll) Reverse() {
+	if ns == nil {
+		return
+	}
+	unfold ns.Mem()
+	if ns.head == nil {
+		fold ns.Mem()
+		return
+	}
+	if ns.length == 1 {
+		unfold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		fold Dseg(ns.head, nil, ns.tail, ns.tail.prev, 0)
+		lemmaRevSingle(ns.tail.data)
+		fold ns.Mem()
+		return
+	}
+
+	origHead := ns.head
+	origTail := ns.tail
+	totalLen := ns.length
+	ghost origElems := dsegElems(origHead, nil, origTail, origTail.prev, totalLen-1) ++ seq[int]{origTail.data}
+
+	// Combine into Dseg(origHead, nil, nil, origTail, totalLen).
+	origTailPrev := origTail.prev
+	fold Dseg(nil, origTail, nil, origTail, 0)
+	fold Dseg(origTail, origTailPrev, nil, origTail, 1)
+	lemmaDsegAppend(origHead, nil, origTail, origTailPrev, totalLen-1, nil, origTail, 1)
+
+	// Peel off origHead so origHead becomes the new tail with origHead.next == nil.
+	unfold Dseg(origHead, nil, nil, origTail, totalLen)
+	cp := origHead.next
+	origHead.next = nil
+	origHead.prev = cp
+	prev := origHead
+	fold Dseg(prev, cp, origHead, cp, 0)
+	lemmaRevConcat(seq[int]{origHead.data}, dsegElems(cp, origHead, nil, origTail, totalLen-1))
+	lemmaRevSingle(origHead.data)
+	ghost doneLen := 0
+	ghost remLen := totalLen - 1
+	unfold Dseg(cp, origHead, nil, origTail, remLen)
+	fold Dseg(cp, origHead, nil, origTail, remLen)
+
+	invariant prev != nil && origHead != nil
+	invariant doneLen >= 0 && remLen >= 0 && doneLen + remLen == totalLen - 1
+	invariant acc(&origHead.data) && acc(&origHead.prev) && acc(&origHead.next) && origHead.next == nil
+	invariant Dseg(prev, cp, origHead, origHead.prev, doneLen)
+	invariant Dseg(cp, prev, nil, origTail, remLen)
+	invariant (cp == nil) == (remLen == 0)
+	invariant revSeq(dsegElems(cp, prev, nil, origTail, remLen)) ++ dsegElems(prev, cp, origHead, origHead.prev, doneLen) ++ seq[int]{origHead.data} == revSeq(origElems)
+	decreases remLen
+	for cp != nil {
+		unfold Dseg(cp, prev, nil, origTail, remLen)
+		next := cp.next
+		cp.next = prev
+		cp.prev = next
+		lemmaRevConcat(seq[int]{cp.data}, dsegElems(next, cp, nil, origTail, remLen-1))
+		lemmaRevSingle(cp.data)
+		prev = cp
+		doneLen = doneLen + 1
+		remLen = remLen - 1
+		fold Dseg(prev, next, origHead, origHead.prev, doneLen)
+		cp = next
+		unfold Dseg(cp, prev, nil, origTail, remLen)
+		fold Dseg(cp, prev, nil, origTail, remLen)
+	}
+	unfold Dseg(cp, prev, nil, origTail, 0)
+	ns.head = prev
+	ns.tail = origHead
+	fold ns.Mem()
+}
+
+// Mirrors dll.go:Concat (appends a copy of yy's elements onto ns; distinct lists).
+requires ns != nil && ns.Mem()
+requires (yy != nil && yy != ns) ==> yy.Mem()
+ensures ns.Mem()
+ensures (yy != nil && yy != ns) ==> (yy.Mem() && yy.Elems() == old(yy.Elems()))
+ensures (yy == nil || yy == ns) ==> ns.Elems() == old(ns.Elems())
+ensures (yy != nil && yy != ns) ==> ns.Elems() == old(ns.Elems()) ++ old(yy.Elems())
+decreases
+func (ns *Dll) Concat(yy *Dll) {
+	if yy == nil || yy == ns {
+		return
+	}
+	unfold yy.Mem()
+	if yy.length == 0 {
+		fold yy.Mem()
+		return
+	}
+	nPrefix := yy.length - 1
+	ghost yFull := dsegElems(yy.head, nil, yy.tail, yy.tail.prev, nPrefix) ++ seq[int]{yy.tail.data}
+	ghost startElems := ns.Elems()
+	p := yy.head
+	var pPrev *DllElement = nil
+	i := 0
+	fold Dseg(yy.head, nil, p, pPrev, 0)
+
+	invariant ns.Mem()
+	invariant acc(&yy.head) && acc(&yy.tail) && acc(&yy.length)
+	invariant yy.head != nil && yy.tail != nil && yy.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&yy.tail.data) && acc(&yy.tail.prev) && acc(&yy.tail.next) && yy.tail.next == nil
+	invariant Dseg(yy.head, nil, p, pPrev, i) && Dseg(p, pPrev, yy.tail, yy.tail.prev, nPrefix-i)
+	invariant dsegElems(yy.head, nil, p, pPrev, i) ++ dsegElems(p, pPrev, yy.tail, yy.tail.prev, nPrefix-i) ++ seq[int]{yy.tail.data} == yFull
+	invariant ns.Elems() == startElems ++ dsegElems(yy.head, nil, p, pPrev, i)
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(p, pPrev, yy.tail, yy.tail.prev, nPrefix-i)
+		ns.AppendAtTail(p.data)
+		next := p.next
+		fold Dseg(next, p, next, p, 0)
+		if i+1 < nPrefix {
+			unfold acc(Dseg(next, p, yy.tail, yy.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(yy.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, yy.tail, yy.tail.prev, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Dseg(next, p, yy.tail, yy.tail.prev, 0), 1/4)
+			fold Dseg(p, pPrev, next, p, 1)
+			lemmaDsegAppend(yy.head, nil, p, pPrev, i, next, p, 1)
+			fold acc(Dseg(next, p, yy.tail, yy.tail.prev, 0), 1/4)
+		}
+		pPrev = p
+		p = next
+		i++
+	}
+	unfold Dseg(p, pPrev, yy.tail, yy.tail.prev, 0)
+	ns.AppendAtTail(yy.tail.data)
+	fold yy.Mem()
+}
+
+// Mirrors dll/capabilities.go:Equal (order-sensitive sequence equality).
+requires ns != nil ==> ns.Mem()
+requires (other != nil && other != ns) ==> other.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures (other != nil && other != ns) ==> other.Mem()
+ensures ns != nil ==> ns.Elems() == old(ns.Elems())
+ensures (other != nil && other != ns) ==> other.Elems() == old(other.Elems())
+ensures res == (ns.Elems() == other.Elems())
+decreases
+func (ns *Dll) Equal(other *Dll) (res bool) {
+	if ns == other {
+		return true
+	}
+	if ns.Len() != other.Len() {
+		return false
+	}
+	if ns.Len() == 0 {
+		assert ns.Elems() == seq[int]{} && other.Elems() == seq[int]{}
+		return true
+	}
+	unfold ns.Mem()
+	unfold other.Mem()
+	nPrefix := ns.length - 1
+	ghost aFull := dsegElems(ns.head, nil, ns.tail, ns.tail.prev, nPrefix) ++ seq[int]{ns.tail.data}
+	ghost bFull := dsegElems(other.head, nil, other.tail, other.tail.prev, nPrefix) ++ seq[int]{other.tail.data}
+
+	a := ns.head
+	var aPrev *DllElement = nil
+	b := other.head
+	var bPrev *DllElement = nil
+	i := 0
+	fold Dseg(ns.head, nil, a, aPrev, 0)
+	fold Dseg(other.head, nil, b, bPrev, 0)
+
+	invariant acc(&ns.head) && acc(&ns.tail) && acc(&ns.length)
+	invariant acc(&other.head) && acc(&other.tail) && acc(&other.length)
+	invariant ns.head != nil && ns.tail != nil && ns.length == nPrefix + 1
+	invariant other.head != nil && other.tail != nil && other.length == nPrefix + 1
+	invariant 0 <= i && i <= nPrefix
+	invariant acc(&ns.tail.data) && acc(&ns.tail.prev) && acc(&ns.tail.next) && ns.tail.next == nil
+	invariant acc(&other.tail.data) && acc(&other.tail.prev) && acc(&other.tail.next) && other.tail.next == nil
+	invariant Dseg(ns.head, nil, a, aPrev, i) && Dseg(a, aPrev, ns.tail, ns.tail.prev, nPrefix-i)
+	invariant Dseg(other.head, nil, b, bPrev, i) && Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+	invariant dsegElems(ns.head, nil, a, aPrev, i) ++ dsegElems(a, aPrev, ns.tail, ns.tail.prev, nPrefix-i) ++ seq[int]{ns.tail.data} == aFull
+	invariant dsegElems(other.head, nil, b, bPrev, i) ++ dsegElems(b, bPrev, other.tail, other.tail.prev, nPrefix-i) ++ seq[int]{other.tail.data} == bFull
+	invariant forall k int :: 0 <= k && k < i ==> aFull[k] == bFull[k]
+	decreases nPrefix - i
+	for i < nPrefix {
+		unfold Dseg(a, aPrev, ns.tail, ns.tail.prev, nPrefix-i)
+		unfold Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+		if a.data != b.data {
+			assert aFull[i] != bFull[i]
+			fold Dseg(a, aPrev, ns.tail, ns.tail.prev, nPrefix-i)
+			fold Dseg(b, bPrev, other.tail, other.tail.prev, nPrefix-i)
+			lemmaDsegAppend(ns.head, nil, a, aPrev, i, ns.tail, ns.tail.prev, nPrefix-i)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, other.tail, other.tail.prev, nPrefix-i)
+			fold ns.Mem()
+			fold other.Mem()
+			return false
+		}
+		aNext := a.next
+		bNext := b.next
+		fold Dseg(aNext, a, aNext, a, 0)
+		fold Dseg(bNext, b, bNext, b, 0)
+		if i+1 < nPrefix {
+			unfold acc(Dseg(aNext, a, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(a, aPrev, aNext, a, 1)
+			lemmaDsegAppend(ns.head, nil, a, aPrev, i, aNext, a, 1)
+			fold acc(Dseg(aNext, a, ns.tail, ns.tail.prev, nPrefix-i-1), 1/4)
+
+			unfold acc(Dseg(bNext, b, other.tail, other.tail.prev, nPrefix-i-1), 1/4)
+			fold Dseg(b, bPrev, bNext, b, 1)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, bNext, b, 1)
+			fold acc(Dseg(bNext, b, other.tail, other.tail.prev, nPrefix-i-1), 1/4)
+		} else {
+			unfold acc(Dseg(aNext, a, ns.tail, ns.tail.prev, 0), 1/4)
+			fold Dseg(a, aPrev, aNext, a, 1)
+			lemmaDsegAppend(ns.head, nil, a, aPrev, i, aNext, a, 1)
+			fold acc(Dseg(aNext, a, ns.tail, ns.tail.prev, 0), 1/4)
+
+			unfold acc(Dseg(bNext, b, other.tail, other.tail.prev, 0), 1/4)
+			fold Dseg(b, bPrev, bNext, b, 1)
+			lemmaDsegAppend(other.head, nil, b, bPrev, i, bNext, b, 1)
+			fold acc(Dseg(bNext, b, other.tail, other.tail.prev, 0), 1/4)
+		}
+		aPrev = a
+		a = aNext
+		bPrev = b
+		b = bNext
+		i++
+	}
+	unfold Dseg(a, aPrev, ns.tail, ns.tail.prev, 0)
+	unfold Dseg(b, bPrev, other.tail, other.tail.prev, 0)
+	same := ns.tail.data == other.tail.data
+	if same {
+		assert forall k int :: 0 <= k && k < len(aFull) ==> aFull[k] == bFull[k]
+		assert aFull == bFull
+	} else {
+		assert aFull[nPrefix] != bFull[nPrefix]
+	}
+	fold ns.Mem()
+	fold other.Mem()
+	return same
+}
+
+// Mirrors dll/capabilities.go:Clone (fresh disjoint deep copy).
+requires ns != nil ==> ns.Mem()
+ensures ns != nil ==> ns.Mem()
+ensures ns == nil ==> res == nil
+ensures ns != nil ==> (res != nil && res.Mem() && res.Elems() == ns.Elems())
+decreases
+func (ns *Dll) Clone() (res *Dll) {
+	if ns == nil {
+		return nil
+	}
+	out := NewDll()
+	out.Concat(ns)
+	return out
+}

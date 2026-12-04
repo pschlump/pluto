@@ -60,6 +60,8 @@ func TestProofManifests(t *testing.T) {
 		"shell_sort", "union_find", "heap", "merge_sort", "sll",
 		// Phase 2
 		"stack", "queue", "bag", "evicting_queue", "queue_dll", "dqueue",
+		// Phase 3
+		"dll", "quicklist", "stream",
 	}
 	seen := make(map[string]bool)
 

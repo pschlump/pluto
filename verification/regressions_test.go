@@ -12,19 +12,23 @@ BSD 3 Clause Licensed.
 package verification_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
 	"github.com/pschlump/pluto/bag"
+	"github.com/pschlump/pluto/dll"
 	"github.com/pschlump/pluto/dqueue"
 	"github.com/pschlump/pluto/evicting_queue"
 	"github.com/pschlump/pluto/heap"
 	"github.com/pschlump/pluto/merge_sort"
 	"github.com/pschlump/pluto/queue"
 	"github.com/pschlump/pluto/queue_dll"
+	"github.com/pschlump/pluto/quicklist"
 	"github.com/pschlump/pluto/shell_sort"
 	"github.com/pschlump/pluto/sll"
 	"github.com/pschlump/pluto/stack"
+	"github.com/pschlump/pluto/stream"
 	"github.com/pschlump/pluto/union_find"
 )
 
@@ -298,5 +302,76 @@ func TestLinearContainersDrainAndBidirectionalRegression(t *testing.T) {
 	}
 	if v, err := dq.PopBack(); err != nil || v != 2 || !dq.IsEmpty() {
 		t.Fatalf("dqueue final PopBack=%d,%v empty=%v", v, err, dq.IsEmpty())
+	}
+}
+
+// TestPhase3DllQuickListStreamRegressions pins Phase 3 boundary witnesses:
+//   - dll Trim/TrimTail + ReverseSearch last-match + in-place Reverse;
+//   - quicklist fill=1 split, cascading merge after DeleteRange, and LTRIM;
+//   - stream 0-0 rejection, PEL survival across Delete/TrimMaxLen, and
+//     AutoClaim reporting deletedIDs.
+func TestPhase3DllQuickListStreamRegressions(t *testing.T) {
+	// dll: ReverseSearch finds last occurrence; TrimTail + Reverse preserves links.
+	d := dll.NewDll[int]()
+	for _, v := range []int{1, 2, 1, 3, 2} {
+		d.AppendAtTail(v)
+	}
+	if _, pos := d.ReverseSearch(1); pos != 2 {
+		t.Fatalf("dll ReverseSearch(1) pos=%d, want 2", pos)
+	}
+	if err := d.TrimTail(3); err != nil {
+		t.Fatalf("dll TrimTail(3): %v", err)
+	}
+	d.Reverse()
+	if !slices.Equal(d.Slice(), []int{2, 3, 1}) {
+		t.Fatalf("dll after TrimTail(3)+Reverse: got %v, want [2 3 1]", d.Slice())
+	}
+
+	// quicklist: fill=1 split + multi-segment DeleteRange + LTRIM.
+	q := quicklist.NewQuickList(quicklist.WithSegmentFill[int](1))
+	for i := 0; i < 6; i++ {
+		q.PushTail(i)
+	}
+	if !q.InsertBefore(3, 99) {
+		t.Fatal("quicklist fill=1 InsertBefore failed")
+	}
+	if removed := q.DeleteRange(2, 4); removed != 3 {
+		t.Fatalf("quicklist DeleteRange(2,4)=%d, want 3", removed)
+	}
+	q.Trim(-3, -1)
+	if !slices.Equal(q.Slice(), []int{1, 4, 5}) {
+		t.Fatalf("quicklist after DeleteRange+Trim: got %v, want [1 4 5]", q.Slice())
+	}
+
+	// stream: 0-0 rejected, Delete leaves PEL intact, AutoClaim reports deletedIDs.
+	var st stream.Stream
+	if _, err := st.Add(stream.MinID, nil); !errors.Is(err, stream.ErrIDTooSmall) {
+		t.Fatalf("stream Add(0-0) err=%v, want ErrIDTooSmall", err)
+	}
+	id1, err := st.Add(stream.ID{Ms: 10, Seq: stream.AutoSeq}, [][2]string{{"k", "v1"}})
+	if err != nil {
+		t.Fatalf("stream Add 1: %v", err)
+	}
+	id2, err := st.Add(stream.ID{Ms: 10, Seq: stream.AutoSeq}, [][2]string{{"k", "v2"}})
+	if err != nil {
+		t.Fatalf("stream Add 2: %v", err)
+	}
+	if err := st.CreateGroup("g", stream.MinID); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	got := st.ReadGroup("g", "c1", stream.MinID, 0)
+	if len(got) != 2 || got[0].ID != id1 || got[1].ID != id2 {
+		t.Fatalf("ReadGroup delivered %v", got)
+	}
+	// Delete id1 from stream — PEL must keep id1 until AutoClaim drops and reports it.
+	if !st.Delete(id1) {
+		t.Fatal("Delete(id1) returned false")
+	}
+	if st.LastID() != id2 {
+		t.Fatalf("LastID regressed after Delete: %v", st.LastID())
+	}
+	claimed, _, deleted := st.AutoClaim("g", "c2", 0, stream.MinID, 0)
+	if len(claimed) != 1 || claimed[0].ID != id2 || len(deleted) != 1 || deleted[0] != id1 {
+		t.Fatalf("AutoClaim mismatch: claimed=%v deleted=%v", claimed, deleted)
 	}
 }

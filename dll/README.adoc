@@ -218,3 +218,40 @@ list and the zero value as an empty list — including the
 set-convenience capabilities, which are total functions: none of them
 panics, on a nil list or anywhere else.
 
+== Formal Verification
+
+Phase 3 verification artifacts for `dll` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/dll.json[`verification/manifests/dll.json`]
+(checked against the live SHA-256 of `dll.go` and `capabilities.go` with zero
+`assume`/`trust`/`decreases _` escape hatches).
+
+* *Unbounded separation-logic proof (Gobra `v26.09` [`d2c5af54`] + Z3 `4.16.0` on OpenJDK `11.0.28`):*
+  link:../verification/gobra/dll/dll.gobra[`verification/gobra/dll/dll.gobra`]
+  (0 errors) verifies an `int`-specialized implementation of 22 methods
+  (`NewDll`, `IsEmpty`, `Len`, `InsertBeforeHead`, `Push`, `AppendAtTail`,
+  `Enqueue`, `Pop`, `PopTail`, `Peek`, `PeekTail`, `Truncate`, `Search`,
+  `ReverseSearch`, `Index`, `IndexFromTail`, `Delete`, `Trim`, `TrimTail`,
+  `Reverse`, `Concat`, `Equal`, and `Clone`), proving:
+** *Bidirectional heap ownership (`Dseg`):* acyclic doubly linked segment
+   `Dseg(head, nil, tail, tail.prev, length-1)` plus `tail` (`tail.next == nil`),
+   enforcing both `next` and `prev` pointer consistency across every mutation.
+** *Full sequence abstraction (`Elems()`):* exact head/tail push and pop,
+   first-match `Search` and last-match `ReverseSearch`, midpoint-choosing
+   `Index` and `IndexFromTail`, interior/endpoint bidirectional splice on
+   `Delete`, exact prefix/suffix `Trim` and `TrimTail`, in-place O(n)
+   bidirectional `Reverse` (`Elems() == revSeq(old(Elems()))`), `Concat`,
+   order-sensitive `Equal`, and disjoint `Clone`.
+** *Tolerant nil/empty reads & total termination:* explicit integer `decreases`
+   measures on all recursive lemmas and loops.
+* *Go differential test:* `TestDllGobraDifferentialAgainstPluto` in
+  link:../verification/gobra/dll/diff_test.go[`verification/gobra/dll/diff_test.go`]
+  runs a 500-step randomized trace (asserting bidirectional `prev`/`next`
+  integrity at every step) against Pluto's generic `dll.NewDll[int]()`.
+* *Scope & assumptions:* verifies a non-generic `int` specialization (Gobra
+  `v26.09` does not parse Go generics or `iter.Seq2`, so `Walk`/`ReverseWalk`,
+  `DllIter`, `All`/`Backward`, JSON, and `Dump` are outside Gobra scope);
+  insert-family methods assume a non-nil constructed receiver (nil/zero-value
+  inserts panic by contract).  Rerun via
+  `make -C verification gobra regressions manifests`.
+

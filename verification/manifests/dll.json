@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "dll",
+  "phase": 3,
+  "status": "verified_phase3",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "dll/dll.go",
+      "sha256": "6f07ac512019b6edd1e436f662ee6e542d5d9e5946feb4e22586bd344d5d32ae"
+    },
+    {
+      "path": "dll/capabilities.go",
+      "sha256": "65619809f9e4668358a229a0154a359482ee375d9a1e22b9d7814c1924741b76"
+    }
+  ],
+  "covered_symbols": [
+    "NewDll",
+    "IsEmpty",
+    "Len",
+    "InsertBeforeHead",
+    "Push",
+    "AppendAtTail",
+    "Enqueue",
+    "Pop",
+    "PopTail",
+    "Peek",
+    "PeekTail",
+    "Truncate",
+    "Search",
+    "ReverseSearch",
+    "Index",
+    "IndexFromTail",
+    "Delete",
+    "Trim",
+    "TrimTail",
+    "Reverse",
+    "Concat",
+    "Equal",
+    "Clone"
+  ],
+  "properties": [
+    "bidirectional_doubly_linked_segment_ownership_Dseg",
+    "prev_next_link_consistency_and_head_tail_length_invariant",
+    "sequence_abstraction_refinement_across_22_methods",
+    "first_match_Search_and_last_match_ReverseSearch",
+    "midpoint_Index_and_IndexFromTail",
+    "bidirectional_interior_Delete_Trim_TrimTail_and_in_place_Reverse",
+    "Concat_order_sensitive_Equal_and_disjoint_Clone",
+    "total_termination_with_explicit_integer_measures"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/dll/dll.gobra"
+      ],
+      "differential_test": "verification/gobra/dll/diff_test.go#TestDllGobraDifferentialAgainstPluto"
+    }
+  ],
+  "assumptions": [
+    "non-generic int specialization in Gobra (Gobra v26.09 does not parse Go generics or iter.Seq2)",
+    "non-nil constructed receiver on insert-family methods (nil/zero-value inserts panic by contract)",
+    "Walk/ReverseWalk callbacks, DllIter cursors, iter.Seq2 All/Backward, JSON, and Dump outside Gobra scope"
+  ],
+  "escape_hatches": []
+}

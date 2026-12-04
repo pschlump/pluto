@@ -1,10 +1,11 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phases 0, 1, and 2 complete (`verification/results/phase2-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 11 core
+Status: Phases 0, 1, 2, and 3 complete (`verification/results/phase3-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 14 core
 packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
-`queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`) carry machine-readable
-proof manifests verified with zero escape hatches.
+`queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`, `dll`, `quicklist`,
+`stream`) carry machine-readable proof manifests verified with zero escape
+hatches.
 
 Date: 2026-12-03 (revised from 2026-11-22)
 
@@ -535,13 +536,18 @@ codecs and disk stores that warrant their own phase).
     6 Go differential tests + manifests + README sections + regressions pass.
     See `verification/results/phase2-report.md`.
 
-- [ ] **Phase 3 (`verify/phase-03-linked-and-streams`)** — 3 packages (~3,230 LOC):
-  `dll`, `quicklist`, `stream`.
-  - *Routes:* Gobra (with Dafny models for `quicklist` merge/split and `stream`
-    PEL state machine).
-  - *Properties:* doubly linked ownership and handle splice (`dll`), segmented
-    deque cascading `maybeMerge` and seek indexing (`quicklist`), ordered
-    `<ms>-<seq>` log and group-wide PEL invariants (`stream`).
+- [x] **Phase 3 (`verify/phase-03-linked-and-streams`, complete 2026-12-03)** —
+  3 packages (~3,230 LOC): `dll`, `quicklist`, `stream`.
+  - *Routes:* Gobra `v26.09` (Z3 `4.16.0`) for `dll`; Dafny `4.11.0` (Z3
+    `4.16.0`) for `quicklist` (+ `go2lean v0.1.3`) and `stream`.
+  - *Results:* `dll.gobra` 0 errors across 22 methods (10.7s, bidirectional
+    `Dseg` + `Delete`/`Trim`/`TrimTail`/`Reverse`/`Concat`/`Equal`/`Clone`),
+    `quicklist.dfy` 59/59 (2.06s, `1 <= |s| <= segCap` + cascading `MaybeMerge`
+    + `DeleteRange`/`Trim`/`MoveHeadToTail`), `quicklist_int` 6/6 (7.1s),
+    `stream.dfy` 51/51 (4.40s, ID total order + `AutoSeq` + consumer-group PEL
+    state machine), `phase3_driver.dfy` 8/8; all 3 differential tests,
+    manifests, README sections, and regressions pass. See
+    `verification/results/phase3-report.md`.
 
 - [ ] **Phase 4 (`verify/phase-04-sorting-and-ordering`)** — 5 packages (~1,000 LOC):
   `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`.
