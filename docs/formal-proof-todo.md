@@ -1,9 +1,10 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phase 0 and Phase 1 complete (`verification/results/phase1-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 5 core
-packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`) carry
-machine-readable proof manifests verified with zero escape hatches.
+Status: Phases 0, 1, and 2 complete (`verification/results/phase2-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 11 core
+packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
+`queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`) carry machine-readable
+proof manifests verified with zero escape hatches.
 
 Date: 2026-12-03 (revised from 2026-11-22)
 
@@ -101,9 +102,9 @@ At the time of this revision the repository contains approximately:
   `internal/`).
 
 The module remains on Go 1.27.0 with zero external dependencies (stdlib only,
-including tests), and there are still no proof artifacts or verification-tool
-dependencies in the module. The tests already provide several useful
-specification patterns:
+including tests); Phase 0 and Phase 1 proof artifacts live in the isolated
+nested `verification/` module so Pluto's root `go.mod` carries no verifier
+dependencies. The tests already provide several useful specification patterns:
 
 - sequence and map models for lists, queues, hash tables, linked maps,
   multisets, multimaps, bimaps, tables, immutable snapshots, and tries;
@@ -395,9 +396,65 @@ represented here.
   (no exposed mutable backing slices) so lock-free concurrent reads follow from
   data-race freedom.
 
-## 7. Recommended phases and acceptance criteria
+## 7. Phases, branches, and acceptance criteria
 
-### Phase 0: specification and tool spike — 3–4 weeks (complete, 2026-12-03)
+### 7.1 How the work is chunked
+
+Phase 0 and Phase 1 each took one working session. Every later phase is sized
+to roughly **twice** that: about two such sessions, or a day or two of an
+engineer's time per phase, with the codecs and disk stores as deliberate
+exceptions because each single package there is larger than a whole normal
+phase.
+
+Each phase is one branch, one pull request, and one annotated tag, so work can
+be stopped at a phase boundary and resumed later without leaving a half-proved
+tree behind:
+
+- **One branch per phase**, named `verify/phase-NN-<slug>` (for example
+  `verify/phase-02-linear-sequences`), cut from `main` when the previous phase
+  has merged. Unfinished work stays on its branch across as many 5-hour token
+  windows or days as needed, and `main` only ever carries complete phases.
+- **Start of every phase:** re-run `make -C verification manifests` before any
+  new work. It fails if a production file changed since its proof was recorded,
+  which means an earlier proof needs refreshing before the new phase builds on
+  it.
+- **End of every phase:** the Phase 1 gate, repeated (see 7.2): all proofs
+  pass, the manifests are updated, each newly proven package's `README.adoc`
+  gains a *Formal Verification* section, and `docs/formal-proof-todo.md`
+  records the result.
+- **A phase that runs long** is finished on its own branch across as many
+  sessions as it needs. Nothing is merged part-way; a phase is either complete
+  or it waits on its branch.
+- **If a phase proves larger than estimated**, split the remainder into a
+  continuation branch (`verify/phase-NN-b`) rather than weakening a contract
+  or dropping a property to fit.
+
+Phases are ordered by dependency: a package is proven after the packages it is
+built on. Twin verification (Phase 37 onward) is grouped by family, not by
+phase of the underlying package, so each twin family is one self-contained
+piece of work.
+
+### 7.2 Phase gate (applies to every phase)
+
+A phase merges only when all of the following hold:
+
+1. Every proof in the phase verifies with zero errors under the pinned tools
+   (`verification/tools.versions`), with no `assume`, `trust`, `decreases _`,
+   `sorry`, or `axiom`.
+2. `make -C verification all` passes locally and CI is green on the branch.
+3. Each newly proven package has a manifest in `verification/manifests/` with
+   the SHA-256 of its production files, its covered symbols, properties,
+   routes, bounds, and assumptions.
+4. Each newly proven package's `README.adoc` has a *Formal Verification*
+   section stating what was proven, by which route, and under what
+   assumptions.
+5. Any counterexample found becomes a regression test in
+   `verification/regressions_test.go`, and any defect it exposes is fixed in
+   production code on the same branch.
+6. The phase checklist below is ticked and this document records measured
+   timings and anything learned about the tools.
+
+### 7.3 Phase 0: specification and tool spike — complete (2026-12-03, tag `v0.1.24`)
 
 - [x] Pin tool versions and create an isolated `verification/` hierarchy; do not
       add verifier runtime dependencies to Pluto's production `go.mod`.
@@ -423,7 +480,7 @@ and `Gobra` on non-generic specializations for pointer/heap containers) plus
 `Dafny` + Go differential testing for algorithmic reference models. See
 `verification/results/phase0-report.md` for all measured timings and tool gaps.
 
-### Phase 1: first useful proofs — 9–12 additional weeks (complete, 2026-12-03)
+### 7.4 Phase 1: first useful proofs — complete (2026-12-03, tag `v0.1.24`)
 
 - [x] `shell_sort`: sortedness, permutation, termination, and bounds.
       (`verification/dafny/shell_sort.dfy`, `verification/go2lean/shell_sort_int/`,
@@ -451,55 +508,410 @@ fidelity and zero escape hatches by `verification/manifests/manifest_test.go`.
 See `verification/results/phase1-report.md` for timings and tool versions
 (unified Z3 `4.16.0` for both Dafny `4.11.0` and Gobra `v26.09`, plus `go2lean v0.1.3`).
 
-### Phase 2: reusable sequential core — 6–10 months
+### 7.5 Remaining phases (Phases 2–42)
 
-- [ ] Linear containers (including `evicting_queue`) and their iterators' basic
-      sequence contracts.
-- [ ] Remaining heaps and sorting/ordering packages, including `index_pq`,
-      `min_max_pq`, and `ordering`.
-- [ ] `binary_search_st`, `ranges`/`range_set`/`range_map`, Fenwick and segment
-      trees, and sparse vectors.
-- [ ] `math_util` (checked/saturating arithmetic, exact rounding, primality)
-      and `hashing` (`HashCode`, chunk-independent hashes, `ConsistentHash`).
-- [ ] Core hash tables and Guava-family maps/sets (`hash_grow`, `bimap`,
-      `linked_hash_map`, `multiset`, `multimap`, `table`, `immutable`, and
-      `set_view`/`set_util`/`map_util`/`iter_util`).
-- [ ] KMP and Rabin–Karp, then suffix array.
-- [ ] Basic graph/digraph containers, DFS/BFS/components, and topological sort.
-- [ ] Publish a proof coverage matrix and proof maintenance instructions.
+All 168 remaining top-level packages (plus internal helpers `internal/murmur3`,
+`internal/tableview`, `internal/lzmacore`, `internal/testgraphs`) are
+partitioned across 41 branch-sized phases grouped into six tracks. Every phase
+is sized to roughly **2× Phase 0 + Phase 1** (typically 1,500–3,500 production
+LOC or 2–7 packages of matching proof difficulty, except single substantial
+codecs and disk stores that warrant their own phase).
 
-### Phase 3: high-value complex algorithms — 12–22 months
+---
 
-- [ ] AVL and red-black trees, then interval and B-trees.
-- [ ] Tries and ordered/ranked skip-list operations.
-- [ ] `generic_graph` storage/arena invariants, traversals, closure, and
-      adapters.
-- [ ] `srcpos`, `regex_ast`, `nfa`, and `dfa`: parser location soundness,
-      NFA≡DFA language equivalence, minimization, and `MaxStates` safety.
-- [ ] `stats`: introselect order-statistics and Hoare/`partition3` termination,
-      Type-7 quantiles, and algebraic Welford merge laws.
-- [ ] Dijkstra, Bellman–Ford, Floyd–Warshall, and MST certificates.
-- [ ] Max-flow/min-cut, bipartite matching, and assignment duality.
-- [ ] Huffman and LZW bitstream/table proofs, including malformed input.
+#### Track A — Core sequential containers, sorting, math, hashing & Guava-style collections (Phases 2–13)
 
-### Phase 4: specialized assurance — multi-year, only by requirement
+- [x] **Phase 2 (`verify/phase-02-linear-sequences`, complete 2026-12-03)** —
+  6 packages (~2,450 LOC): `stack`, `queue`, `bag`, `evicting_queue`,
+  `queue_dll`, `dqueue`.
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) + `go2lean v0.1.3` for `stack`,
+    `queue`, `evicting_queue`; Gobra `v26.09` (Z3 `4.16.0`) for `bag` (+
+    `go2lean`), `queue_dll`, `dqueue`.
+  - *Results:* `stack.dfy` 19/19 (0.86s), `queue.dfy` 18/18 (0.67s),
+    `evicting_queue.dfy` 29/29 (0.93s), `linear_driver.dfy` 7/7, all 4
+    `go2lean` packages 100% `complete` (15/15 properties, 0 counterexamples),
+    Gobra `bag.gobra` (6.58s), `queue_dll.gobra` (7.47s), and `dqueue.gobra`
+    (7.54s) all 0 errors with bidirectional `Dseg` + `lemmaDsegSplitLast`;
+    6 Go differential tests + manifests + README sections + regressions pass.
+    See `verification/results/phase2-report.md`.
 
-- [ ] Linearizability, lock-free read safety, and deadlock properties for
-      `cache`, `intern`, `tiny_lfu_ts`, `sharded_hash_ts`, `cuckoo_ts`, and
-      other selected `_ts` packages.
-- [ ] Crash safety and recovery for disk-backed structures.
-- [ ] Full external codec conformance and hostile-input resource bounds.
-- [ ] Floating-point accuracy for `stats`, `fft`, `gauss`, and robust geometry.
-- [ ] Probabilistic error bounds for `bloom`, `bloom_filter`, and
-      `hyperloglog`.
+- [ ] **Phase 3 (`verify/phase-03-linked-and-streams`)** — 3 packages (~3,230 LOC):
+  `dll`, `quicklist`, `stream`.
+  - *Routes:* Gobra (with Dafny models for `quicklist` merge/split and `stream`
+    PEL state machine).
+  - *Properties:* doubly linked ownership and handle splice (`dll`), segmented
+    deque cascading `maybeMerge` and seek indexing (`quicklist`), ordered
+    `<ms>-<seq>` log and group-wide PEL invariants (`stream`).
 
-### Ongoing maintenance
+- [ ] **Phase 4 (`verify/phase-04-sorting-and-ordering`)** — 5 packages (~1,000 LOC):
+  `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`.
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* 3-way Dutch partition & median-of-3/cutoff termination
+    (`quick_sort`), heap-sort build/drain (`heap_sort`), stable k-way merge
+    tie-break (`multiway_merge`), LSD/MSD/Quick3string byte-order equivalence
+    (`string_sort`), comparator composition laws & bounded-heap `LeastOf`/`GreatestOf`
+    (`ordering`).
+
+- [ ] **Phase 5 (`verify/phase-05-priority-queues`)** — 5 packages (~2,600 LOC):
+  `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`.
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* heap/d-ary/alternating-level min-max invariants, FIFO stamp
+    stability surviving `Truncate` (`stable_pq`), bounded eviction (`min_max_pq`),
+    inverse `qp` index map consistency (`index_pq`), multiset refinement.
+
+- [ ] **Phase 6 (`verify/phase-06-mergeable-heaps`)** — 2 packages (~1,390 LOC):
+  `binomial_queue`, `fib_heap`.
+  - *Routes:* Dafny algorithmic models + Gobra pointer ownership.
+  - *Properties:* binomial-forest binary-addition merge & heap order; Fibonacci
+    heap circular doubly linked roots/children, cascading cuts, mark/degree
+    invariants, inverse index map, multiset refinement.
+
+- [ ] **Phase 7 (`verify/phase-07-arrays-ranges-and-fenwick`)** — 7 packages (~2,930 LOC):
+  `binary_search_st`, `ranges`, `range_set`, `range_map`, `fenwick_tree`,
+  `segment_tree`, `sparse_vector`.
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* sorted-array ST rank/floor/ceil (`binary_search_st`);
+    endpoint algebra, discrete-domain `Canonical`, `2^64` overflow reporting
+    (`ranges`); sorted pairwise-disjoint non-empty invariant enabling
+    binary-searched `connectedWindow` splices (`range_set`, `range_map`);
+    prefix/range combine (`fenwick_tree`, `segment_tree`); canonical nonzero
+    representation & self-alias `Axpy` (`sparse_vector`).
+
+- [ ] **Phase 8 (`verify/phase-08-math-bits-and-hashing`)** — 4 packages +
+  `internal/murmur3` (~2,930 LOC): `math_util`, `bitmap`, `crc`, `hashing`
+  (and `internal/murmur3`).
+  - *Routes:* Dafny (bit-vector/integer arithmetic) + `go2lean`; Lean/Rocq
+    check for deterministic uint64 Miller–Rabin witness completeness.
+  - *Properties:* checked/saturating arithmetic and conversions, exact
+    `RoundingMode` divide/log2/log10/sqrt without `math/big`, 128-bit `Binomial`
+    early-overflow proof, Montgomery-reduced `IsPrime` (`math_util`); Redis
+    bit-vector indexing & `BitPos` (`bitmap`); CRC table/polynomial equivalence
+    (`crc`); endian-explicit `HashCode`, chunk-independent hashes, and
+    `ConsistentHash` jump bounds (`hashing`).
+
+- [ ] **Phase 9 (`verify/phase-09-chained-and-probing-hashes`)** — 4 packages
+  (~3,350 LOC): `hash_tab`, `hash_tab_bt`, `hash_tab_dll`, `hash_grow`.
+  - *Routes:* Gobra + Dafny + `go2lean`.
+  - *Properties:* finite-map/set refinement under eq/hash agreement, bucket
+    chain/tree/dll invariants, open-addressing backward-shift deletion
+    reachability, hash-0 remap, full-table forced growth, single-probe
+    `Upsert`/`GetOrInsert`/`UpsertFunc` panic-atomicity, generation-stamped
+    `Scan` termination.
+
+- [ ] **Phase 10 (`verify/phase-10-cuckoo-sets-and-views`)** — 7 packages
+  (~3,290 LOC): `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`,
+  `iter_util`, `g_lib`.
+  - *Routes:* Dafny + `go2lean` for pure/array code; Gobra for `cuckoo`
+    kick-chain rollback and live `set_view.MutableView`.
+  - *Properties:* 4-slot shift-derived cuckoo placement & rollback on failed
+    kick chain (`cuckoo`); set algebra & operand adoption (`hash_set`); lazy
+    algebraic dedup & predicate-enforced write-through views (`set_view`);
+    odometer Cartesian & binary PowerSet early-stop (`set_util`); `UniqueIndex`
+    & 4-way diff (`map_util`); `iter.Seq` combinators & `iter.Pull` close
+    (`iter_util`); generic utilities & `Point2D`/`RectHV` planar specs (`g_lib`).
+
+- [ ] **Phase 11 (`verify/phase-11-guava-maps-and-multisets`)** — 3 packages
+  (~3,030 LOC): `bimap`, `linked_hash_map`, `multiset`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* coupled forward/inverse bijection, conflict rollback, and
+    non-detaching JSON replace (`bimap`); dual native-map vs backward-shift
+    probing parity & first-insertion order (`linked_hash_map`); positive-count
+    invariant, signed-`int` count overflow checks, intrusive-linked order, and
+    AVL `TreeMultiset` balance/range queries (`multiset`).
+
+- [ ] **Phase 12 (`verify/phase-12-multimap`)** — 1 multi-variant package
+  (~2,050 LOC): `multimap`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* non-empty-collection key invariant across all 5 variants
+    (List, Set, SortedSet, LinkedList, LinkedHash), global vs per-key order,
+    overflow-safe `PutAll`/`ReplaceValues`, representative semantics, live
+    `ValuesView`/`MapView` write-through consistency.
+
+- [ ] **Phase 13 (`verify/phase-13-table-and-immutable`)** — 2 large packages +
+  `internal/tableview` (~4,690 LOC; split into `verify/phase-13-b` if needed):
+  `table` (with `internal/tableview`), `immutable`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* private `hashIndex`/`treeIndex` invariants, dense `ArrayTable`
+    fixed universe & `present` bitmap, transpose & live row/column/cell views
+    (`table`); defensive copy isolation, read-only index publication, shared
+    backing-slice/group non-exposure, and subview bounds across all 11
+    collection families (`immutable`).
+
+---
+
+#### Track B — Search trees, skip lists, tries & automata (Phases 14–20)
+
+- [ ] **Phase 14 (`verify/phase-14-bst-and-splay`)** — 2 packages (~2,100 LOC):
+  `binary_tree`, `splay_tree`.
+  - *Routes:* Gobra.
+  - *Properties:* recursive tree ownership, BST order invariant, node multiset
+    refinement, delete child-shape soundness, top-down splay restructuring
+    preserving in-order sequence.
+
+- [ ] **Phase 15 (`verify/phase-15-avl-and-tree-set`)** — 2 packages (~2,780 LOC):
+  `avl_tree`, `tree_set`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* BST order + cached height + `|balance| <= 1` across rotations,
+    single-descent `Upsert`/`Remove`, linear-merge set ops, balanced midpoint
+    build, `tree_set` algebra and `Floor`/`Ceil`/`Index`/`Range` riders.
+
+- [ ] **Phase 16 (`verify/phase-16-rb-and-interval-trees`)** — 2 packages
+  (~2,170 LOC): `rb_tree`, `interval_tree`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* all 5 CLRS red-black properties with parent pointers and
+    O(1)-space successor traversal (`rb_tree`); closed-interval `Hi >= Lo`
+    guard, `maxHi` augmentation & `fixMax` maintenance, overlap/stabbing search
+    completeness (`interval_tree`).
+
+- [ ] **Phase 17 (`verify/phase-17-btree-and-skiplist`)** — 2 packages
+  (~2,310 LOC): `b_tree`, `skip_list`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* multiway node occupancy (order ≥ 3), sorted keys/children,
+    bottom-up split/merge/rebalancing (`b_tree`); ordered level lists, span
+    consistency for `Rank`/`AtIndex`/`DeleteByRank` (deterministic transition
+    theorem separated from random tower heights, `skip_list`).
+
+- [ ] **Phase 18 (`verify/phase-18-tries`)** — 3 packages (~2,220 LOC):
+  `trie`, `tst`, `patricia_trie`.
+  - *Routes:* Gobra + Dafny.
+  - *Properties:* string-keyed finite-map refinement, empty-key handling (`trie`
+    accepts, `tst` rejects), non-ASCII byte reconstruction, crit-bit
+    order-preserving prefix-free encoding, pruning, and Redis glob
+    `KeysThatMatch` (`patricia_trie`).
+
+- [ ] **Phase 19 (`verify/phase-19-strings-and-suffix-array`)** — 2 packages
+  (~615 LOC): `substring`, `suffix_array`.
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* leftmost-match semantics for KMP DFA, Boyer–Moore skip table,
+    and Las Vegas Rabin–Karp verification (`substring`); suffix permutation &
+    lexicographic order, Kasai LCP theorem, two-string LCS separator soundness
+    (`suffix_array`).
+
+- [ ] **Phase 20 (`verify/phase-20-regex-and-automata`)** — 4 packages +
+  `examples/grep` oracle (~1,780 LOC): `srcpos`, `regex_ast`, `nfa`, `dfa`.
+  - *Routes:* Dafny / Lean for automata language equivalence; `go2lean` / Gobra
+    for parser & simulator safety.
+  - *Properties:* newline-aware `Pos.Within` mapping (`srcpos`); regex AST
+    parse soundness & located errors (`regex_ast`); Thompson NFA `^`/`$`
+    boundary semantics and zero-alloc simulator (`nfa`); subset construction,
+    byte-class compression, Hopcroft-style minimization preserving `Start`/`StartBOL`
+    and lowest-rule tie-breaking (excluding informational `LiveRules`/`LivePos`),
+    `MaxStates` guard, and NFA≡DFA language equivalence (`dfa`).
+
+---
+
+#### Track C — Graph algorithms & network optimization (Phases 21–24)
+
+- [ ] **Phase 21 (`verify/phase-21-basic-graphs`)** — 3 packages +
+  `internal/testgraphs` (~2,630 LOC): `graph`, `digraph`, `symbol_graph`.
+  - *Routes:* Gobra for graph containers; Dafny for graph queries.
+  - *Properties:* adjacency multiset, DFS/BFS reachability & shortest-edge BFS
+    paths, connected components, cycle & bipartiteness certificates, topological
+    order, Kosaraju/Tarjan/Gabow SCC partition equivalence, transitive closure,
+    Eulerian cycle/path certificates, frozen name↔index bijection.
+
+- [ ] **Phase 22 (`verify/phase-22-generic-graph`)** — 1 multi-type package
+  (~2,260 LOC): `generic_graph`.
+  - *Routes:* Gobra for storage/arena ownership; Dafny for traversals/closure.
+  - *Properties:* directed/undirected `Graph`, `ValueGraph`, and unique-edge
+    `Network` refinement; stable non-reused IDs, capped 3-index arena windows
+    (no cross-window overwrite), degree-threshold open-addressing index, lazy
+    BFS/DFS, transitive closure, immutable snapshot safety, dense/Dijkstra
+    adapter soundness.
+
+- [ ] **Phase 23 (`verify/phase-23-shortest-paths-and-mst`)** — 4 packages
+  (~1,910 LOC): `dijkstra`, `bellman_ford`, `floyd_warshall`, `mst`.
+  - *Routes:* Dafny.
+  - *Properties:* non-negative weight validation & shortest-path optimality
+    (`dijkstra`); negative-cycle detection & AcyclicSP/LP (`bellman_ford`);
+    all-pairs DP & whole-graph negative-cycle stamped walk (`floyd_warshall`);
+    spanning-tree cut/cycle optimality across lazy Prim, eager Prim, Kruskal,
+    and Borůvka (`mst`).
+
+- [ ] **Phase 24 (`verify/phase-24-cuts-matching-and-flow`)** — 4 packages
+  (~1,440 LOC): `global_mincut`, `bipartite`, `maxflow`, `assignment_problem`.
+  - *Routes:* Dafny + Gobra.
+  - *Properties:* Stoer–Wagner phase contraction & cut minimality
+    (`global_mincut`); Hopcroft–Karp / Kuhn augmenting paths + König minimum
+    vertex cover certificate (`bipartite`); Edmonds–Karp conservation, capacity,
+    and max-flow/min-cut certificate (`maxflow`); successive-shortest-paths
+    primal-dual LP optimality certificate on caller weights (`assignment_problem`).
+
+---
+
+#### Track D — Numerical, geometric, statistics & probabilistic structures (Phases 25–28)
+
+- [ ] **Phase 25 (`verify/phase-25-stats-and-quantiles`)** — 1 package (~750 LOC):
+  `stats` (algebraic & selection layer).
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* deterministic introselect order-statistics correctness and
+    Hoare/`partition3` termination, Type-7 quantile interpolation, algebraic
+    Welford online/paired merge laws, `minFloat`/`maxFloat` NaN/±Inf parity with
+    `math.Min`/`math.Max`, NaN pre-scan invariant.
+
+- [ ] **Phase 26 (`verify/phase-26-exact-numerical-and-geometry`)** — 5 packages
+  (~2,400 LOC): `fft`, `gauss`, `geometry`, `kd_tree`, `geo` (exact/structural
+  layer).
+  - *Routes:* Dafny / Rocq.
+  - *Properties:* radix-2 DFT/IFFT & padded/trimmed `Convolve` identities
+    (`fft`); Gauss/Jordan elimination & Farkas `Dual` infeasibility certificate
+    (`gauss`); integer-exact GrahamScan (with base-vertex guard), ClosestPair,
+    and FarthestPair (`geometry`); 2-d k-d tree rectangle pruning & nearest/range
+    completeness vs `PointSet` (`kd_tree`); geohash bit-interleaving &
+    conservative range completeness (`geo`).
+
+- [ ] **Phase 27 (`verify/phase-27-ieee754-error-bounds`)** — floating-point
+  assurance layer over Phases 25–26 (`stats`, `fft`, `gauss`, `geometry`,
+  `g_lib`, `kd_tree`, `geo`).
+  - *Routes:* Rocq/Flocq or Lean/Dafny IEEE-754 framework.
+  - *Properties:* explicit NaN/±Inf/signed-zero propagation, unfused
+    `math.FMA(x, y, 0)` planar predicate exactness (`g_lib`), Welford/FFT/Gauss
+    rounding error bounds.
+
+- [ ] **Phase 28 (`verify/phase-28-probabilistic-structures`)** — 3 packages
+  (~1,760 LOC): `bloom`, `bloom_filter`, `hyperloglog`.
+  - *Routes:* Dafny / Gobra for deterministic layer; Lean/Rocq probability
+    arguments for error bounds.
+  - *Properties:* deterministic state transitions, Kirsch–Mitzenmacher
+    no-false-negatives theorem, pooled `probeSink` byte-equivalence to `hashing`,
+    PBF1 & Guava wire codec safety, HLL register-max merge monotonicity and
+    partition bit-identity; separate probabilistic FPP and Ertl cardinality
+    error-bound proofs.
+
+---
+
+#### Track E — Compression codecs (Phases 29–34)
+
+- [ ] **Phase 29 (`verify/phase-29-classic-codecs`)** — 4 packages (~1,490 LOC):
+  `run_length`, `huffman`, `lzw`, `compress_z`.
+  - *Routes:* Dafny + `go2lean`.
+  - *Properties:* bitstream grammar, encoder/decoder round-trip, 511-node
+    `readTrie` cap (`huffman`), widening-code & CLEAR lockstep (`lzw`,
+    `compress_z`), bounded non-panicking behavior on hostile/truncated input.
+
+- [ ] **Phase 30 (`verify/phase-30-deflate-gzip-zlib`)** — 3 packages (~2,560 LOC):
+  `deflate`, `gzip`, `zlib`.
+  - *Routes:* Layered Dafny models + direct safety proofs.
+  - *Properties:* RFC 1951 canonical Huffman & LZ77 decode/encode relation,
+    stored/fixed/dynamic block bounds, RFC 1952 multi-member header/FHCRC/CRC-32
+    framing (`gzip`), RFC 1950 FCHECK/FDICT/Adler-32 framing (`zlib`),
+    hostile-input bounds.
+
+- [ ] **Phase 31 (`verify/phase-31-lz4-and-bzip2`)** — 2 packages (~2,320 LOC):
+  `lz4`, `bzip2`.
+  - *Routes:* Layered Dafny models + direct safety proofs.
+  - *Properties:* LZ4 v1.6.5 header/block/content checksums, sequence offset
+    framing, overlap-copy RLE safety (`lz4`); bzip2 BWT inverse bijection,
+    MTF/RLE1/RUNA/RUNB and multi-table Huffman decoding (`bzip2`), hostile-input
+    bounds.
+
+- [ ] **Phase 32 (`verify/phase-32-lzma-and-xz`)** — 2 packages +
+  `internal/lzmacore` (~2,570 LOC): `lzma`, `xz`, `internal/lzmacore`.
+  - *Routes:* Layered Dafny models + direct safety proofs.
+  - *Properties:* range-coder probability normalization, LZMA/LZMA2 chunk
+    framing, end-marker/size termination, concatenated streams & check
+    verification, hostile-input bounds.
+
+- [ ] **Phase 33 (`verify/phase-33-zstd`)** — 1 substantial codec (~3,150 LOC):
+  `zstd`.
+  - *Routes:* Layered Dafny models + direct safety proofs.
+  - *Properties:* RFC 8878 frame/skippable/checksum parsing, FSE/Huffman
+    literal & sequence decoding (all modes incl. repeat/RLE/treeless),
+    optimal-parse encoder output validity, hostile-input bounds.
+
+- [ ] **Phase 34 (`verify/phase-34-ppmd`)** — 2 substantial codecs (~3,330 LOC):
+  `ppmd`, `ppmd8`.
+  - *Routes:* Layered Dafny models + direct safety proofs.
+  - *Properties:* Subbotin carryless range coder, context-tree byte-arena
+    memory safety, SEE escapes, restart and cut-off model rebuild soundness,
+    hostile-input bounds.
+
+---
+
+#### Track F — Concurrent caches, `_ts` twins & crash-safe disk storage (Phases 35–42)
+
+- [ ] **Phase 35 (`verify/phase-35-sequential-caches`)** — 3 packages (~1,800 LOC):
+  `lru`, `lfu`, `tiny_lfu`.
+  - *Routes:* Dafny + Gobra.
+  - *Properties:* map contents + recency/eviction policy and veto soft cap
+    (`lru`); exact Redis `LFULogIncr`/`LFUTimeElapsed` math incl. 65535-minute
+    wrap (`lfu`); W-TinyLFU 4-bit Count-Min aging, strict frequency admission,
+    1% window + SLRU weighted-size conservation (`tiny_lfu`).
+
+- [ ] **Phase 36 (`verify/phase-36-concurrent-cache-and-intern`)** — 2 inherently
+  concurrent packages (~1,720 LOC): `cache`, `intern`.
+  - *Routes:* TLA+/PlusCal protocol models + Gobra / Goose.
+  - *Properties:* `cache` lock-free open-addressing reads, `entryLive`
+    release/acquire visibility, lossless 64-slot MPSC read-buffer draining,
+    single-flight coalescing & `ErrRecursiveLoad`, detached refresh, per-shard
+    O(expired) queue monotonicity; `intern` read-lock/write-lock double-checked
+    first-representative canonicalization.
+
+- [ ] **Phase 37 (`verify/phase-37-ts-linear-heaps-and-arrays`)** — 17 `_ts`
+  packages: `stack_ts`, `stack_sll_ts`, `queue_ts`, `bag_ts`, `dqueue_ts`,
+  `evicting_queue_ts`, `sll_ts`, `dll_ts`, `quicklist_ts`, `stream_ts`,
+  `union_find_ts`, `heap_ts`, `heap_sort_ts`, `priority_queue_ts`,
+  `multiway_pq_ts`, `min_max_pq_ts`, `index_pq_ts`.
+  - *Routes:* TLA+ lock/snapshot protocols + Gobra `sync.RWMutex` wrapper proofs.
+  - *Properties:* race freedom, linearizability, snapshot-iterator safety,
+    write-lock discipline on mutating reads (`union_find_ts.Find`,
+    `quicklist_ts`), `Lock`+`Nl*` compound contracts, absence of two-lock
+    deadlocks.
+
+- [ ] **Phase 38 (`verify/phase-38-ts-trees-tries-and-ranges`)** — 15 `_ts`
+  packages: `binary_tree_ts`, `avl_tree_ts`, `rb_tree_ts`, `interval_tree_ts`,
+  `skip_list_ts`, `tree_set_ts`, `binary_search_st_ts`, `range_set_ts`,
+  `range_map_ts`, `fenwick_tree_ts`, `segment_tree_ts`, `sparse_vector_ts`,
+  `trie_ts`, `tst_ts`, `patricia_trie_ts`.
+  - *Routes:* TLA+ + Gobra.
+  - *Properties:* RWMutex ownership, `Lock`+`Nl*`, operand-snapshot single-lock
+    discipline (no nested locks in `avl_tree_ts` set ops, `sparse_vector_ts`,
+    `range_set_ts`), snapshot iterators.
+
+- [ ] **Phase 39 (`verify/phase-39-ts-hashes-guava-and-graphs`)** — 20 `_ts`
+  packages (split into `verify/phase-39-b` if needed): `hash_tab_ts`,
+  `hash_tab_bt_ts`, `hash_tab_dll_ts`, `hash_grow_ts`, `hash_set_ts`,
+  `cuckoo_ts`, `cuckoo_grow15_ts`, `sharded_hash_ts`, `bimap_ts`,
+  `linked_hash_map_ts`, `multiset_ts`, `multimap_ts`, `table_ts`, `graph_ts`,
+  `digraph_ts`, `dijkstra_ts`, `mst_ts`, `bellman_ford_ts`,
+  `floyd_warshall_ts`, `kd_tree_ts`.
+  - *Routes:* TLA+ for `cuckoo_ts`/`cuckoo_grow15_ts` background resizer and
+    `sharded_hash_ts` multi-key `LockKey` ordering + reverse-binary `SCAN`;
+    Gobra for shared forward/inverse lock (`bimap_ts`), snapshot-then-traverse
+    graphs, and single-lock live views.
+
+- [ ] **Phase 40 (`verify/phase-40-ts-caches-and-probabilistic`)** — 6 `_ts`
+  packages: `lru_ts`, `lfu_ts`, `tiny_lfu_ts`, `bloom_ts`, `bloom_filter_ts`,
+  `hyperloglog_ts`.
+  - *Routes:* TLA+ + Gobra / Goose.
+  - *Properties:* `lru_ts` write-lock on `Get`, `tiny_lfu_ts` striped bounded
+    MPSC rings + generation-checked stale-event suppression, `bloom_filter_ts`
+    single-lock merge snapshots, `hyperloglog_ts` atomic count cache.
+
+- [ ] **Phase 41 (`verify/phase-41-disk-indexes`)** — 3 disk-backed stores
+  (~4,860 LOC; one sub-branch per store if needed): `lru_disk_ts`,
+  `b_tree_disk_ts`, `hash_index_disk_ts`.
+  - *Routes:* TLA+/PlusCal crash/recovery models + Goose/Perennial.
+  - *Properties:* two-tier disk LRU demotion/eviction (`lru_disk_ts`); 4K-block
+    B+ tree superblock, free list, WAL+CRC crash recovery, and clean-unpinned
+    block discipline (`b_tree_disk_ts`); extendible hash directory doubling,
+    overflow chains, and split `collect` deadlock freedom (`hash_index_disk_ts`).
+
+- [ ] **Phase 42 (`verify/phase-42-disk-database`)** — 1 composite crash-safe
+  store (~960 LOC): `database_disk_ts`.
+  - *Routes:* TLA+/PlusCal + Goose/Perennial.
+  - *Properties:* multi-file `.rec` + `.eq` + `.ord` composition, fsync
+    ordering (`.rec` before index stores; delete frees slot last), self-describing
+    record-slot read repair, and cross-index crash recovery.
+
+### 7.6 Ongoing maintenance
 
 Reserve **15–30% of the original proof effort per year** while the verified
-code is actively changing. Any code change must rerun its proofs. A failed
-proof cannot be resolved by weakening the contract without reviewer approval.
-Pin verifier releases and schedule explicit upgrade windows; do not mix proof
-migration with feature work.
+code is actively changing. Any code change must rerun its proofs (enforced by
+SHA-256 checks in `verification/manifests/manifest_test.go`). A failed proof
+cannot be resolved by weakening the contract without reviewer approval. Pin
+verifier releases in `verification/tools.versions` and schedule explicit upgrade
+windows; do not mix proof migration with feature work.
 
 ## 8. Sedgewick/algs4 audit found in this repository
 

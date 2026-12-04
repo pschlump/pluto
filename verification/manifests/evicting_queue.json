@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "package": "evicting_queue",
+  "phase": 2,
+  "status": "verified_phase2",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "evicting_queue/evicting_queue.go",
+      "sha256": "5ab30876bb8bf75d09835f18a0ddc0a0cd90061850b14fe07952b8712098f29d"
+    }
+  ],
+  "covered_symbols": [
+    "NewQueue",
+    "Capacity",
+    "RemainingCapacity",
+    "Len",
+    "IsEmpty",
+    "Push",
+    "PushAll",
+    "Pop",
+    "Peek",
+    "Clear",
+    "Slice",
+    "Clone",
+    "Equal",
+    "wrap",
+    "segments"
+  ],
+  "properties": [
+    "ring_index_invariant_and_division_free_wrap_bounds",
+    "SuffixCap_oldest_eviction_semantics_for_Push_and_PushAll_fast_and_incremental_paths",
+    "two_segment_Slice_equals_logical_sequence",
+    "slot_zeroing_on_Pop_and_Clear_with_head_reset_on_drain",
+    "rotation_independent_Equal_ignoring_capacity_and_independent_Clone",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/evicting_queue.dfy"
+      ],
+      "differential_test": "verification/dafny/linear_diff_test.go#TestEvictingQueueDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/evicting_queue_int/evicting_queue_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials + up to 178937 exhaustive inputs (21/24 mutation kills on PushThenDrain)"
+    }
+  ],
+  "assumptions": [
+    "capacity >= 0 at NewQueue(capacity) (negative capacity panics by contract)",
+    "constructed non-nil receiver on Push and non-empty PushAll (nil/zero-value writes panic by contract)",
+    "int specialization (Equal boxes elements via any(x) != any(y) in Go; comparable T required)"
+  ],
+  "escape_hatches": []
+}

@@ -29,3 +29,41 @@ capacity eviction. `Clone` preserves capacity but shares no storage.
 replacement are atomic. `All`, `Slice`, `Clone`, and JSON encoding use snapshots;
 iteration and JSON callbacks run without the queue lock. Opposite-way `Equal`
 calls never hold two locks. Run `go test -race ./evicting_queue_ts` after changes.
+
+== Formal Verification
+
+Phase 2 verification artifacts for `evicting_queue` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/evicting_queue.json[`verification/manifests/evicting_queue.json`]
+(checked against the live SHA-256 of `evicting_queue.go` with zero
+`assume`/`trust` escape hatches).
+
+* *Unbounded total-correctness model (Dafny `4.11.0` + Z3 `4.16.0`):*
+  link:../verification/dafny/evicting_queue.dfy[`verification/dafny/evicting_queue.dfy`]
+  (29/29 verified) models the exact division-free ring buffer (`data`, `head`,
+  `length`, `wrap`, `segments`), proving:
+** *Ring invariant & division-free `wrap`:* `0 <= head < cap` (for `cap > 0`),
+   `0 <= length <= cap`, and `wrap(index)` stays in `[0, cap)` for all inputs
+   in `[0, 2*cap)` without integer division.
+** *Eviction & `PushAll` semantics:* both `Push` and `PushAll` (covering both
+   the `len(values) >= cap` fast path and the incremental loop) refine
+   `SuffixCap(old(LogicalSeq) + values, cap)`.
+** *Two-segment `Slice`, `Pop`/`Clear`, `Clone`, and `Equal`:* two-segment
+   copy equals `LogicalSeq()`, `Pop`/`Clear` zero vacated slots and reset
+   `head = 0` on drain, `Clone` yields an independent copy, and `Equal` is
+   rotation-independent and ignores capacity.
+** *Go differential test:* `TestEvictingQueueDifferentialAgainstDafny` in
+   link:../verification/dafny/linear_diff_test.go[`verification/dafny/linear_diff_test.go`]
+   replays 180-step randomized traces across capacities `0, 1, 2, 3, 5, 7`
+   through both Dafny (`.NET 8.0.134`) and `evicting_queue.Queue[int]`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/evicting_queue_int/evicting_queue_int.go[`verification/go2lean/evicting_queue_int/`]
+  translates all 14 exercised `evicting_queue.Queue[int]` methods as `complete`
+  and checks `no_panic`, `no_hang`, `SuffixCap` drain, and fast-path vs.
+  step-by-step `PushAll` equivalence (up to 178,937 exhaustive inputs, 21/24
+  mutation kills, 0 counterexamples).
+* *Scope & assumptions:* covers the `int` specialization with `capacity >= 0`
+  and constructed non-nil receiver on writes (negative capacity and writes on
+  nil/zero values panic by contract); Go's `Equal` compares via `any(x) != any(y)`
+  and requires comparable element types.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

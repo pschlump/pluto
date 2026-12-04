@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "package": "dqueue",
+  "phase": 2,
+  "status": "verified_phase2",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "dqueue/dqueue.go",
+      "sha256": "3d9af6ba5e8e84cf590916c85ad7432bc336187ca2a3b66dcfaf7400f8271a40"
+    },
+    {
+      "path": "dqueue/capabilities.go",
+      "sha256": "c67f9eff891acc522ffe1bdc76669087bfe9abe8e98a30f703ebdc3cc6db4ecc"
+    }
+  ],
+  "covered_symbols": [
+    "PushFront",
+    "PushBack",
+    "PopFront",
+    "PopBack",
+    "PeekFront",
+    "PeekBack",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Truncate",
+    "Equal",
+    "Clone"
+  ],
+  "properties": [
+    "bidirectional_doubly_linked_segment_ownership_Dseg",
+    "prev_next_link_consistency_and_head_tail_length_invariant",
+    "double_ended_sequence_abstraction",
+    "O1_PushFront_PushBack_PopFront_and_O1_PopBack_via_tail_prev",
+    "tolerant_nil_empty_reads_order_sensitive_Equal_and_disjoint_Clone",
+    "total_termination_with_explicit_integer_measures"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/dqueue/dqueue.gobra"
+      ],
+      "differential_test": "verification/gobra/dqueue/diff_test.go#TestDqueueGobraDifferentialAgainstPluto"
+    }
+  ],
+  "assumptions": [
+    "non-generic int specialization in Gobra (Gobra v26.09 does not parse Go generics or iter.Seq2)",
+    "non-nil receiver on PushFront/PushBack (nil PushFront/PushBack panics by contract)",
+    "iter.Seq2 All/Backward and JSON marshaling outside Phase 2 Gobra scope"
+  ],
+  "escape_hatches": []
+}

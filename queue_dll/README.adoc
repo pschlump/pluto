@@ -162,3 +162,35 @@ func main() {
 
 Runnable, tested copies of these examples live in
 link:example_test.go[`example_test.go`].
+
+== Formal Verification
+
+Phase 2 verification artifacts for `queue_dll` live under
+link:../verification/[`verification/`] with machine-readable proof manifest
+link:../verification/manifests/queue_dll.json[`verification/manifests/queue_dll.json`]
+(checked against the live SHA-256 of `queue.go` and `capabilities.go` with zero
+`assume`/`trust`/`decreases _` escape hatches).
+
+* *Unbounded separation-logic proof (Gobra `v26.09` [`d2c5af54`] + Z3 `4.16.0` on OpenJDK `11.0.28`):*
+  link:../verification/gobra/queue_dll/queue_dll.gobra[`verification/gobra/queue_dll/queue_dll.gobra`]
+  (0 errors) verifies an `int`-specialized implementation of `NewQueue`,
+  `IsEmpty`, `Len`, `Push`, `Enqueue`, `Peek`, `Dequeue`, `Pop`, `Truncate`,
+  `Equal`, and `Clone`, proving:
+** *Bidirectional heap ownership (`Dseg`):* acyclic doubly linked segment
+   `Dseg(head, nil, tail, tail.prev, length-1)` plus `tail` (`tail.next == nil`),
+   enforcing both `next` and `prev` pointer consistency across every mutation.
+** *FIFO sequence abstraction:* O(1) tail `Push`/`Enqueue` appends to `Elems()`,
+   O(1) head `Pop`/`Dequeue` removes `Elems()[0]` and repairs `head.prev = nil`
+   (or clears `tail = nil` on drain), `Equal` checks order-sensitive equality,
+   and `Clone` builds an independent doubly linked copy.
+** *Tolerant nil/empty reads & total termination:* nil/empty reads never panic;
+   explicit integer `decreases` measures on all recursive lemmas and loops.
+* *Go differential test:* `TestQueueDllGobraDifferentialAgainstPluto` in
+  link:../verification/gobra/queue_dll/diff_test.go[`verification/gobra/queue_dll/diff_test.go`]
+  runs a 400-step randomized trace (asserting bidirectional `prev`/`next`
+  integrity at every step) against Pluto's generic `queue_dll.Queue[int]`.
+* *Scope & assumptions:* verifies a non-generic `int` specialization (Gobra
+  `v26.09` does not parse Go generics or `iter.Seq2`, so `All`/`Backward` and
+  JSON are outside Gobra scope); `Push`/`Enqueue` assume a non-nil receiver
+  (nil writes panic by contract).  Rerun via
+  `make -C verification gobra regressions manifests`.

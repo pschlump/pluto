@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "package": "queue",
+  "phase": 2,
+  "status": "verified_phase2",
+  "updated": "2026-12-03",
+  "source_files": [
+    {
+      "path": "queue/queue.go",
+      "sha256": "8f8064c6826997aa906f64fbb93400c982244e9d8b22a4ba7074cddffa63ccd4"
+    },
+    {
+      "path": "queue/capabilities.go",
+      "sha256": "186975c608736f8c9fbbf651c8eaf5a6ca936e91172780587c0bc92522a25189"
+    }
+  ],
+  "covered_symbols": [
+    "Push",
+    "Enqueue",
+    "Pop",
+    "Dequeue",
+    "Peek",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate",
+    "Slice",
+    "Equal",
+    "Clone"
+  ],
+  "properties": [
+    "fifo_sequence_abstraction",
+    "Push_Enqueue_equivalence",
+    "head_window_advance_and_empty_error_reporting",
+    "order_sensitive_Equal_and_independent_Clone",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/queue.dfy"
+      ],
+      "differential_test": "verification/dafny/linear_diff_test.go#TestQueueDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/queue_int/queue_int.go"
+      ],
+      "translation_status": "all_complete",
+      "bounds": "2000 random trials + 9724 exhaustive inputs per property (18/24 mutation kills)"
+    }
+  ],
+  "assumptions": [
+    "int specialization (comparable elements for Equal)",
+    "non-nil receiver on Push/Enqueue (nil Push/Enqueue panics by contract)",
+    "iter.Seq2 All/Backward and JSON marshaling outside Phase 2 proof scope"
+  ],
+  "escape_hatches": []
+}
