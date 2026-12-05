@@ -1,0 +1,20 @@
+= minhash
+
+Deterministic MinHash signatures and banded LSH candidates for near-duplicate
+pages, repeated training samples, similar customer/item sets, and clustering.
+Shingling remains caller policy; similarity is set overlap, not semantics.
+
+`New(size,seed)` creates a Builder. `Add`/`AddString` ingest elements;
+`Freeze` returns an immutable independent Signature. `Jaccard` requires matching
+size and seed and returns equal-position fraction. Two empty compatible sets are
+defined as similarity one; empty versus nonempty is zero. `Values` copies minima.
+
+`NewLSH(bands,rows,seed)` creates a mutable index requiring signature size
+bands*rows. `Add` replaces existing IDs, `Remove` deletes, `Get` reads, and
+`Candidates` returns original-ID insertion order. LSH can produce false
+candidates and false negatives: verify exact Jaccard or application criteria.
+No threshold is presented as exact similarity. The index has no internal locks.
+
+Tests compare estimates with exact seeded set families at several sizes and
+measure high-similarity candidate recall, replacement, removal, empty sets,
+compatibility, and defensive copies.

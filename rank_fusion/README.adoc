@@ -1,0 +1,13 @@
+= rank_fusion
+
+Reciprocal rank fusion combines ranked IDs without requiring compatible input
+score scales. `Fuse` uses unit weights and k=60. `FuseWeighted(k, lists...)`
+accepts nonnegative finite weights and nonnegative finite k.
+
+For one-based rank r, contribution is `weight/(k+r)`. Only the earliest rank of
+a duplicate ID within each list contributes. Missing ranks add nothing. Results
+use descending score and stable first-appearance tie order, so IDs need only be
+comparable. Invalid k/weights return errors. Empty input returns an empty slice.
+
+Use for combining BM25, vector, and other candidate rankings. RRF is a ranking
+heuristic, not a calibrated probability or relevance guarantee.

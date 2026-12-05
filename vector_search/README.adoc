@@ -1,0 +1,16 @@
+= vector_search
+
+Exact brute-force k-nearest-neighbor search over generic comparable IDs.
+
+`Search(documents,query,k,distance)` returns IDs and distances in increasing
+order, retaining input order for ties. All dimensions must match. NaN, infinity,
+negative/non-finite custom distances, and nil distance functions return errors.
+`k<=0` returns nil without inspecting vectors. Vectors are read but not retained.
+
+`EuclideanDistance` uses hypot accumulation. `CosineDistance` returns
+`1-cosine`, clamped to [0,2] for rounding, and rejects zero vectors. Custom
+`Distance` functions support other metrics and must not modify or retain inputs.
+
+Time is O(n*d + n log n), with O(n) result storage; this is deliberately the
+correct small-scale baseline and the HNSW oracle, not an approximate index.
+The package is stateless and needs no `_ts` twin.

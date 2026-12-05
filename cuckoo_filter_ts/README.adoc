@@ -1,0 +1,9 @@
+= cuckoo_filter_ts
+
+RWMutex twin of `cuckoo_filter`, with the same approximate membership, deletion,
+duplicate-limit, and rollback semantics. Reads use RLock; Insert/Delete/Clear use
+Lock. `Lock`/`Unlock` and NlInsert/NlDelete/NlContains/NlCount support compounds;
+ordinary methods deadlock if called while the write lock is held.
+
+Nil/zero filters read empty and return false for writes. No iteration or merge
+is provided. Run `go test -race ./cuckoo_filter_ts` for concurrent coverage.

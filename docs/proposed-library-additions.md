@@ -1,7 +1,7 @@
 # Proposed additions to Pluto: practical algorithms and data structures
 
-Status: research and prioritization proposal. The P0 packages described below are
-implemented on the `feature/p0-search-and-indexing` branch; P1/P2 remain proposals.
+Status: P0 is merged in PR #1 and tagged `v0.1.29`. The P1 packages described
+below are implemented on `feature/p1-practical-algorithms`; P2 remains proposed.
 
 Date: 2026-12-05
 
@@ -45,6 +45,11 @@ containers and algebra are included; run containers and portable serialization
 remain deferred. The other APIs closely follow the sketches, with `astar.Search`
 returning `(path, found, error)` to distinguish an unreachable goal from invalid
 input.
+
+The P1 implementation includes rendezvous hashing, byte/rune edit distance,
+BK-trees, cuckoo filters and their `_ts` twin, MinHash plus banded LSH, DDSketch,
+Count-Min, reciprocal rank fusion, and exact vector k-NN. Package READMEs define
+final APIs, approximation contracts, error behavior, and concurrency boundaries.
 
 All APIs below are sketches for discussion, not promised signatures. Effort
 means implementation plus package notes, checked examples, model/differential

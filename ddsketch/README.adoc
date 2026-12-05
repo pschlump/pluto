@@ -1,0 +1,19 @@
+= ddsketch
+
+Sparse, mergeable DDSketch relative-error streaming quantiles over finite
+float64 values. Positive and negative values use separate logarithmic bucket
+maps; zero is exact and counted separately.
+
+`New(alpha)` requires 0<alpha<1. `Add` rejects NaN and infinities. `Quantile(q)`
+uses nearest-rank order over bucket representatives and requires 0<=q<=1.
+Nonzero nearest-rank values have relative error at most alpha. Interpolated
+quantile definitions can fall between buckets and are not the package contract.
+Around zero, the selected rank may be exact zero or a nonzero bucket.
+
+`Merge` requires bit-identical alpha and validates total, zero, and every bucket
+before mutation. `Count`, `BucketCount`, `RelativeAccuracy`, `Min`, and `Max`
+provide metadata and bounds. Empty and invalid operations return sentinel errors.
+
+The sketch is mutable with no internal synchronization or `_ts` twin. Tests use
+exact nearest-rank values, `stats.Quantile` Type-7 comparisons, signed data,
+zero, and merge trees. Dense stores and wire serialization are deferred.
