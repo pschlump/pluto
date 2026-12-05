@@ -101,9 +101,52 @@ BM25 is calculated independently per field and multiplied by that field's boost.
 This is not combined-field BM25F. Phrase scores sum participating term scores;
 they are not asserted to equal Lucene phrase scores.
 
+== Live indexing and durability
+
+`Writer[ID]` supports concurrent `Add`, `Update`, `Delete`, and `Commit` calls.
+`NewSearcher` creates an immutable snapshot; `Searcher.Refresh` atomically replaces
+it. Searches already in progress and callers holding `Searcher.Index()` retain the
+old snapshot. Updates receive new indexing-order positions. `SequenceNumber`
+identifies the latest mutation. Input documents and vectors are copied.
+
+[source,go]
+----
+writer, err := search.NewWriter(search.WriterConfig[string]{
+    Directory: "./index",
+    IDs: search.StringIDCodec(),
+})
+if err != nil { log.Fatal(err) }
+defer writer.Close() // Close does NOT commit.
+_, err = writer.Add(document)
+err = writer.Commit()
+----
+
+Durable writers require deterministic, mutually inverse `IDCodec` functions.
+Configuration and analyzer functions are not serialized; supply compatible
+`WriterConfig.Config` on every open. `CreateOrAppend` recovers existing data and
+`Create` discards it. A single-writer lock uses `flock` on Unix and an exclusive
+lock file on other platforms; stale non-Unix lock files require manual removal
+after confirming that no writer is active.
+
+Each mutation writes a CRC-checksummed WAL record. `Commit` writes and fsyncs a
+commit marker containing the sequence and session base, fsyncs the directory, then
+writes a versioned, checksummed full snapshot to a temporary file, fsyncs it,
+atomically renames it, and fsyncs the directory again. Recovery applies only
+committed records from the current session beyond the snapshot. Partial trailing
+WAL records are treated as uncommitted; checksum mismatches and malformed complete
+records return `ErrCorruptIndex`. Uncommitted operations are discarded without
+reusing their sequence numbers.
+
+A snapshot error after the WAL commit leaves recovery information intact and can
+be retried. A WAL write error poisons the writer with `ErrWALFailed` until close and
+reopen. In-memory mode has no persistence and `Commit` is a no-op. Closing a writer
+never implicitly commits; existing search snapshots remain usable.
+
 == Concurrency
 
 An index is immutable and supports concurrent queries and stored-document reads.
+Writer serializes mutations and commits; Searcher.Refresh coordinates with writers
+and publishes with an atomic pointer, so queries and refreshes can run concurrently.
 No `_ts` twin is needed. Caller-provided analyzers and distance functions must
 support the concurrency at which they are used. Query values contain cloned
 Boolean clause slices but should otherwise be treated as immutable.
@@ -129,12 +172,19 @@ and data distribution.
 
 == Explicit limitations
 
-There are no updates, deletes, persistence, commits, live readers, facets,
-highlighting, sorting, pagination, span/interval queries, function scoring,
-BM25F, alternate similarities, stored term vectors, or Lucene file-format
-compatibility. Character-filter offsets are not mapped back to original input.
-Vector results are approximate and currently have no pre-filtered k-NN. See the
-phased roadmap before using this package as a Lucene replacement.
+Refresh analyzes only pending documents and merges existing postings and vector
+segments without rebuilding them. `Compact` and `StartCompactor` provide explicit
+and interval-based merge scheduling. `ApplyBatch` and `DeleteQuery` are atomic under
+the writer lock. `SyncCommit`, `SyncWrites`, and `SyncNone` select sync policy;
+WAL compaction is automatic unless `RetainWAL` is set. `MaxPendingDocuments`,
+`MaxWALBytes`, and `WriterStats` provide limits and accounting. Commit deliberately
+writes a full snapshot; mmap and future format migration are optional work.
+
+Facets, highlighting, sorting, pagination, span/interval queries, function scoring,
+BM25F, alternate similarities, stored term vectors, and Lucene file-format
+compatibility are absent. Character-filter offsets are not mapped back to original
+input. Vector results are approximate and currently have no pre-filtered k-NN. See
+the phased roadmap before using this package as a complete Lucene replacement.
 
 == Benchmarks
 

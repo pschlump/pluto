@@ -2,11 +2,10 @@
 
 Date: 2026-12-05
 
-Status: M0 and its focused performance pass were committed as `c967359` on
-`feature/lucene-replacement`. M1 analysis and query-core work is implemented on
-`feature/lucene-m1`, with advanced scoring and span/interval work still open.
-This is a multi-release search-engine project, not a claim that Lucene has already
-been replaced. The capability matrix below must be updated with every release.
+Status: M0 was committed as `c967359`; M1 core was committed as `880ebd7`. M2
+live/durable indexing is implemented on `feature/lucene-m2`. This is a multi-release
+search-engine project, not a claim that Lucene has already been replaced. The
+capability matrix below must be updated with every release.
 
 ## 1. Goal and scope
 
@@ -142,6 +141,21 @@ have hard limits.
   accounting, retention, and backward compatibility within supported versions.
 - Reusable buffers and typed primitive posting blocks; mmap remains an optional
   platform-specific optimization after portable correctness is established.
+
+M2 includes a synchronized Writer with add/update/delete-by-ID, sequence
+numbers, immutable Searcher snapshots with atomic refresh, typed ID codecs,
+single-writer locking, checksummed WAL operations and commit records, versioned
+checksummed snapshots, atomic rename and fsync, committed-only recovery, abandoned-
+session exclusion, and corruption/fault-injection tests. Close does not implicitly
+commit.
+
+M2 completion adds incremental segment merging without reanalysis, live-document
+filtering and vector map composition, synchronous and interval-based compaction,
+atomic batches, delete-by-query, commit/write/no-sync policies, safe WAL rotation
+with optional retention, pending/WAL limits, and resource statistics. Refresh only
+analyzes pending documents. Commit still writes a full snapshot by design; mmap and
+future format migrations remain optional work rather than gaps in the current
+version-1 contract.
 
 Exit gate: crash/fault injection, interrupted commit, concurrent refresh, update/
 delete, merge, reopen, and corruption suites pass; durability and visibility are

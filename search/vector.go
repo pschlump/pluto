@@ -9,7 +9,9 @@ package search
 import (
 	"fmt"
 	"math"
+	"slices"
 
+	"github.com/pschlump/pluto/hnsw"
 	"github.com/pschlump/pluto/rank_fusion"
 )
 
@@ -34,7 +36,33 @@ func (i *Index[ID]) VectorSearch(fieldName string, query []float64, k, efSearch 
 	if field.kind != VectorKind {
 		return nil, fmt.Errorf("%w: VectorSearch requires vector field %q", ErrInvalidQuery, fieldName)
 	}
-	internal, err := field.vectors.Search(query, k, efSearch)
+	var internal []hnsw.Hit[int]
+	var err error
+	if field.vectors != nil {
+		internal, err = field.vectors.Search(query, k, efSearch)
+	} else {
+		for _, segment := range field.vectorSegments {
+			candidates, searchErr := segment.index.Search(query, segment.index.Len(), efSearch)
+			if searchErr != nil {
+				return nil, searchErr
+			}
+			for _, hit := range candidates {
+				if document := segment.documents[hit.ID]; document >= 0 {
+					internal = append(internal, hnsw.Hit[int]{ID: document, Distance: hit.Distance})
+				}
+			}
+		}
+		slices.SortStableFunc(internal, func(a, b hnsw.Hit[int]) int {
+			if a.Distance < b.Distance {
+				return -1
+			}
+			if a.Distance > b.Distance {
+				return 1
+			}
+			return a.ID - b.ID
+		})
+		internal = internal[:min(k, len(internal))]
+	}
 	if err != nil {
 		return nil, err
 	}

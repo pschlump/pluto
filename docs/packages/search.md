@@ -1,7 +1,7 @@
 # search notes
 
-`search` is the M0 plus M1-core immutable, in-memory facade for multi-field
-lexical, structured, vector, and hybrid retrieval. It complements rather than replaces the
+`search` provides M0/M1 immutable multi-field retrieval plus the M2 live/durable
+indexing. It complements rather than replaces the
 small single-field `bm25` package. `Index[ID]` maps generic comparable IDs to
 stable internal integer document numbers. All query ties use indexing order.
 
@@ -54,6 +54,27 @@ into the same iterator tree. ParseQuery has bounded depth/clauses and supports
 fielded text/keywords, phrases, Booleans, wildcards, fuzzy suffixes, boosts, and
 signed numeric or lexical ranges.
 
+M2 Writer serializes add/update/delete-by-ID and commit under an RWMutex. Searcher
+Refresh RLocks the writer, rebuilds an immutable index in indexing order, and
+atomically publishes it; captured snapshots never change. Inputs are defensively
+copied. Durable IDs use caller codecs. WAL commit records include a session base so
+abandoned operations from earlier sessions cannot be recovered by a later commit.
+Commit fsyncs the WAL and directory before an atomic full-snapshot rename, followed
+by another directory fsync. Only committed operations beyond the snapshot/session
+base replay. Truncated trailing WAL records are uncommitted; complete checksum or
+format errors are fatal. WAL write failures poison the writer until reopen. Snapshot
+failures leave the committed WAL replayable. Unix uses flock; non-Unix uses an
+exclusive lock file. Close never commits, and existing snapshots remain readable.
+
+Refresh analyzes pending documents only, then `mergeIndexes` reuses lexical
+postings, stored fields, and numeric values. Deleted documents are filtered through
+per-segment document maps. Vector search retains per-segment HNSW graphs and composes
+maps across repeated merges, filtering deleted entries before global top-k. Writer
+supports synchronous and interval compaction, atomic batches with in-memory rollback,
+delete-by-query, sync policies, safe WAL rotation or optional retention, pending/WAL
+limits, and resource statistics. Commit deliberately writes a full snapshot.
+Analyzer/scoring configuration is supplied on every open, not serialized.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are
@@ -64,7 +85,13 @@ terms, Boolean roles and minimum-should behavior, range boundaries, vector/hybri
 behavior, defensive copies, deterministic model matching over 120 documents,
 stable top-k, targeted Explain-versus-iteration checks for every model document,
 expanded-query match sets, multi-token synonym phrases, parser success/error cases,
-concurrent queries, and a 10,000-document benchmark corpus contract.
+concurrent queries, and a 10,000-document benchmark corpus contract. M2 tests cover
+snapshot isolation, update/delete order, durable reopen, abandoned sessions, WAL-only
+recovery, snapshot failure, poisoned writers, locking, partial/corrupt persistence,
+and concurrent mutation/search/refresh. Additional tests count analyzer calls to
+prove incremental refresh, exercise repeated vector deletion/update merges, batch
+rollback, delete-by-query, resource limits, sync modes, WAL rotation, and background
+compaction.
 The package is immutable and needs no `_ts` twin.
 
 `benchmarks/lucene/` pins Lucene 10.5.1 and JMH 1.37. The generated Go and Java
@@ -77,7 +104,8 @@ optimization, Go led two-term and rare-term queries, roughly tied Boolean/filter
 and trailed common-term, phrase, and vector queries. Lexical allocations dropped
 from about 92 KiB to under 1 KiB and Boolean allocations from 277 KiB to 2.7 KiB.
 
-Remaining M1 advanced scoring/span/interval work, M2 live/durable indexing, M3
-application retrieval, M4 advanced vector/spatial support, M5 hardening, and M6
-performance are detailed in `docs/lucene-replacement-plan.md`. Do not describe the
-current M0 + M1 core as a complete Lucene replacement.
+Remaining M1 advanced scoring/span/interval work, M3 application retrieval, M4
+advanced vector/spatial support, M5 hardening, and M6 performance are detailed in
+`docs/lucene-replacement-plan.md`. Optional mmap and future format migrations do not
+affect the current version-1 durability contract. Do not describe the library as a
+complete Lucene replacement.
