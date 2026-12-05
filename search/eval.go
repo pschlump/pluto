@@ -1,0 +1,915 @@
+/*
+Copyright (C) Philip Schlump, 2012-2026.
+
+BSD 3 Clause Licensed.
+*/
+
+package search
+
+import (
+	"fmt"
+	"math"
+	"math/bits"
+	"slices"
+	"sort"
+)
+
+// Hit is one lexical or hybrid result. Equal scores use indexing order.
+type Hit[ID comparable] struct {
+	ID    ID
+	Score float64
+}
+
+// TermExplanation describes one term's BM25 contribution to a document score.
+type TermExplanation struct {
+	Field                    string
+	Term                     string
+	TermFrequency            int
+	DocumentFrequency        int
+	InverseDocumentFrequency float64
+	Boost                    float64
+	Score                    float64
+}
+
+// Explanation describes a document's match and score. Boolean child scores are
+// the children's independent scores; filters and excluded clauses do not add to
+// the parent score. Terms follows analyzed query order, including phrase repeats.
+type Explanation[ID comparable] struct {
+	ID       ID
+	Matched  bool
+	Score    float64
+	Occur    Occur
+	Terms    []TermExplanation
+	Children []Explanation[ID]
+}
+
+// Search returns at most k hits in descending score order, with indexing-order
+// ties. k<=0 returns no hits without evaluating query. Unknown fields return no
+// hits; using a query with the wrong known field kind returns an error.
+func (i *Index[ID]) Search(query Query, k int) ([]Hit[ID], error) {
+	if k <= 0 || i == nil || len(i.documents) == 0 {
+		return nil, nil
+	}
+	if err := validateQuery(query); err != nil {
+		return nil, err
+	}
+	iterator, err := i.compile(query)
+	if err != nil {
+		return nil, err
+	}
+	queue := make(hitQueue[ID], 0, min(k, len(i.documents)))
+	switch query.kind {
+	case termQuery:
+		i.collectTerm(iterator, &queue, k)
+	case matchQuery:
+		i.collectMatch(iterator, &queue, k)
+	default:
+		for iterator.next() {
+			document := iterator.current
+			queue.add(scoredHit[ID]{
+				hit: Hit[ID]{ID: i.documents[document].id, Score: iterator.score}, document: document,
+			}, k)
+		}
+	}
+	slices.SortStableFunc(queue, func(a, b scoredHit[ID]) int {
+		if a.hit.Score > b.hit.Score {
+			return -1
+		}
+		if a.hit.Score < b.hit.Score {
+			return 1
+		}
+		return a.document - b.document
+	})
+	hits := make([]Hit[ID], len(queue))
+	for position, candidate := range queue {
+		hits[position] = candidate.hit
+	}
+	return hits, nil
+}
+
+func (i *Index[ID]) collectTerm(iterator *queryIterator, queue *hitQueue[ID], k int) {
+	for _, posting := range iterator.cursors[0].postings {
+		queue.add(scoredHit[ID]{
+			hit: Hit[ID]{
+				ID:    i.documents[posting.document].id,
+				Score: iterator.termScore(iterator.field, posting, iterator.idfs[0]),
+			},
+			document: posting.document,
+		}, k)
+	}
+}
+
+func (i *Index[ID]) collectMatch(iterator *queryIterator, queue *hitQueue[ID], k int) {
+	if len(iterator.cursors) == 1 {
+		i.collectTerm(iterator, queue, k)
+		return
+	}
+	if len(iterator.cursors) == 2 {
+		i.collectTwoTerms(iterator, queue, k)
+		return
+	}
+	for {
+		nearest := iterator.documents
+		score := 0.0
+		for position := range iterator.cursors {
+			cursor := &iterator.cursors[position]
+			if cursor.position >= len(cursor.postings) {
+				continue
+			}
+			posting := cursor.current()
+			if posting.document < nearest {
+				nearest = posting.document
+				score = iterator.termScore(iterator.field, posting, iterator.idfs[position])
+			} else if posting.document == nearest {
+				score += iterator.termScore(iterator.field, posting, iterator.idfs[position])
+			}
+		}
+		if nearest == iterator.documents {
+			return
+		}
+		queue.add(scoredHit[ID]{
+			hit: Hit[ID]{ID: i.documents[nearest].id, Score: score}, document: nearest,
+		}, k)
+		for position := range iterator.cursors {
+			cursor := &iterator.cursors[position]
+			if cursor.position < len(cursor.postings) && cursor.current().document == nearest {
+				cursor.position++
+			}
+		}
+	}
+}
+
+func (i *Index[ID]) collectTwoTerms(iterator *queryIterator, queue *hitQueue[ID], k int) {
+	left := iterator.cursors[0].postings
+	right := iterator.cursors[1].postings
+	leftPosition, rightPosition := 0, 0
+	for leftPosition < len(left) || rightPosition < len(right) {
+		leftDocument, rightDocument := iterator.documents, iterator.documents
+		if leftPosition < len(left) {
+			leftDocument = left[leftPosition].document
+		}
+		if rightPosition < len(right) {
+			rightDocument = right[rightPosition].document
+		}
+		document := min(leftDocument, rightDocument)
+		score := 0.0
+		if leftDocument == document {
+			score += iterator.termScore(iterator.field, left[leftPosition], iterator.idfs[0])
+			leftPosition++
+		}
+		if rightDocument == document {
+			score += iterator.termScore(iterator.field, right[rightPosition], iterator.idfs[1])
+			rightPosition++
+		}
+		queue.add(scoredHit[ID]{
+			hit: Hit[ID]{ID: i.documents[document].id, Score: score}, document: document,
+		}, k)
+	}
+}
+
+// Count returns the number of documents matching query without allocating a
+// document-wide score array or a top-k result collection.
+func (i *Index[ID]) Count(query Query) (int, error) {
+	if i == nil || len(i.documents) == 0 {
+		return 0, nil
+	}
+	if err := validateQuery(query); err != nil {
+		return 0, err
+	}
+	iterator, err := i.compile(query)
+	if err != nil {
+		return 0, err
+	}
+	iterator.setScoreNeeded(false)
+	if query.kind == termQuery {
+		return len(iterator.cursors[0].postings), nil
+	}
+	count := 0
+	for iterator.next() {
+		count++
+	}
+	return count, nil
+}
+
+// Explain returns a document's match and detailed lexical score. The second
+// result reports whether id exists, independently of whether it matches query.
+func (i *Index[ID]) Explain(id ID, query Query) (Explanation[ID], bool, error) {
+	if i == nil {
+		return Explanation[ID]{}, false, nil
+	}
+	number, exists := i.ids[id]
+	if !exists {
+		return Explanation[ID]{}, false, nil
+	}
+	if err := validateQuery(query); err != nil {
+		return Explanation[ID]{}, true, err
+	}
+	explanation, err := i.explain(number, query)
+	return explanation, true, err
+}
+
+type postingCursor struct {
+	postings []posting
+	position int
+}
+
+func (c *postingCursor) advance(target int) bool {
+	if c.position >= len(c.postings) {
+		return false
+	}
+	if c.postings[c.position].document >= target {
+		return true
+	}
+	if c.position+1 < len(c.postings) && c.postings[c.position+1].document >= target {
+		c.position++
+		return true
+	}
+	start := c.position + 1
+	step := 1
+	for start+step < len(c.postings) && c.postings[start+step].document < target {
+		start += step
+		step *= 2
+	}
+	end := min(len(c.postings), start+step+1)
+	start++
+	offset := sort.Search(end-start, func(position int) bool {
+		return c.postings[start+position].document >= target
+	})
+	c.position = start + offset
+	return c.position < len(c.postings)
+}
+
+func (c *postingCursor) advanceFrom(target, previous int) bool {
+	if target == previous+1 {
+		if previous >= 0 && c.position < len(c.postings) && c.postings[c.position].document == previous {
+			c.position++
+		}
+		return c.position < len(c.postings)
+	}
+	return c.advance(target)
+}
+
+func (c *postingCursor) current() posting {
+	return c.postings[c.position]
+}
+
+type booleanChild struct {
+	occur    Occur
+	iterator *queryIterator
+	bitmap   []uint64
+}
+
+// queryIterator produces internal document IDs in strictly increasing order.
+// Every iterator is per-search mutable state; indexes and postings stay immutable.
+type queryIterator struct {
+	kind           queryKind
+	documents      int
+	field          *fieldData
+	terms          []string
+	cursors        []postingCursor
+	idfs           []float64
+	docs           []int
+	position       int
+	children       []booleanChild
+	minimumShould  int
+	simpleBoolean  bool
+	booleanLead    int
+	current        int
+	score          float64
+	done           bool
+	scoreNeeded    bool
+	phrasePostings []posting
+	phraseOffsets  []int
+	phraseBase     int
+	k1             float64
+	b              float64
+}
+
+func newQueryIterator(documents int, kind queryKind, k1, b float64) *queryIterator {
+	return &queryIterator{kind: kind, documents: documents, current: -1, scoreNeeded: true, k1: k1, b: b}
+}
+
+func (q *queryIterator) setScoreNeeded(needed bool) {
+	q.scoreNeeded = needed
+	if !needed {
+		for _, child := range q.children {
+			child.iterator.setScoreNeeded(false)
+		}
+	}
+}
+
+func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
+	result := newQueryIterator(len(i.documents), query.kind, i.k1, i.b)
+	switch query.kind {
+	case termQuery:
+		field := i.fields[query.field]
+		if field == nil {
+			result.cursors = []postingCursor{{}}
+			return result, nil
+		}
+		if field.kind != TextKind && field.kind != KeywordKind {
+			return nil, fmt.Errorf("%w: Term requires text or keyword field %q", ErrInvalidQuery, query.field)
+		}
+		result.field = field
+		postings := field.postings[query.text]
+		result.cursors = []postingCursor{{postings: postings}}
+		result.idfs = []float64{inverseDocumentFrequency(field.docCount, len(postings))}
+	case matchQuery:
+		field := i.fields[query.field]
+		if field == nil {
+			return result, nil
+		}
+		if field.kind != TextKind {
+			return nil, fmt.Errorf("%w: Match requires text field %q", ErrInvalidQuery, query.field)
+		}
+		result.field = field
+		result.terms = uniqueTerms(field.analyze(query.text))
+		result.cursors = make([]postingCursor, len(result.terms))
+		result.idfs = make([]float64, len(result.terms))
+		for position, term := range result.terms {
+			postings := field.postings[term]
+			result.cursors[position].postings = postings
+			result.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
+		}
+	case phraseQuery:
+		field := i.fields[query.field]
+		if field == nil {
+			result.cursors = []postingCursor{{}}
+			return result, nil
+		}
+		if field.kind != TextKind {
+			return nil, fmt.Errorf("%w: Phrase requires text field %q", ErrInvalidQuery, query.field)
+		}
+		result.field = field
+		result.terms = nonemptyTerms(field.analyze(query.text))
+		result.cursors = make([]postingCursor, len(result.terms))
+		result.idfs = make([]float64, len(result.terms))
+		for position, term := range result.terms {
+			postings := field.postings[term]
+			result.cursors[position].postings = postings
+			result.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
+			if len(postings) < len(result.cursors[result.phraseBase].postings) {
+				result.phraseBase = position
+			}
+		}
+		result.phrasePostings = make([]posting, len(result.terms))
+		result.phraseOffsets = make([]int, len(result.terms))
+	case matchAllQuery:
+		return result, nil
+	case numberRangeQuery:
+		field := i.fields[query.field]
+		if field == nil {
+			return result, nil
+		}
+		if field.kind != Float64Kind {
+			return nil, fmt.Errorf("%w: NumberRange requires float64 field %q", ErrInvalidQuery, query.field)
+		}
+		lower := sort.Search(len(field.numbers), func(index int) bool {
+			if query.includeLower {
+				return field.numbers[index].value >= query.lower
+			}
+			return field.numbers[index].value > query.lower
+		})
+		upper := sort.Search(len(field.numbers), func(index int) bool {
+			if query.includeUpper {
+				return field.numbers[index].value > query.upper
+			}
+			return field.numbers[index].value >= query.upper
+		})
+		result.docs = make([]int, 0, upper-lower)
+		for _, entry := range field.numbers[lower:upper] {
+			result.docs = append(result.docs, entry.document)
+		}
+		slices.Sort(result.docs)
+		result.docs = slices.Compact(result.docs)
+	case booleanQuery:
+		required, shouldCount := false, 0
+		result.children = make([]booleanChild, len(query.clauses))
+		result.minimumShould = query.minimumShould
+		for position, clause := range query.clauses {
+			child, err := i.compile(clause.Query)
+			if err != nil {
+				return nil, err
+			}
+			if clause.Occur == Filter || clause.Occur == MustNot {
+				child.setScoreNeeded(false)
+			}
+			compiledChild := booleanChild{occur: clause.Occur, iterator: child}
+			if (clause.Occur == Filter || clause.Occur == MustNot) && child.kind == termQuery {
+				compiledChild.bitmap = termBitmap(child.cursors[0].postings, len(i.documents))
+			}
+			result.children[position] = compiledChild
+			if clause.Occur == Should {
+				shouldCount++
+			}
+			if clause.Occur == Must || clause.Occur == Filter {
+				required = true
+			}
+		}
+		if !required && result.minimumShould == 0 {
+			result.minimumShould = 1
+		}
+		if !required && shouldCount == 0 {
+			result.minimumShould = 1
+		}
+		if result.minimumShould > shouldCount {
+			result.done = true
+		}
+		if required && shouldCount == 0 && result.minimumShould == 0 {
+			lead := -1
+			simple := true
+			for position, child := range result.children {
+				if child.occur == Must {
+					if lead >= 0 || child.iterator.kind != termQuery {
+						simple = false
+						break
+					}
+					lead = position
+				} else if child.bitmap == nil {
+					simple = false
+					break
+				}
+			}
+			result.simpleBoolean = simple && lead >= 0
+			result.booleanLead = lead
+		}
+	default:
+		return nil, ErrInvalidQuery
+	}
+	return result, nil
+}
+
+func termBitmap(postings []posting, documents int) []uint64 {
+	bitmap := make([]uint64, (documents+63)/64)
+	for _, posting := range postings {
+		bitmap[posting.document/64] |= uint64(1) << uint(posting.document%64)
+	}
+	return bitmap
+}
+
+func bitmapHas(bitmap []uint64, document int) bool {
+	return bitmap[document/64]&(uint64(1)<<uint(document%64)) != 0
+}
+
+func nextBitmapDocument(bitmap []uint64, document int) int {
+	word := document / 64
+	if word >= len(bitmap) {
+		return -1
+	}
+	value := bitmap[word] & (^uint64(0) << uint(document%64))
+	for {
+		if value != 0 {
+			return word*64 + bits.TrailingZeros64(value)
+		}
+		word++
+		if word == len(bitmap) {
+			return -1
+		}
+		value = bitmap[word]
+	}
+}
+
+func (q *queryIterator) next() bool {
+	if q.done {
+		return false
+	}
+	target := q.current + 1
+	if target >= q.documents {
+		return q.finish()
+	}
+	switch q.kind {
+	case termQuery:
+		return q.advanceTerm(target)
+	case matchQuery:
+		return q.advanceMatch(target)
+	case phraseQuery:
+		return q.advancePhrase(target)
+	case matchAllQuery:
+		q.current, q.score = target, 1
+		return true
+	case numberRangeQuery:
+		return q.advanceRange(target)
+	case booleanQuery:
+		return q.advanceBoolean(target)
+	default:
+		return q.finish()
+	}
+}
+
+func (q *queryIterator) advance(target int) bool {
+	if q.done {
+		return false
+	}
+	if target <= q.current {
+		return true
+	}
+	if target >= q.documents {
+		return q.finish()
+	}
+	if target == q.current+1 {
+		return q.next()
+	}
+	return q.advanceSlow(target)
+}
+
+func (q *queryIterator) advanceSlow(target int) bool {
+	switch q.kind {
+	case termQuery:
+		return q.advanceTerm(target)
+	case matchQuery:
+		return q.advanceMatch(target)
+	case phraseQuery:
+		return q.advancePhrase(target)
+	case matchAllQuery:
+		q.current, q.score = target, 1
+		return true
+	case numberRangeQuery:
+		return q.advanceRange(target)
+	case booleanQuery:
+		return q.advanceBoolean(target)
+	default:
+		return q.finish()
+	}
+}
+
+func (q *queryIterator) finish() bool {
+	q.done = true
+	q.current = q.documents
+	q.score = 0
+	return false
+}
+
+func (q *queryIterator) advanceTerm(target int) bool {
+	cursor := &q.cursors[0]
+	if !cursor.advanceFrom(target, q.current) {
+		return q.finish()
+	}
+	posting := cursor.current()
+	q.current = posting.document
+	q.score = 0
+	if q.scoreNeeded {
+		q.score = q.termScore(q.field, posting, q.idfs[0])
+	}
+	return true
+}
+
+func (q *queryIterator) advanceMatch(target int) bool {
+	nearest := q.documents
+	score := 0.0
+	for position := range q.cursors {
+		cursor := &q.cursors[position]
+		if !cursor.advanceFrom(target, q.current) {
+			continue
+		}
+		posting := cursor.current()
+		if posting.document < nearest {
+			nearest = posting.document
+			score = 0
+			if q.scoreNeeded {
+				score = q.termScore(q.field, posting, q.idfs[position])
+			}
+		} else if posting.document == nearest && q.scoreNeeded {
+			score += q.termScore(q.field, posting, q.idfs[position])
+		}
+	}
+	if nearest == q.documents {
+		return q.finish()
+	}
+	q.current, q.score = nearest, score
+	return true
+}
+
+func (q *queryIterator) advancePhrase(target int) bool {
+	if len(q.terms) == 0 {
+		return q.finish()
+	}
+	for {
+		base := &q.cursors[q.phraseBase]
+		if !base.advance(target) {
+			return q.finish()
+		}
+		document := base.current().document
+		aligned := true
+		for position := range q.cursors {
+			if position == q.phraseBase {
+				continue
+			}
+			cursor := &q.cursors[position]
+			if !cursor.advance(document) {
+				return q.finish()
+			}
+			if cursor.current().document > document {
+				target = cursor.current().document
+				aligned = false
+				break
+			}
+		}
+		if !aligned {
+			continue
+		}
+		if q.phraseDocument() {
+			q.current = document
+			q.score = 0
+			if q.scoreNeeded {
+				for position := range q.terms {
+					q.score += q.termScore(q.field, q.phrasePostings[position], q.idfs[position])
+				}
+			}
+			return true
+		}
+		target = document + 1
+	}
+}
+
+func (q *queryIterator) phraseDocument() bool {
+	for position := range q.cursors {
+		q.phrasePostings[position] = q.cursors[position].current()
+	}
+	clear(q.phraseOffsets)
+	for _, position := range q.phrasePostings[q.phraseBase].positions {
+		matched := true
+		for offset := range q.phrasePostings {
+			if offset == q.phraseBase {
+				continue
+			}
+			positions := q.phrasePostings[offset].positions
+			positionIndex := q.phraseOffsets[offset]
+			target := position + offset - q.phraseBase
+			for positionIndex < len(positions) && positions[positionIndex] < target {
+				positionIndex++
+			}
+			q.phraseOffsets[offset] = positionIndex
+			if positionIndex == len(positions) || positions[positionIndex] != target {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return true
+		}
+	}
+	return false
+}
+
+func (q *queryIterator) advanceRange(target int) bool {
+	if q.position >= len(q.docs) {
+		return q.finish()
+	}
+	if q.docs[q.position] < target {
+		if q.position+1 < len(q.docs) && q.docs[q.position+1] >= target {
+			q.position++
+		} else {
+			start := q.position + 1
+			offset := sort.SearchInts(q.docs[start:], target)
+			q.position = start + offset
+		}
+	}
+	if q.position >= len(q.docs) {
+		return q.finish()
+	}
+	q.current, q.score = q.docs[q.position], 1
+	return true
+}
+
+func (q *queryIterator) advanceSimpleBoolean(target int) bool {
+	lead := q.children[q.booleanLead].iterator
+	for lead.advance(target) {
+		document := lead.current
+		matched := true
+		for position, child := range q.children {
+			if position == q.booleanLead {
+				continue
+			}
+			present := bitmapHas(child.bitmap, document)
+			if child.occur == Filter && !present || child.occur == MustNot && present {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			q.current, q.score = document, lead.score
+			return true
+		}
+		target = document + 1
+	}
+	return q.finish()
+}
+
+func (q *queryIterator) advanceBoolean(target int) bool {
+	if q.simpleBoolean {
+		return q.advanceSimpleBoolean(target)
+	}
+	candidate := target
+	for candidate < q.documents {
+		advanced := false
+		for _, child := range q.children {
+			if child.occur != Must && child.occur != Filter {
+				continue
+			}
+			if child.bitmap != nil {
+				next := nextBitmapDocument(child.bitmap, candidate)
+				if next < 0 {
+					return q.finish()
+				}
+				if next > candidate {
+					candidate = next
+					advanced = true
+					break
+				}
+				continue
+			}
+			if !child.iterator.advance(candidate) {
+				return q.finish()
+			}
+			if child.iterator.current > candidate {
+				candidate = child.iterator.current
+				advanced = true
+				break
+			}
+		}
+		if advanced {
+			continue
+		}
+		matchedShould := 0
+		score := 0.0
+		excluded := false
+		for _, child := range q.children {
+			if child.occur == Must || child.occur == Filter {
+				if child.occur == Must && q.scoreNeeded {
+					score += child.iterator.score
+				}
+				continue
+			}
+			if child.occur == MustNot && child.bitmap != nil {
+				if bitmapHas(child.bitmap, candidate) {
+					excluded = true
+				}
+				continue
+			}
+			if !child.iterator.advance(candidate) || child.iterator.current != candidate {
+				continue
+			}
+			switch child.occur {
+			case Should:
+				matchedShould++
+				if q.scoreNeeded {
+					score += child.iterator.score
+				}
+			case MustNot:
+				excluded = true
+			}
+		}
+		if excluded || matchedShould < q.minimumShould {
+			candidate++
+			continue
+		}
+		q.current, q.score = candidate, score
+		return true
+	}
+	return q.finish()
+}
+
+func inverseDocumentFrequency(documents, documentFrequency int) float64 {
+	return math.Log1p((float64(documents-documentFrequency) + 0.5) / (float64(documentFrequency) + 0.5))
+}
+
+func (q *queryIterator) termScore(field *fieldData, posting posting, idf float64) float64 {
+	normalization := 1 - q.b
+	if field.averageLen != 0 {
+		normalization += q.b * float64(field.lengths[posting.document]) / field.averageLen
+	}
+	return field.boost * idf * float64(posting.frequency) * (q.k1 + 1) / (float64(posting.frequency) + q.k1*normalization)
+}
+
+func nonemptyTerms(terms []string) []string {
+	result := make([]string, 0, len(terms))
+	for _, term := range terms {
+		if term != "" {
+			result = append(result, term)
+		}
+	}
+	return result
+}
+
+func uniqueTerms(terms []string) []string {
+	seen := make(map[string]struct{}, len(terms))
+	result := make([]string, 0, len(terms))
+	for _, term := range terms {
+		if term == "" {
+			continue
+		}
+		if _, exists := seen[term]; exists {
+			continue
+		}
+		seen[term] = struct{}{}
+		result = append(result, term)
+	}
+	return result
+}
+
+func (i *Index[ID]) explain(document int, query Query) (Explanation[ID], error) {
+	iterator, err := i.compile(query)
+	if err != nil {
+		return Explanation[ID]{}, err
+	}
+	matched := iterator.advance(document) && iterator.current == document
+	result := Explanation[ID]{ID: i.documents[document].id, Matched: matched}
+	if matched {
+		result.Score = iterator.score
+	}
+	switch query.kind {
+	case termQuery, matchQuery, phraseQuery:
+		field := i.fields[query.field]
+		if field == nil {
+			return result, nil
+		}
+		terms := []string{query.text}
+		if query.kind == matchQuery {
+			terms = uniqueTerms(field.analyze(query.text))
+		} else if query.kind == phraseQuery {
+			terms = nonemptyTerms(field.analyze(query.text))
+		}
+		for _, term := range terms {
+			entry := TermExplanation{Field: query.field, Term: term, Boost: field.boost}
+			postings := field.postings[term]
+			entry.DocumentFrequency = len(postings)
+			posting := findPosting(postings, document)
+			entry.TermFrequency = posting.frequency
+			if posting.frequency != 0 {
+				entry.InverseDocumentFrequency = inverseDocumentFrequency(field.docCount, len(postings))
+				entry.Score = iterator.termScore(field, posting, entry.InverseDocumentFrequency)
+			}
+			result.Terms = append(result.Terms, entry)
+		}
+	case booleanQuery:
+		for _, clause := range query.clauses {
+			child, err := i.explain(document, clause.Query)
+			if err != nil {
+				return Explanation[ID]{}, err
+			}
+			child.Occur = clause.Occur
+			result.Children = append(result.Children, child)
+		}
+	}
+	return result, nil
+}
+
+func findPosting(postings []posting, document int) posting {
+	position := sort.Search(len(postings), func(index int) bool { return postings[index].document >= document })
+	if position == len(postings) || postings[position].document != document {
+		return posting{}
+	}
+	return postings[position]
+}
+
+type scoredHit[ID comparable] struct {
+	hit      Hit[ID]
+	document int
+}
+
+// hitQueue is a binary heap whose root is the worst retained hit.
+type hitQueue[ID comparable] []scoredHit[ID]
+
+func worseHit[ID comparable](a, b scoredHit[ID]) bool {
+	if a.hit.Score != b.hit.Score {
+		return a.hit.Score < b.hit.Score
+	}
+	return a.document > b.document
+}
+
+func (q *hitQueue[ID]) add(candidate scoredHit[ID], limit int) {
+	if len(*q) < limit {
+		*q = append(*q, candidate)
+		position := len(*q) - 1
+		for position > 0 {
+			parent := (position - 1) / 2
+			if !worseHit((*q)[position], (*q)[parent]) {
+				break
+			}
+			(*q)[position], (*q)[parent] = (*q)[parent], (*q)[position]
+			position = parent
+		}
+		return
+	}
+	if !worseHit((*q)[0], candidate) {
+		return
+	}
+	(*q)[0] = candidate
+	position := 0
+	for {
+		left := position*2 + 1
+		if left >= len(*q) {
+			return
+		}
+		worst := left
+		right := left + 1
+		if right < len(*q) && worseHit((*q)[right], (*q)[left]) {
+			worst = right
+		}
+		if !worseHit((*q)[worst], (*q)[position]) {
+			return
+		}
+		(*q)[position], (*q)[worst] = (*q)[worst], (*q)[position]
+		position = worst
+	}
+}

@@ -1,0 +1,136 @@
+= search — embedded lexical, vector, and hybrid retrieval
+
+`search` is an immutable, in-memory, multi-field document index. It combines
+BM25 text retrieval, exact keywords, float64 ranges, stored fields, approximate
+HNSW vectors, Boolean composition, phrases, score explanations, and reciprocal
+rank fusion. Document IDs are generic and comparable.
+
+This is the M0 foundation for the Lucene replacement described in
+`docs/lucene-replacement-plan.md`; it is not yet feature-complete or durable.
+
+== Use
+
+[source,go]
+----
+documents := []search.Document[string]{
+    {ID: "go", Fields: []search.Field{
+        search.Text("title", "Embedded Go Search", true),
+        search.Keyword("language", "go", true),
+        search.Vector("embedding", []float64{1, 0}, false),
+    }},
+    {ID: "java", Fields: []search.Field{
+        search.Text("title", "Embedded Java Search", true),
+        search.Keyword("language", "java", true),
+        search.Vector("embedding", []float64{0.8, 0.2}, false),
+    }},
+}
+index, err := search.New(documents)
+if err != nil {
+    log.Fatal(err)
+}
+query := search.Boolean(
+    search.MustClause(search.Match("title", "embedded search")),
+    search.FilterClause(search.Term("language", "go")),
+)
+hits, err := index.Search(query, 10)
+document, found := index.Document(hits[0].ID)
+----
+
+`VectorSearch(field, vector, k, efSearch)` returns IDs and distances. `Hybrid`
+runs independent lexical and vector candidate searches and combines their ranks
+with weighted reciprocal rank fusion; it does not add incompatible score scales.
+
+== Fields and analysis
+
+* `Text` runs a configurable analyzer, indexes token frequencies and positions,
+  and scores with BM25. The default is `bm25.UnicodeWords`.
+* `Keyword` indexes the entire string as one exact term, including an empty string.
+* `Float64` supports `NumberRange` with independent inclusive/exclusive bounds.
+  NaN and infinity are rejected in documents; infinite query bounds are allowed.
+* `Vector` stores copied float64 vectors in an HNSW graph. All values must be
+  finite and dimensions must agree. A document may have only one value per vector
+  field. Configure M, construction breadth, seed, and distance with `FieldConfig`.
+* A document may repeat text, keyword, and numeric fields. Repeated text values
+  have a one-position gap, preventing phrases from crossing values.
+* The same field name cannot have different kinds in one index.
+* `Stored` controls whether `Document(id)` returns a defensive copy of a field.
+  Unstored input is indexed but not returned.
+
+`Config` defaults to `K1=1.2` and `B=0.75`. A supplied config requires positive
+finite K1 and B in `[0,1]`. A field boost defaults to 1 and must be positive and
+finite. A nil field analyzer selects `bm25.UnicodeWords`. The default analyzer is
+not UAX #29 segmentation, stemming, stop-word removal, or locale folding.
+
+== Query semantics
+
+* `Term` performs exact indexed-term lookup without analysis on text or keyword
+  fields.
+* `Match` analyzes input, removes duplicate nonempty terms, ORs them, and sums
+  their BM25 contributions.
+* `Phrase` analyzes input and requires consecutive positions. It has no slop.
+* `Boolean` supports `MustClause`, `ShouldClause`, `FilterClause`, and
+  `MustNotClause`. Filters never contribute to scores. With no required clauses,
+  at least one should clause is required. With required clauses, should clauses
+  are optional unless `BooleanMinShould` sets a minimum. Pure-negative queries
+  return no hits.
+* `MatchAll` returns every document with score 1. Numeric range matches have
+  score 1 when used as positive queries and score 0 when used as filters.
+* `Search` returns descending scores with indexing-order ties. `Count` returns
+  total matches. `Explain` reports lexical terms and Boolean child matches.
+* Unknown fields return no lexical hits. A query applied to a known field of the
+  wrong kind returns an error. `VectorSearch` reports unknown fields as errors.
+* k<=0 returns no hits. Nil indexes behave as empty. The zero `Query` and empty
+  Boolean query are invalid.
+
+BM25 is calculated independently per field and multiplied by that field's boost.
+This is not combined-field BM25F. Phrase scores sum participating term scores;
+they are not asserted to equal Lucene phrase scores.
+
+== Concurrency
+
+An index is immutable and supports concurrent queries and stored-document reads.
+No `_ts` twin is needed. Caller-provided analyzers and distance functions must
+support the concurrency at which they are used. Query values contain cloned
+Boolean clause slices but should otherwise be treated as immutable.
+
+== Complexity
+
+Compiled iterators emit internal document IDs in increasing order. Selective
+lexical queries cost `O(selected posting advances + matches log k)`; sequential
+advancement is `O(1)` and skips use galloping plus binary search. Match-all scans
+`N` documents. Number ranges binary-search values, then sort and deduplicate only
+matching document IDs. Each primitive term filter/exclusion can use an `N/8`-byte
+bitset. Other per-query memory is proportional to query terms, clauses, and `k`.
+Top-k uses a typed bounded heap. Filters, exclusions, and `Count` do not compute
+unused BM25 scores.
+
+Phrase evaluation intersects term streams from the rarest term and performs a
+coordinated linear position scan. Common top-level term and disjunction queries
+use allocation-free-per-hit collectors; one-term-plus-bitset Boolean queries have
+a specialized path. Document retrieval copies stored vector data. Construction
+is expected `O(total tokens + N log N)` for numeric sorting plus HNSW graph
+construction. Vector and hybrid complexity and recall depend on HNSW settings
+and data distribution.
+
+== Explicit limitations
+
+There are no updates, deletes, persistence, commits, live readers, facets,
+highlighting, sorting, pagination, fuzzy/wildcard/regexp queries, query-string
+parsing, term vectors, offsets, or Lucene file-format compatibility. Vector
+results are approximate and currently have no pre-filtered k-NN. See the phased
+roadmap before using this package as a Lucene replacement.
+
+== Benchmarks
+
+`benchmarks/lucene/` runs equivalent generated workloads against Lucene 10.5.1
+with JMH and Go benchmarks. The smoke harness validates match counts and vector
+identity before timing. Its results are workload-specific and are not evidence of
+general superiority.
+
+The recorded M0 comparison is in `benchmarks/lucene/README.md`. After the compiled
+iterator pass, two-term disjunction measured 23.3 µs versus Lucene's 31.6 µs and
+rare-term search measured 0.124 µs versus 1.53 µs. Boolean/filter was at rough
+parity (44.9 versus 44.3 µs). Common-term, phrase, and vector paths remained
+slower. Typical lexical allocations fell from about 92 KiB to under 1 KiB, and
+Boolean/filter allocations from about 277 KiB to 2.7 KiB. These short Apple M4 Max
+measurements are a baseline for M6, not release-level benchmark evidence.

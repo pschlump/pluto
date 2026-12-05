@@ -58,3 +58,25 @@ Memory is proportional to documents, vocabulary, and postings.
 This is not Lucene: mutable updates, phrase positions, Boolean syntax, stored
 fields, highlighting, facets, BM25F, persistence, and distributed search are
 outside this package. See `examples/search` for a small Lucene-inspired workflow.
+
+== Related search-engine performance
+
+The `search` package uses the same BM25 formula as a scoring oracle but has its
+own multi-field implementation; the performance rewrite did not change this
+`bm25` package. Its 10,000-document Lucene 10.5.1 smoke comparison is nevertheless
+relevant when choosing between the small algorithm and the integrated engine:
+
+|===
+| Workload | Optimized `search` | Lucene
+
+| Common term | 14.5 µs | 7.21 µs
+| Two-term match | *23.3 µs* | 31.6 µs
+| Boolean/filter | 44.9 µs | 44.3 µs
+| Exact phrase | 75.0 µs | 55.8 µs
+| Rare term | *0.124 µs* | 1.53 µs
+|===
+
+These are short Apple M4 Max measurements, not general performance claims. They
+are not measurements of `bm25.Index.Search`; this package remains the small,
+immutable, single-field API. See `benchmarks/lucene/README.md` for the original
+Go numbers, allocations, environment, vector caveat, and reproduction command.

@@ -1,0 +1,245 @@
+# Pluto Search: a Go replacement for embedded Apache Lucene
+
+Date: 2026-12-05
+
+Status: approved direction; M0 is the first implementation increment. This is a
+multi-release search-engine project, not a claim that Lucene has already been
+replaced. The authoritative capability matrix below must be updated with every
+release.
+
+## 1. Goal and scope
+
+Build a high-performance, embeddable Go library for lexical, structured, vector,
+and hybrid retrieval. Applications should be able to create an index, add and
+update documents, open stable search snapshots, execute rich queries, retrieve
+stored fields, explain and highlight matches, and persist and recover the index
+without running a server.
+
+The target is functional coverage of the embedded use cases served by Apache
+Lucene, expressed as idiomatic, generic Go APIs. It is not a class-for-class Java
+port and does not require Lucene's on-disk format. A separate compatibility tool
+may later read Lucene indexes if a demonstrated migration need justifies it.
+
+Non-goals are a built-in HTTP server, distributed clustering, machine-learning
+model hosting, document-format parsers such as PDF readers, and source or binary
+compatibility with Java. Those belong in applications or separate packages.
+
+## 2. Reference and evidence
+
+The Apache source checkout is at `../lucene`, pinned for this analysis to commit
+`141dd7d501be51ad3d25f7d614d91c0e7744b531` (2026-12-03). The public behavioral
+reference is Lucene 10.5.1, especially:
+
+- [Documents and fields](https://lucene.apache.org/core/10_5_1/core/org/apache/lucene/document/package-summary.html)
+- [Queries, scoring, collectors, and reranking](https://lucene.apache.org/core/10_5_1/core/org/apache/lucene/search/package-summary.html)
+- [IndexWriter update and snapshot semantics](https://lucene.apache.org/core/10_5_1/core/org/apache/lucene/index/IndexWriter.html)
+- [BM25Similarity](https://lucene.apache.org/core/10_5_1/core/org/apache/lucene/search/similarities/BM25Similarity.html)
+- [Filtered float-vector k-NN](https://lucene.apache.org/core/10_5_1/core/org/apache/lucene/search/KnnFloatVectorQuery.html)
+
+Lucene's modules define the breadth target: core, analysis-common and language
+analyzers, queries, queryparser, facet, highlighter, suggest, grouping, join,
+spatial-extras, spatial3d, sandbox, codecs, and backward-codecs. Feature claims
+will name the exact Lucene version and test vectors used.
+
+## 3. Design principles
+
+1. **Correct retrieval before optimization.** Differential tests compare matches
+   with simple models and, where semantics are intended to align, with Lucene.
+2. **Idiomatic Go, not translated Java.** Use typed structs, functions,
+   `iter.Seq`/`Seq2`, explicit errors, and generic comparable document IDs.
+3. **No application-data boxing.** Documents, postings, numeric values, vectors,
+   and collectors use typed storage. `container/heap` must not become an
+   accidental per-hit `any` allocation path in new engine code.
+4. **Stable snapshots.** Searchers see one immutable generation. Writers publish
+   atomically; refreshes never mutate a searcher's view under it.
+5. **Durability is explicit.** In-memory and durable indexes are separate modes.
+   Commit, crash recovery, checksums, and resource ownership are documented.
+6. **Composable retrieval.** Lexical and vector indexes can be used separately,
+   combined with filters, fused by rank, and reranked in bounded stages.
+7. **Zero Go dependencies.** The root module remains standard-library-only.
+   Java, JMH, and Lucene jars are benchmark-only tools, never runtime dependencies.
+8. **Honest parity.** A feature is marked complete only with documentation,
+   examples, boundary tests, randomized/model tests, and relevant benchmarks.
+
+## 4. Public architecture
+
+The initial facade is package `search`:
+
+- `Document[ID]`, typed `Field` constructors, and configurable per-field analysis.
+- Immutable `Index[ID]` snapshots with generic IDs and copied stored fields.
+- Composable term, match, phrase, Boolean, match-all, and numeric-range queries.
+- BM25 lexical scoring with per-field boosts and exact phrase positions.
+- Approximate vector search backed by `hnsw`, plus exact-vector validation.
+- Reciprocal-rank hybrid retrieval through `rank_fusion`.
+- `Explain`, document retrieval, counts, and deterministic tie ordering.
+
+Later milestones add a writer/reader lifecycle rather than forcing persistence
+and update machinery into the batch builder. Low-level postings, automata,
+codecs, and collectors remain internal until their contracts are stable.
+
+Package `bm25` remains useful as the small single-field algorithm. Package
+`search` is the integrated engine; it must not break the existing APIs.
+
+## 5. Delivery milestones and capability matrix
+
+Effort estimates are engineering estimates for implementation plus verification,
+not elapsed-time promises. No milestone may call itself a complete replacement
+until its explicitly deferred capabilities are understood by users.
+
+### M0: executable foundation (this increment)
+
+Deliver an immutable in-memory multi-field index; text, keyword, float64, and
+float64-vector fields; stored fields; per-field analyzers and boosts; exact term
+and analyzed match queries; exact phrases; Boolean must/should/filter/must-not;
+match-all; inclusive/exclusive numeric ranges; top-k, count, document retrieval,
+and score explanation; HNSW vector search; and weighted RRF hybrid retrieval.
+
+Include checked examples, differential/model tests, concurrency tests, package
+notes, a benchmark corpus shared with Java, and the first Lucene 10.5.1/JMH
+harness. M0 deliberately has no updates, persistence, query-string parser,
+facets, highlighting, or claim of Lucene-compatible scores.
+
+Exit gate: `make build`, `make test`, `make vet`, and `make race`; examples and
+benchmarks run; Go and Lucene return equivalent match sets on the benchmark
+corpus; all unsupported field/query combinations fail explicitly.
+
+### M1: analysis and core query breadth (4–8 weeks)
+
+- Token streams with position increments, offsets, types, and reusable buffers.
+- Character filters, tokenizer/token-filter pipelines, synonyms, stop words,
+  ASCII folding, normalization, stemming, shingle and n-gram filters.
+- Prefix, wildcard, regexp, fuzzy, term-range, multi-phrase, span, interval,
+  disjunction-max, constant-score, boost, and function-score queries.
+- Combined-field BM25F, additional similarities, query-time boosts, minimum
+  should-match, coordinated explanations, and Lucene differential score tests.
+- A safe query-string parser with explicit escaping and resource limits.
+
+Exit gate: analysis token/position/offset goldens and query rewrites agree with
+published behavior or documented differences; pathological automata and clauses
+have hard limits.
+
+### M2: live indexing and durable storage (8–16 weeks)
+
+- `Writer`, atomic batches, add/update/delete-by-query, sequence numbers,
+  near-real-time reader refresh, snapshot readers, and single-writer locking.
+- Immutable segments, live docs, buffered postings, merge policies, field and
+  collection statistics, segment merging, and concurrent search.
+- Versioned segment formats with checksummed postings, terms dictionary, stored
+  fields, doc values, numeric points, vectors, manifests, and atomic commits.
+- Configurable fsync, crash-recovery tests, corruption detection, resource
+  accounting, retention, and backward compatibility within supported versions.
+- Reusable buffers and typed primitive posting blocks; mmap remains an optional
+  platform-specific optimization after portable correctness is established.
+
+Exit gate: crash/fault injection, interrupted commit, concurrent refresh, update/
+delete, merge, reopen, and corruption suites pass; durability and visibility are
+specified separately.
+
+### M3: application-facing retrieval (6–12 weeks)
+
+- Stored-field projections, term vectors, offsets, highlighting, fragments,
+  more-like-this, spell correction, completion/suggest, and deterministic sorting.
+- Facets and taxonomy, grouping/top groups, parent-child joins, document blocks,
+  and bounded multi-stage rescoring.
+- Search pagination without unstable deep paging, search-after, total-hit
+  accounting, cancellation, timeouts, memory limits, and collector APIs.
+- Filter and query caches with explicit invalidation and memory budgets.
+
+Exit gate: end-to-end application examples cover retrieval, display, aggregation,
+pagination, cancellation, and refresh under concurrent updates.
+
+### M4: spatial and advanced vectors (6–12 weeks)
+
+- Filtered and exact fallback vector search, byte/float32 storage, cosine/dot/
+  Euclidean similarity, quantized vectors, multi-vector and late-interaction APIs.
+- Recall/latency curves, graph repair after deletion, vector merge support, and
+  memory-bounded construction.
+- Latitude/longitude points, bounding boxes, polygons, shapes, Cartesian points,
+  and spatial relations using `r_tree` where appropriate and point encodings where
+  selective queries need them.
+
+Exit gate: exact-oracle recall reporting, filtered k-NN correctness, geographic
+edge cases, and corpus/dimension-specific benchmarks.
+
+### M5: compatibility and production hardening (ongoing)
+
+- Generated parity matrix for Lucene core and supported modules.
+- Large public corpora and query logs, relevance judgments, fuzzing, 32-bit and
+  big-endian checks, allocation and RSS budgets, and long-running soak tests.
+- Index inspection and repair tools, format migration, observability hooks,
+  security/resource-limit review, and semantic-versioning policy.
+- Optional Lucene index import/read compatibility only as a separately scoped
+  project; no implicit promise of wire compatibility.
+
+### M6: dedicated performance phase (4–8 weeks, then every release)
+
+**Goal:** on equivalent, correctness-checked workloads, make Pluto Search faster
+than Lucene 10.5.1 on the same host, within a disclosed statistical margin. The
+primary gate is query throughput and p95/p99 latency at matched recall; secondary
+gates are indexing throughput, refresh/commit latency, RSS, allocations, index
+size, and cold-start time. A result that wins one workload but loses another must
+be reported as such, never aggregated into a blanket “faster” claim.
+
+Work items:
+
+1. Freeze corpus generators and queries; verify match sets, ranking contracts,
+   vector recall, and returned stored fields before timing.
+2. Benchmark in-memory and mmap/durable modes separately. Compare analysis,
+   indexing, commit, refresh, term/boolean/phrase/range/vector/hybrid queries,
+   facets, highlighting, cold starts, and concurrent read/write workloads.
+3. Use JMH for Java and Go `testing.B` with repeated process runs. Record CPU,
+   OS, Go, JDK, Lucene, flags, heap/RSS, document counts, selectivity, dimensions,
+   and HNSW settings. Keep warmup and measurement outside index construction.
+4. Publish medians and dispersion, not a single best run. Run interleaved A/B
+   trials and investigate variance before claiming an improvement.
+5. Profile Go CPU, heap, allocations, lock contention, and block profiles; use
+   Lucene async-profiler/JFR where available. Optimize measured bottlenecks.
+6. Evaluate dense primitive posting arrays, document-at-a-time iterators,
+   skip lists, block-max/WAND, impact ordering, vectorized distance kernels,
+   segment parallelism, caches, and merge policy only behind correctness gates.
+7. Add performance regression budgets to CI on a stable runner. GitHub shared
+   runners provide trends, not authoritative cross-language speed claims.
+
+The performance hypothesis is that generic typed storage, compact immutable
+snapshots, low-allocation query paths, and no JNI/service overhead can win useful
+workloads. The counterevidence is Lucene's mature primitive codecs, block-max
+scoring, JIT compilation, and modern Java vector APIs. Avoiding boxing is useful
+but is not itself proof of superior performance.
+
+## 6. Benchmark contract
+
+`benchmarks/lucene/` contains the Java/JMH reference and scripts. The initial
+benchmark uses Lucene 10.5.1 on JDK 21+, an in-memory directory, the same
+lower-case ASCII corpus and StandardAnalyzer-compatible token stream, equivalent
+term/Boolean/phrase operations, and the same top-k. Vector comparisons additionally
+require equal distance semantics, graph parameters where meaningful, candidate
+counts, and measured recall.
+
+The fast script is a smoke check. Release comparisons use fixed heaps, sufficient
+warmup, multiple forks/processes, pinned power/performance settings where
+possible, and archived raw output. Network time spent downloading jars and corpus
+generation is never included in measurements.
+
+## 7. Verification strategy
+
+- Table tests for empty/nil indexes, invalid fields, dimensions, duplicate IDs,
+  empty queries, unknown fields, boundary ranges, tie scores, and copied storage.
+- Model tests compare Boolean, phrase, range, and lexical results against naive
+  per-document evaluation over deterministic randomized corpora.
+- Lucene differential fixtures compare term sets and scores where exact alignment
+  is promised; approximate scores are not rounded into false equivalence.
+- HNSW tests compare recall with `vector_search`; hybrid tests use a naive RRF
+  oracle and stable tie cases.
+- Race tests run searches while shared immutable snapshots are queried. Writer
+  races are added with M2.
+- Fuzzing covers analyzers, query parsing, persistence decoding, and malformed
+  external data as those features arrive.
+
+## 8. Initial explicit limitations
+
+M0 scores each field independently and sums boosted BM25 contributions; it is not
+BM25F. Exact phrases require consecutive analyzed tokens and do not implement
+slop. Numeric ranges use a sorted in-memory representation, not Lucene points.
+Vector search is approximate and currently has no pre-filtered k-NN. All M0 data
+is process-local and immutable after batch construction. These limitations are
+part of the API documentation, not hidden in this roadmap.

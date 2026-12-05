@@ -1,0 +1,76 @@
+# Lucene comparison benchmark
+
+This harness compares package `search` with Apache Lucene 10.5.1 on the same
+10,000-document generated corpus. Both implementations index an ASCII text body,
+an exact category, and a 16-dimensional Euclidean vector. Both verify 5,001 common-term
+matches, one rare-term match, 3,334 exact-phrase matches, and document 17 as its own
+nearest vector before running benchmarks.
+
+The measured operations are top-10 common and rare terms, two-term disjunction,
+Boolean with a keyword filter, exact phrase, and HNSW vector search. Go uses HNSW M=16 and
+EfConstruction=100; Lucene uses its corresponding defaults. Different graph
+implementations can have different recall, so throughput alone is not a valid
+vector-quality comparison. The M6 performance phase adds recall-at-k curves.
+
+## Run
+
+Requirements: Go 1.27+, JDK 21+ (Lucene 10 requires Java 21), `curl`, and
+`shasum`. On this macOS checkout the script automatically selects Homebrew's
+current JDK when `JAVA_HOME` is unset.
+
+```sh
+./benchmarks/lucene/run.sh
+```
+
+For a short smoke run:
+
+```sh
+QUICK=1 ./benchmarks/lucene/run.sh
+```
+
+`DOCS`, `GO_BENCHTIME`, and `GO_COUNT` are configurable. The script downloads
+version-pinned Maven Central jars into `.cache/`, verifies their published SHA-1
+files, compiles the Java/JMH benchmark, and stores raw output under
+`.cache/results/`. Downloads and compilation are outside the measured regions.
+The cache is ignored by Git.
+
+## Recorded M0 smoke comparison
+
+Measured on 2026-12-05 on an Apple M4 Max (darwin/arm64), Go 1.27.4,
+Lucene 10.5.1, JMH 1.37, and JDK 27.0.1.1 with 10,000 documents. `QUICK=1` used
+200 ms Go measurement and one 500 ms JMH warmup plus two 500 ms measurements in
+one fork. “Original Go” is the initial dense-array M0 evaluator. “Optimized Go”
+uses compiled posting iterators, bitset filters, and specialized term/disjunction
+and phrase paths.
+
+| Workload | Original Go | Optimized Go | Lucene |
+|---|---:|---:|---:|
+| Common term | 22.9 µs | 14.5 µs | 7.21 µs |
+| Two-term match | 28.6 µs | **23.3 µs** | 31.6 µs |
+| Boolean/filter | 52.8 µs | 44.9 µs | 44.3 µs |
+| Exact phrase | 754.8 µs | 75.0 µs | 55.8 µs |
+| Rare term | not measured | **0.124 µs** | 1.53 µs |
+| Vector (unchanged algorithm) | 9.08 µs | 9.55 µs | 6.48 µs |
+
+Typical lexical-query allocations fell from approximately 92 KiB to under 1 KiB;
+Boolean/filter allocations fell from approximately 277 KiB to 2.7 KiB. Lucene
+reported that its vectorization path was unavailable on JDK 27. Vector recall was
+not matched, so vector throughput is not a quality-controlled comparison.
+
+These are short, workload-specific smoke results, not release-level evidence.
+The optimized engine is faster in two measured lexical cases, at rough Boolean
+parity, and slower on common terms, phrases, and vectors.
+
+## Interpretation
+
+Go output is nanoseconds per operation; Java output is operations per
+millisecond. Convert Java throughput to mean milliseconds with `1 / score`.
+JMH reports confidence intervals; a single Go process does not provide equivalent
+cross-run dispersion. For release claims use `GO_COUNT=5` or more, three or more
+JMH forks, a quiescent host, and the full M6 methodology in
+`docs/lucene-replacement-plan.md`.
+
+This initial comparison deliberately uses Lucene's `ByteBuffersDirectory` and an
+immutable Go index. It does not measure durable storage, segment merging, live
+refresh, or Lucene's mmap implementation. No general “Go is faster” conclusion is
+valid from the smoke run.
