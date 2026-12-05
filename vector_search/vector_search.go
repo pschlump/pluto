@@ -92,6 +92,33 @@ func EuclideanDistance(a, b []float64) (float64, error) {
 	return distance, nil
 }
 
+// DotProductDistance computes a nonnegative, monotonically decreasing distance
+// from dot product: 1/(1+dot) for nonnegative dot and 1-dot for negative dot.
+// Zero vectors are valid and have distance 1 from every zero or nonzero vector.
+func DotProductDistance(a, b []float64) (float64, error) {
+	if len(a) != len(b) {
+		return 0, ErrDimension
+	}
+	dot := 0.0
+	for index := range a {
+		if math.IsNaN(a[index]) || math.IsNaN(b[index]) || math.IsInf(a[index], 0) || math.IsInf(b[index], 0) {
+			return 0, ErrInvalid
+		}
+		dot += a[index] * b[index]
+	}
+	if math.IsNaN(dot) || math.IsInf(dot, 0) {
+		return 0, ErrInvalid
+	}
+	if dot < 0 {
+		distance := 1 - dot
+		if math.IsInf(distance, 0) {
+			return 0, ErrInvalid
+		}
+		return distance, nil
+	}
+	return 1 / (1 + dot), nil
+}
+
 // CosineDistance computes 1-cosine similarity. Identical nonzero directions
 // have distance zero; orthogonal vectors have distance one. Zero vectors return
 // ErrZeroVector.

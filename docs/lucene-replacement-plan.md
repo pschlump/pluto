@@ -2,10 +2,11 @@
 
 Date: 2026-12-05
 
-Status: M0 was committed as `c967359`, M1 core as `880ebd7`, and M2 as `ff583db`.
-M3 application-facing retrieval is implemented on `feature/lucene-m3`. This is a
-multi-release search-engine project, not a claim that Lucene has already been
-replaced. The capability matrix below must be updated with every release.
+Status: M0 was committed as `c967359`, M1 core as `880ebd7`, M2 as `ff583db`,
+and M3 as `127d201`. M4 advanced vector/spatial retrieval is implemented on
+`feature/lucene-m4`. This is a multi-release search-engine project, not a claim that
+Lucene has already been replaced. The capability matrix below must be updated with
+every release.
 
 ## 1. Goal and scope
 
@@ -198,6 +199,20 @@ pagination, cancellation, and refresh under concurrent updates.
   and spatial relations using `r_tree` where appropriate and point encodings where
   selective queries need them.
 
+M4 core now includes filtered k-NN with exact fallback for selective or underfilled
+filters, exact-oracle recall@k, monotone dot-product distance, repeated multi-vector
+fields with exact Chamfer late interaction, and mixed geographic point/box/polygon
+fields. Spatial queries use R-tree candidate pruning plus exact point, containment,
+and edge checks. Writer merges preserve vector/spatial mappings and deletions.
+Filtered vector search has a Lucene/JMH counterpart with filter validation.
+
+M4 completion adds compact float32/int8/uint8/product-quantized HNSW storage,
+pre-mutation memory limits, graph-repair deletion with live iteration, HNSW candidate
+generation with exact late-interaction scoring, antimeridian box splitting, convex
+spherical great-circle containment, and Cartesian point/box/polygon queries. Compact
+vectors reconstruct for Distance and may trade query speed for memory. Spherical
+polygons must be convex and currently exclude spherical polygon/box overlap.
+
 Exit gate: exact-oracle recall reporting, filtered k-NN correctness, geographic
 edge cases, and corpus/dimension-specific benchmarks.
 
@@ -240,6 +255,9 @@ Work items:
    For M1 expansion, prioritize compiled wildcard/regexp/fuzzy automata,
    prefix-restricted expansion, reusable edit-distance scratch, and immutable
    compiled-query caches; the initial fuzzy benchmark allocates about 1.2 MiB.
+   For filtered vectors, remove exact-fallback vector copies, reuse exact-search
+   buffers, and evaluate accept-filtered HNSW traversal; the M4 smoke path uses
+   about 1.33 MiB and 2.026 ms versus Lucene's 12.5 µs on the fixture.
 7. Add performance regression budgets to CI on a stable runner. GitHub shared
    runners provide trends, not authoritative cross-language speed claims.
 

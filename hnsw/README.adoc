@@ -30,7 +30,17 @@ lists, diversified neighbor selection, and degree M (2M at layer zero). Custom
 Distance functions must be deterministic and total for valid vectors; an error
 from a stateful/non-total custom function during Add can require rebuilding.
 
-The index is mutable and not safe for concurrent use. Deletion, persistence,
-filtering, embedding models, and distributed service behavior are deferred.
-Tests include defensive copies, determinism, validation, and 100 seeded clustered
-queries measured against exact k-NN; benchmarks report recall, not only speed.
+Storage defaults to Float64Storage. Float32Storage, Int8Storage, Uint8Storage,
+and ProductQuantizedStorage provide compact approximate representations. Int8 uses
+per-vector scalar quantization; product mode requires a quantizer trained by
+`vector_search.TrainProductQuantizer`. Compact vectors are reconstructed for the
+configured Distance, so memory savings can trade against query allocations and
+accuracy. MaxMemoryBytes rejects additions before mutation using MemoryBytes'
+estimated graph/vector size; zero is unlimited.
+
+Delete removes an ID, removes its links, reconnects and prunes former neighbors,
+and retains a tombstone until rebuild. All and Search skip deleted entries; Vector
+returns ErrUnknownID. The index is mutable and not safe for concurrent use.
+Persistence, filtering, embedding models, and distributed behavior are deferred.
+Tests include defensive copies, compact modes, quantization, memory limits,
+deletion/repair, determinism, validation, and seeded exact-recall comparisons.

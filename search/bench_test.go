@@ -7,6 +7,7 @@ BSD 3 Clause Licensed.
 package search
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"os"
@@ -113,6 +114,15 @@ func TestBenchmarkCorpusContract(t *testing.T) {
 	vectors, err := index.VectorSearch("embedding", benchmarkVector(17), 1, 100)
 	if err != nil || len(vectors) != 1 || vectors[0].ID != 17 {
 		t.Errorf("vector contract = %v, %v; want document 17", vectors, err)
+	}
+	filtered, err := index.FilteredVectorSearch(context.Background(), "embedding", benchmarkVector(17), Term("category", "even"), 10, 10)
+	if err != nil || len(filtered) != 10 {
+		t.Fatalf("filtered vector contract = %v, %v", filtered, err)
+	}
+	for _, hit := range filtered {
+		if hit.ID%2 != 0 {
+			t.Fatalf("filtered vector returned odd document %d", hit.ID)
+		}
 	}
 }
 
@@ -227,6 +237,20 @@ func BenchmarkLuceneVector(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		benchmarkVecs, benchmarkErr = index.VectorSearch("embedding", query, 10, 10)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneFilteredVector(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := benchmarkVector(17)
+	filter := Term("category", "even")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkVecs, benchmarkErr = index.FilteredVectorSearch(context.Background(), "embedding", query, filter, 10, 10)
 	}
 	if benchmarkErr != nil {
 		b.Fatal(benchmarkErr)

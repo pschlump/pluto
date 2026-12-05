@@ -64,7 +64,7 @@ func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*
 				}
 				result.fields[name] = target
 			}
-			if target.kind != source.kind {
+			if !compatibleFieldKinds(target.kind, source.kind) {
 				return nil, fmt.Errorf("%w: field %q changes kind during merge", ErrInvalidField, name)
 			}
 			for oldDocument, newDocument := range mapping {
@@ -96,6 +96,55 @@ func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*
 			}
 			if source.vectors != nil {
 				target.vectorSegments = append(target.vectorSegments, vectorSegment{index: source.vectors, documents: mapping})
+			}
+			if source.multiVectors != nil {
+				if target.multiVectors == nil {
+					target.multiVectors = make(map[int][][]float64)
+					target.vectorDim = source.vectorDim
+				}
+				for oldDocument, newDocument := range mapping {
+					if newDocument >= 0 && source.multiVectors[oldDocument] != nil {
+						target.multiVectors[newDocument] = source.multiVectors[oldDocument]
+					}
+				}
+			}
+			if source.multiANN != nil {
+				target.multiANNSegments = append(target.multiANNSegments, multiANNSegment{
+					index: source.multiANN, ordDocs: source.multiANNDocs, documents: mapping,
+				})
+			}
+			for _, annPart := range source.multiANNSegments {
+				composed := make([]int, len(annPart.documents))
+				for oldDocument, sourceDocument := range annPart.documents {
+					composed[oldDocument] = -1
+					if sourceDocument >= 0 {
+						composed[oldDocument] = mapping[sourceDocument]
+					}
+				}
+				target.multiANNSegments = append(target.multiANNSegments, multiANNSegment{index: annPart.index, ordDocs: annPart.ordDocs, documents: composed})
+			}
+			if source.spatial != nil {
+				target.spatialSegments = append(target.spatialSegments, spatialSegment{tree: source.spatial, documents: mapping})
+			}
+			for _, spatialPart := range source.spatialSegments {
+				composed := make([]int, len(spatialPart.documents))
+				for index, oldDocument := range spatialPart.documents {
+					composed[index] = -1
+					if oldDocument >= 0 {
+						composed[index] = mapping[oldDocument]
+					}
+				}
+				target.spatialSegments = append(target.spatialSegments, spatialSegment{tree: spatialPart.tree, documents: composed})
+			}
+			if source.spatialShapes != nil {
+				if target.spatialShapes == nil {
+					target.spatialShapes = make(map[int][]Field)
+				}
+				for oldDocument, newDocument := range mapping {
+					if newDocument >= 0 && source.spatialShapes[oldDocument] != nil {
+						target.spatialShapes[newDocument] = source.spatialShapes[oldDocument]
+					}
+				}
 			}
 			for _, vectorPart := range source.vectorSegments {
 				composed := make([]int, len(vectorPart.documents))

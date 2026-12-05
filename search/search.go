@@ -16,7 +16,8 @@ BSD 3 Clause Licensed.
 // with reciprocal rank fusion.
 //
 // This package implements M0, M1 analysis/query core, M2 live/durable indexing,
-// and M3 application-facing retrieval described in docs/lucene-replacement-plan.md.
+// M3 application-facing retrieval, and M4 advanced vector/spatial retrieval described
+// in docs/lucene-replacement-plan.md.
 // Writer supports add/update/delete and refreshable durable snapshots. SearchWith
 // adds projection, sorting, cursor pages, facets, highlighting, and reranking.
 // Phrase slop, span/interval queries, function scoring, BM25F, and alternate
@@ -34,6 +35,7 @@ import (
 	"github.com/pschlump/pluto/analysis"
 	"github.com/pschlump/pluto/bm25"
 	"github.com/pschlump/pluto/hnsw"
+	"github.com/pschlump/pluto/r_tree"
 	"github.com/pschlump/pluto/vector_search"
 )
 
@@ -63,6 +65,14 @@ const (
 	KeywordKind
 	Float64Kind
 	VectorKind
+	MultiVectorKind
+	GeoPointKind
+	GeoBoxKind
+	GeoPolygonKind
+	GeoSpherePolygonKind
+	XYPointKind
+	XYBoxKind
+	XYPolygonKind
 )
 
 // Field is one typed document value. The constructors Text, Keyword, Float64,
@@ -98,6 +108,82 @@ func Vector(name string, value []float64, stored bool) Field {
 	return Field{Name: name, Kind: VectorKind, Vector: value, Stored: stored}
 }
 
+// MultiVector constructs one value in a repeated multi-vector field. Each document
+// may repeat the field; LateInteractionSearch compares all query/document vectors.
+func MultiVector(name string, value []float64, stored bool) Field {
+	return Field{Name: name, Kind: MultiVectorKind, Vector: value, Stored: stored}
+}
+
+// Point is a latitude/longitude polygon vertex in degrees.
+type Point struct {
+	Latitude  float64
+	Longitude float64
+}
+
+// GeoPoint constructs a latitude/longitude point in degrees.
+func GeoPoint(name string, latitude, longitude float64, stored bool) Field {
+	return Field{Name: name, Kind: GeoPointKind, Vector: []float64{latitude, longitude}, Stored: stored}
+}
+
+// GeoBox constructs a latitude/longitude bounding box. Antimeridian-crossing boxes
+// are indexed and queried as two rectangles split at longitude +/-180.
+func GeoBox(name string, minLatitude, minLongitude, maxLatitude, maxLongitude float64, stored bool) Field {
+	return Field{Name: name, Kind: GeoBoxKind, Vector: []float64{minLatitude, minLongitude, maxLatitude, maxLongitude}, Stored: stored}
+}
+
+// GeoPolygon constructs a polygon from latitude/longitude vertices. Vertices are
+// copied; at least three are required. The closing edge is implicit.
+func GeoPolygon(name string, points []Point, stored bool) Field {
+	values := make([]float64, 0, len(points)*2)
+	for _, point := range points {
+		values = append(values, point.Latitude, point.Longitude)
+	}
+	return Field{Name: name, Kind: GeoPolygonKind, Vector: values, Stored: stored}
+}
+
+// ByteVector converts bytes to numeric vector values. Use FieldConfig.Storage =
+// hnsw.Uint8Storage for compact byte storage.
+func ByteVector(name string, value []byte, stored bool) Field {
+	vector := make([]float64, len(value))
+	for index, element := range value {
+		vector[index] = float64(element)
+	}
+	return Field{Name: name, Kind: VectorKind, Vector: vector, Stored: stored}
+}
+
+// GeoSpherePolygon constructs a convex spherical polygon whose edges follow great
+// circles. It supports point containment; GeoWithin is limited to planar polygons.
+func GeoSpherePolygon(name string, points []Point, stored bool) Field {
+	field := GeoPolygon(name, points, stored)
+	field.Kind = GeoSpherePolygonKind
+	return field
+}
+
+// CartesianPoint is one X/Y polygon vertex.
+type CartesianPoint struct {
+	X float64
+	Y float64
+}
+
+// XYPoint constructs a planar Cartesian point.
+func XYPoint(name string, x, y float64, stored bool) Field {
+	return Field{Name: name, Kind: XYPointKind, Vector: []float64{x, y}, Stored: stored}
+}
+
+// XYBox constructs an ordered planar Cartesian box.
+func XYBox(name string, minX, minY, maxX, maxY float64, stored bool) Field {
+	return Field{Name: name, Kind: XYBoxKind, Vector: []float64{minX, minY, maxX, maxY}, Stored: stored}
+}
+
+// XYPolygon constructs a planar Cartesian polygon with an implicit closing edge.
+func XYPolygon(name string, points []CartesianPoint, stored bool) Field {
+	values := make([]float64, 0, len(points)*2)
+	for _, point := range points {
+		values = append(values, point.X, point.Y)
+	}
+	return Field{Name: name, Kind: XYPolygonKind, Vector: values, Stored: stored}
+}
+
 // Document is one indexing input. IDs must be unique within an index.
 type Document[ID comparable] struct {
 	ID     ID
@@ -117,6 +203,9 @@ type FieldConfig struct {
 	EfConstruction int
 	Seed           uint64
 	Distance       vector_search.Distance
+	Storage        hnsw.Storage
+	Quantizer      *vector_search.ProductQuantizer
+	MaxMemoryBytes uint64
 }
 
 // Config controls scoring and field analysis. With no Config, K1=1.2 and
@@ -140,28 +229,47 @@ type posting struct {
 }
 
 type fieldData struct {
-	name            string
-	kind            FieldKind
-	analyze         Analyzer
-	analyzeTokens   TokenAnalyzer
-	boost           float64
-	postings        map[string][]posting
-	dictionary      []string
-	present         []bool
-	lengths         []int
-	nextPosition    []int
-	totalLength     int
-	docCount        int
-	averageLen      float64
-	numbers         []numberEntry
-	vectors         *hnsw.Index[int]
-	vectorSegments  []vectorSegment
-	config          FieldConfig
-	defaultAnalysis bool
+	name             string
+	kind             FieldKind
+	analyze          Analyzer
+	analyzeTokens    TokenAnalyzer
+	boost            float64
+	postings         map[string][]posting
+	dictionary       []string
+	present          []bool
+	lengths          []int
+	nextPosition     []int
+	totalLength      int
+	docCount         int
+	averageLen       float64
+	numbers          []numberEntry
+	vectors          *hnsw.Index[int]
+	vectorSegments   []vectorSegment
+	multiVectors     map[int][][]float64
+	multiANN         *hnsw.Index[int]
+	multiANNDocs     []int
+	multiANNSegments []multiANNSegment
+	spatial          *r_tree.Tree[int]
+	spatialShapes    map[int][]Field
+	spatialSegments  []spatialSegment
+	vectorDim        int
+	config           FieldConfig
+	defaultAnalysis  bool
 }
 
 type vectorSegment struct {
 	index     *hnsw.Index[int]
+	documents []int
+}
+
+type multiANNSegment struct {
+	index     *hnsw.Index[int]
+	ordDocs   []int
+	documents []int
+}
+
+type spatialSegment struct {
+	tree      *r_tree.Tree[int]
 	documents []int
 }
 
@@ -264,7 +372,7 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 				}
 				index.fields[input.Name] = field
 			}
-			if field.kind != input.Kind {
+			if !compatibleFieldKinds(field.kind, input.Kind) {
 				return nil, fmt.Errorf("document %d field %q: %w: inconsistent kinds", number, input.Name, ErrInvalidField)
 			}
 			if input.Stored {
@@ -291,7 +399,8 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 					dimension := len(input.Vector)
 					vectorIndex, err := hnsw.New[int](hnsw.Config{
 						Dim: dimension, M: field.config.M, EfConstruction: field.config.EfConstruction,
-						Distance: field.config.Distance, Seed: field.config.Seed,
+						Distance: field.config.Distance, Seed: field.config.Seed, Storage: field.config.Storage,
+						Quantizer: field.config.Quantizer, MaxMemoryBytes: field.config.MaxMemoryBytes,
 					})
 					if err != nil {
 						return nil, fmt.Errorf("field %q: %w", input.Name, err)
@@ -299,6 +408,33 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 					field.vectors = vectorIndex
 				}
 				if err := field.vectors.Add(number, input.Vector); err != nil {
+					return nil, fmt.Errorf("document %d field %q: %w", number, input.Name, err)
+				}
+			case MultiVectorKind:
+				if field.multiVectors == nil {
+					field.multiVectors = make(map[int][][]float64)
+					field.vectorDim = len(input.Vector)
+					multiIndex, err := hnsw.New[int](hnsw.Config{
+						Dim: field.vectorDim, M: field.config.M, EfConstruction: field.config.EfConstruction,
+						Distance: field.config.Distance, Seed: field.config.Seed, Storage: field.config.Storage,
+						Quantizer: field.config.Quantizer, MaxMemoryBytes: field.config.MaxMemoryBytes,
+					})
+					if err != nil {
+						return nil, fmt.Errorf("field %q: %w", input.Name, err)
+					}
+					field.multiANN = multiIndex
+				}
+				if len(input.Vector) != field.vectorDim {
+					return nil, fmt.Errorf("document %d field %q: %w", number, input.Name, vector_search.ErrDimension)
+				}
+				field.multiVectors[number] = append(field.multiVectors[number], slices.Clone(input.Vector))
+				ordinal := len(field.multiANNDocs)
+				if err := field.multiANN.Add(ordinal, input.Vector); err != nil {
+					return nil, fmt.Errorf("document %d field %q: %w", number, input.Name, err)
+				}
+				field.multiANNDocs = append(field.multiANNDocs, number)
+			case GeoPointKind, GeoBoxKind, GeoPolygonKind, GeoSpherePolygonKind, XYPointKind, XYBoxKind, XYPolygonKind:
+				if err := indexSpatialField(field, number, input); err != nil {
 					return nil, fmt.Errorf("document %d field %q: %w", number, input.Name, err)
 				}
 			}
@@ -341,7 +477,7 @@ func validateField(field Field) error {
 		if math.IsNaN(field.Number) || math.IsInf(field.Number, 0) || field.Text != "" || len(field.Vector) != 0 {
 			return fmt.Errorf("%w: %q has an invalid number or mixed values", ErrInvalidField, field.Name)
 		}
-	case VectorKind:
+	case VectorKind, MultiVectorKind:
 		if len(field.Vector) == 0 || field.Text != "" || field.Number != 0 {
 			return fmt.Errorf("%w: %q has an empty vector or mixed values", ErrInvalidField, field.Name)
 		}
@@ -350,6 +486,8 @@ func validateField(field Field) error {
 				return fmt.Errorf("%w: %q has a non-finite vector", ErrInvalidField, field.Name)
 			}
 		}
+	case GeoPointKind, GeoBoxKind, GeoPolygonKind, GeoSpherePolygonKind, XYPointKind, XYBoxKind, XYPolygonKind:
+		return validateGeoField(field)
 	default:
 		return fmt.Errorf("%w: %q has unknown kind %d", ErrInvalidField, field.Name, field.Kind)
 	}
@@ -453,6 +591,22 @@ func (i *Index[ID]) All() iter.Seq[ID] {
 			}
 		}
 	}
+}
+
+func isVectorKind(kind FieldKind) bool {
+	return kind == VectorKind || kind == MultiVectorKind
+}
+
+func isSpatialKind(kind FieldKind) bool {
+	return isGeoKind(kind) || kind == XYPointKind || kind == XYBoxKind || kind == XYPolygonKind
+}
+
+func isGeoKind(kind FieldKind) bool {
+	return kind == GeoPointKind || kind == GeoBoxKind || kind == GeoPolygonKind || kind == GeoSpherePolygonKind
+}
+
+func compatibleFieldKinds(a, b FieldKind) bool {
+	return a == b || isGeoKind(a) && isGeoKind(b) || !isGeoKind(a) && !isGeoKind(b) && isSpatialKind(a) && isSpatialKind(b)
 }
 
 func cloneField(field Field) Field {

@@ -488,7 +488,7 @@ func (w *Writer[ID]) validateDocument(document Document[ID]) error {
 		if err := validateField(field); err != nil {
 			return err
 		}
-		if previous, exists := w.kinds[field.Name]; exists && previous != field.Kind {
+		if previous, exists := w.kinds[field.Name]; exists && !compatibleFieldKinds(previous, field.Kind) {
 			return fmt.Errorf("%w: field %q changes kind", ErrInvalidField, field.Name)
 		}
 	}

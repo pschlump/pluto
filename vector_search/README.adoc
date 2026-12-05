@@ -8,9 +8,17 @@ negative/non-finite custom distances, and nil distance functions return errors.
 `k<=0` returns nil without inspecting vectors. Vectors are read but not retained.
 
 `EuclideanDistance` uses hypot accumulation. `CosineDistance` returns
-`1-cosine`, clamped to [0,2] for rounding, and rejects zero vectors. Custom
+`1-cosine`, clamped to [0,2] for rounding, and rejects zero vectors.
+`DotProductDistance` maps nonnegative dot to `1/(1+dot)` and negative dot to
+`1-dot`, providing a monotone nonnegative distance and accepting zero vectors. Custom
 `Distance` functions support other metrics and must not modify or retain inputs.
 
 Time is O(n*d + n log n), with O(n) result storage; this is deliberately the
 correct small-scale baseline and the HNSW oracle, not an approximate index.
 The package is stateless and needs no `_ts` twin.
+
+`TrainProductQuantizer` trains deterministic product codebooks using Lloyd
+iterations. Dimensions split into equal subvectors with 2..256 centers each.
+`Encode` returns one byte per subvector; `Decode` reconstructs an approximation;
+`AsymmetricDistance` compares a full query with a code. Invalid dimensions,
+non-finite vectors, and malformed codes return errors.

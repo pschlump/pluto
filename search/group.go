@@ -33,7 +33,7 @@ func (i *Index[ID]) GroupBy(query Query, field string, groupLimit, documentLimit
 	if field == "" || groupLimit < 0 || documentLimit < 0 {
 		return nil, fmt.Errorf("%w: invalid grouping", ErrInvalidConfig)
 	}
-	if indexed := i.fields[field]; indexed != nil && indexed.kind == VectorKind {
+	if indexed := i.fields[field]; indexed != nil && (isVectorKind(indexed.kind) || isSpatialKind(indexed.kind)) {
 		return nil, fmt.Errorf("%w: cannot group vector field %q", ErrInvalidField, field)
 	}
 	iterator, err := i.compile(query)

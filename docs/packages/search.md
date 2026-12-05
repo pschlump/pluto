@@ -92,6 +92,17 @@ KeyCursor stores unique ID, index generation, and a sort fingerprint. QueryCache
 a typed intrusive doubly linked LRU (no `container/list` boxing), generation-scoped
 and defensive-copying, with explicit invalidation and eviction.
 
+M4 adds FilteredVectorSearch with exact search for filters no larger than k and
+exact fallback when approximate candidates underfill k. VectorRecall compares HNSW
+with exact retrieval. MultiVector fields retain repeated copied vectors and use
+exact Chamfer scoring. GeoPoint/GeoBox/GeoPolygon values share compatible spatial
+fields; R-tree candidates are checked by exact point/box/polygon predicates. Spatial
+and vector segment maps compose across writer merges. Antimeridian boxes split into
+two rectangles. Convex spherical polygons use great-circle point containment;
+Cartesian fields share exact planar predicates. HNSW compact storage, memory limits,
+and deletion repair are available. Approximate late interaction generates candidates
+then scores exactly. Spherical polygon/box overlap remains unsupported.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are
@@ -112,7 +123,9 @@ compaction. M3 tests cover paging, snapshot cursor mismatch, missing-last sortin
 projection, facets, highlighting, cancellation, limits, collectors, and reranker
 elimination. Further tests cover term-vector offsets, MLT, suggestions, groups, joins,
 document blocks, search-after validation, cache eviction/invalidation/copies, and
-concurrent cache use.
+concurrent cache use. M4 tests cover filtered exact fallback, recall bounds, dot
+products, multi-vector persistence/ranking, polygon containment/intersection,
+antimeridian validation, and spatial deletion through merges.
 The package is immutable and needs no `_ts` twin.
 
 `benchmarks/lucene/` pins Lucene 10.5.1 and JMH 1.37. The generated Go and Java
@@ -125,8 +138,7 @@ optimization, Go led two-term and rare-term queries, roughly tied Boolean/filter
 and trailed common-term, phrase, and vector queries. Lexical allocations dropped
 from about 92 KiB to under 1 KiB and Boolean allocations from 277 KiB to 2.7 KiB.
 
-Remaining M1 advanced scoring/span/interval work, M4 advanced vector/spatial
-support, M5 hardening, and M6 performance are detailed in
-`docs/lucene-replacement-plan.md`. Optional mmap and future format migrations do not
+Remaining M1 advanced scoring/span/interval work, spherical polygon/box overlap,
+M5 hardening, and M6 performance are detailed in `docs/lucene-replacement-plan.md`. Optional mmap and future format migrations do not
 affect the current version-1 durability contract. Do not describe the library as a
 complete Lucene replacement.

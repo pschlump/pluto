@@ -47,7 +47,7 @@ func (i *Index[ID]) computeFacets(hits []Hit[ID], requests []FacetRequest) (map[
 			results[request.Field] = nil
 			continue
 		}
-		if field.kind == VectorKind {
+		if isVectorKind(field.kind) || isSpatialKind(field.kind) {
 			return nil, fmt.Errorf("%w: cannot facet vector field %q", ErrInvalidField, request.Field)
 		}
 		var facets []FacetResult

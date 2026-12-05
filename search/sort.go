@@ -34,7 +34,7 @@ func sortFingerprint(fields []SortField) uint64 {
 
 func sortSearchHits[ID comparable](index *Index[ID], hits []Hit[ID], fields []SortField) error {
 	for _, field := range fields {
-		if indexed := index.fields[field.Field]; indexed != nil && indexed.kind == VectorKind {
+		if indexed := index.fields[field.Field]; indexed != nil && (isVectorKind(indexed.kind) || isSpatialKind(indexed.kind)) {
 			return fmt.Errorf("%w: cannot sort vector field %q", ErrInvalidField, field.Field)
 		}
 	}

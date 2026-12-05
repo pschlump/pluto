@@ -51,6 +51,10 @@ with weighted reciprocal rank fusion; it does not add incompatible score scales.
 * `Vector` stores copied float64 vectors in an HNSW graph. All values must be
   finite and dimensions must agree. A document may have only one value per vector
   field. Configure M, construction breadth, seed, and distance with `FieldConfig`.
+* `MultiVector` permits repeated vectors per document for exact late interaction.
+* `GeoPoint`, `GeoBox`, `GeoPolygon`, and convex `GeoSpherePolygon` values may share
+  a geographic field. Antimeridian boxes split at +/-180. `XYPoint`, `XYBox`, and
+  `XYPolygon` provide a separate planar Cartesian family.
 * A document may repeat text, keyword, and numeric fields. Repeated text values
   have a one-position gap, preventing phrases from crossing values.
 * The same field name cannot have different kinds in one index.
@@ -151,6 +155,23 @@ No `_ts` twin is needed. Caller-provided analyzers and distance functions must
 support the concurrency at which they are used. Query values contain cloned
 Boolean clause slices but should otherwise be treated as immutable.
 
+== Advanced vector and spatial retrieval
+
+* `FilteredVectorSearch` applies a lexical/structured filter. Filters with at most
+  k documents use exact search immediately; approximate results that cannot fill k
+  trigger exact fallback. This preserves a complete page, but remains approximate
+  ranking when the filtered HNSW path fills k.
+* `VectorRecall` measures mean recall@k against exact search. `DotProductDistance`
+  in `vector_search` supplies a monotone nonnegative mapping for dot-product indexes.
+* `LateInteractionSearch` sums each query vector's nearest document-vector distance
+  over repeated multi-vector fields. It is exact and deterministic.
+* `GeoWithin` returns shapes intersecting a box. `GeoContainsPoint` includes polygon
+  boundaries. R-trees prune candidates and exact geometry checks reject false
+  positives, including containment and edge crossings. Spatial fields survive
+  writer merges and deletions. Geographic boxes split at the antimeridian. Convex
+  spherical polygons support great-circle point containment. Cartesian queries use
+  exact planar geometry. GeoWithin does not evaluate spherical polygon/box overlap.
+
 == Application-facing retrieval
 
 `SearchWith(ctx, SearchOptions[ID])` returns `SearchResults[ID]` with a page, total
@@ -219,9 +240,10 @@ writes a full snapshot; mmap and future format migration are optional work.
 
 Span/interval queries, function scoring, BM25F, alternate similarities, and Lucene
 file-format compatibility remain absent. Character-filter offsets are not mapped
-back to original input. Vector results are approximate and currently have no
-pre-filtered k-NN. See the phased roadmap before using this package as a complete
-Lucene replacement.
+back to original input. Compact/quantized vectors reconstruct for distance calls,
+trading memory for query work. Spherical polygons must be convex and do not support
+GeoWithin box overlap. See the phased roadmap before using this package as a
+complete Lucene replacement.
 
 == Benchmarks
 
@@ -244,3 +266,9 @@ wildcard at 192.3 µs versus 7.60 µs, and one-edit fuzzy at 552.2 µs versus
 correctness-first dynamic programming allocated about 1.2 MiB per query on the
 benchmark corpus. Compiled automata, reusable scratch, and query caching are M6
 optimization candidates.
+
+
+The M4 filtered-vector smoke run measured 2.026 ms versus Lucene's 12.5 µs. Exact
+fallback copied filtered vectors, allocating about 1.33 MiB per query. Both paths
+returned ten correctly filtered hits. Direct no-copy distance evaluation, reusable
+buffers, and accept-filtered HNSW traversal are explicit M6 optimization targets.

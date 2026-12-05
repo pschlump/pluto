@@ -10,15 +10,17 @@ BSD 3 Clause Licensed.
 // exploration and diversified neighbor selection. Results are approximate;
 // evaluate recall against vector_search.Search for the target workload.
 //
-// An Index is mutable and not safe for concurrent use. Deletion, persistence,
-// filtering, embedding generation, and distributed operation are deliberately
-// outside this focused algorithm package. Vectors are copied on Add and Vector.
+// An Index is mutable and not safe for concurrent use. Delete removes live entries,
+// removes links, and reconnects/prunes former neighbors. Persistence, filtering,
+// embedding generation, and distributed operation remain outside this focused
+// algorithm package. Vectors are encoded on Add and reconstructed by Vector.
 package hnsw
 
 import (
 	"container/heap"
 	"errors"
 	"fmt"
+	"iter"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -34,17 +36,36 @@ var (
 	ErrUnknownID     = errors.New("hnsw: unknown ID")
 	ErrInvalidConfig = errors.New("hnsw: invalid configuration")
 	ErrNilIndex      = errors.New("hnsw: nil or zero-value index")
+	ErrMemoryLimit   = errors.New("hnsw: memory limit exceeded")
+)
+
+// Storage controls vector representation. Float64Storage is the default. Float32
+// rounds to float32; Int8Storage applies per-vector signed scalar quantization;
+// Uint8Storage stores rounded byte values; ProductQuantizedStorage uses Quantizer.
+type Storage uint8
+
+const (
+	Float64Storage Storage = iota
+	Float32Storage
+	Int8Storage
+	Uint8Storage
+	ProductQuantizedStorage
 )
 
 // Config controls graph construction and search. Dim is required. Zero M and
 // EfConstruction default to 16 and 200. Nil Distance selects EuclideanDistance.
-// Seed makes level assignment deterministic for a fixed insertion order.
+// Seed makes level assignment deterministic. MaxMemoryBytes zero is unlimited;
+// the limit uses a documented in-memory estimate and rejects additions before
+// graph mutation. Quantizer is required for ProductQuantizedStorage.
 type Config struct {
 	Dim            int
 	M              int
 	EfConstruction int
 	Distance       vector_search.Distance
 	Seed           uint64
+	Storage        Storage
+	Quantizer      *vector_search.ProductQuantizer
+	MaxMemoryBytes uint64
 }
 
 // Hit is one approximate nearest neighbor.
@@ -54,23 +75,31 @@ type Hit[ID comparable] struct {
 }
 
 type node[ID comparable] struct {
-	id     ID
-	vector []float64
-	level  int
-	links  [][]int
+	id       ID
+	vector   []float64
+	float32s []float32
+	signed   []int8
+	unsigned []byte
+	pqCode   []byte
+	scale    float64
+	level    int
+	links    [][]int
+	deleted  bool
 }
 
 // Index is an incremental HNSW graph. Its zero value reads as empty but needs
 // New before Add or Search.
 type Index[ID comparable] struct {
-	config     Config
-	distanceFn vector_search.Distance
-	rng        *rand.Rand
-	nodes      []*node[ID]
-	ids        map[ID]int
-	entry      int
-	maxLevel   int
-	levelMul   float64
+	config      Config
+	distanceFn  vector_search.Distance
+	rng         *rand.Rand
+	nodes       []*node[ID]
+	ids         map[ID]int
+	entry       int
+	maxLevel    int
+	levelMul    float64
+	memoryBytes uint64
+	live        int
 }
 
 // New validates config and creates an empty index.
@@ -86,6 +115,12 @@ func New[ID comparable](config Config) (*Index[ID], error) {
 	}
 	if config.M < 2 || config.EfConstruction < config.M {
 		return nil, ErrInvalidConfig
+	}
+	if config.Storage > ProductQuantizedStorage {
+		return nil, ErrInvalidConfig
+	}
+	if config.Storage == ProductQuantizedStorage && (config.Quantizer == nil || config.Quantizer.Dim() != config.Dim) {
+		return nil, fmt.Errorf("%w: product quantizer dimension mismatch", ErrInvalidConfig)
 	}
 	if config.Distance == nil {
 		config.Distance = EuclideanDistance
@@ -103,7 +138,7 @@ func (i *Index[ID]) Len() int {
 	if i == nil {
 		return 0
 	}
-	return len(i.nodes)
+	return i.live
 }
 
 // Dim returns the required vector dimension.
@@ -128,10 +163,87 @@ func (i *Index[ID]) Vector(id ID) ([]float64, error) {
 		return nil, ErrNilIndex
 	}
 	position, found := i.ids[id]
-	if !found {
+	if !found || i.nodes[position].deleted {
 		return nil, ErrUnknownID
 	}
-	return slices.Clone(i.nodes[position].vector), nil
+	return i.nodeVector(i.nodes[position]), nil
+}
+
+func (i *Index[ID]) encodeNode(newNode *node[ID], vector []float64) error {
+	switch i.config.Storage {
+	case Float64Storage:
+		newNode.vector = slices.Clone(vector)
+	case Float32Storage:
+		newNode.float32s = make([]float32, len(vector))
+		for index, value := range vector {
+			newNode.float32s[index] = float32(value)
+		}
+	case Int8Storage:
+		newNode.signed = make([]int8, len(vector))
+		maximum := 0.0
+		for _, value := range vector {
+			maximum = max(maximum, math.Abs(value))
+		}
+		newNode.scale = maximum / 127
+		if newNode.scale == 0 {
+			newNode.scale = 1
+		}
+		for index, value := range vector {
+			newNode.signed[index] = int8(math.Round(value / newNode.scale))
+		}
+	case Uint8Storage:
+		newNode.unsigned = make([]byte, len(vector))
+		for index, value := range vector {
+			if value < 0 || value > 255 {
+				return fmt.Errorf("%w: unsigned byte vector value %g", ErrInvalidVector, value)
+			}
+			newNode.unsigned[index] = byte(math.Round(value))
+		}
+	case ProductQuantizedStorage:
+		code, err := i.config.Quantizer.Encode(vector)
+		if err != nil {
+			return err
+		}
+		newNode.pqCode = code
+	}
+	return nil
+}
+
+func (i *Index[ID]) nodeVector(node *node[ID]) []float64 {
+	if node.vector != nil {
+		return slices.Clone(node.vector)
+	}
+	switch i.config.Storage {
+	case Float32Storage:
+		vector := make([]float64, len(node.float32s))
+		for index, value := range node.float32s {
+			vector[index] = float64(value)
+		}
+		return vector
+	case Int8Storage:
+		vector := make([]float64, len(node.signed))
+		for index, value := range node.signed {
+			vector[index] = float64(value) * node.scale
+		}
+		return vector
+	case Uint8Storage:
+		vector := make([]float64, len(node.unsigned))
+		for index, value := range node.unsigned {
+			vector[index] = float64(value)
+		}
+		return vector
+	default:
+		vector, _ := i.config.Quantizer.Decode(node.pqCode)
+		return vector
+	}
+}
+
+// MemoryBytes returns the current estimated vector/graph storage in bytes.
+func (i *Index[ID]) MemoryBytes() uint64 {
+	if i == nil {
+		return 0
+	}
+	return i.memoryBytes
 }
 
 // Add inserts a copied vector. Duplicate IDs, invalid dimensions, NaN, and
@@ -153,11 +265,21 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 			return ErrInvalidVector
 		}
 	}
-	newNode := &node[ID]{id: id, vector: slices.Clone(vector), level: i.randomLevel()}
+	newNode := &node[ID]{id: id, level: i.randomLevel()}
 	newNode.links = make([][]int, newNode.level+1)
+	if err := i.encodeNode(newNode, vector); err != nil {
+		return err
+	}
+	vectorBytes := uint64(len(newNode.vector)*8 + len(newNode.float32s)*4 + len(newNode.signed) + len(newNode.unsigned) + len(newNode.pqCode))
+	estimate := uint64(256) + vectorBytes + uint64((newNode.level+1)*i.config.M*16)
+	if i.config.MaxMemoryBytes != 0 && i.memoryBytes+estimate > i.config.MaxMemoryBytes {
+		return ErrMemoryLimit
+	}
+	i.memoryBytes += estimate
 	position := len(i.nodes)
 	i.nodes = append(i.nodes, newNode)
 	i.ids[id] = position
+	i.live++
 	if position == 0 {
 		i.entry, i.maxLevel = 0, newNode.level
 		return nil
@@ -193,14 +315,14 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 			if len(neighbor.links[level]) > maxLinks {
 				connected := make([]candidate, 0, len(neighbor.links[level]))
 				for _, linked := range neighbor.links[level] {
-					distance, err := i.distance(neighbor.vector, i.nodes[linked].vector)
+					distance, err := i.distance(i.nodeVector(neighbor), i.nodeVector(i.nodes[linked]))
 					if err != nil {
 						return err
 					}
 					connected = append(connected, candidate{node: linked, distance: distance, order: linked})
 				}
 				sortCandidates(connected)
-				kept, err := i.selectNeighbors(neighbor.vector, connected, maxLinks)
+				kept, err := i.selectNeighbors(i.nodeVector(neighbor), connected, maxLinks)
 				if err != nil {
 					return err
 				}
@@ -236,7 +358,7 @@ func (i *Index[ID]) Search(query []float64, k, efSearch int) ([]Hit[ID], error) 
 			return nil, ErrInvalidVector
 		}
 	}
-	if k <= 0 || len(i.nodes) == 0 {
+	if k <= 0 || i.live == 0 {
 		return nil, nil
 	}
 	if efSearch == 0 {
@@ -264,6 +386,98 @@ func (i *Index[ID]) Search(query []float64, k, efSearch int) ([]Hit[ID], error) 
 	return hits, nil
 }
 
+// Delete removes an ID, removes its links, and reconnects/prunes former neighbors.
+// The node remains as a tombstone until a future rebuild. Unknown IDs return
+// ErrUnknownID. Search and All never return deleted IDs.
+func (i *Index[ID]) Delete(id ID) error {
+	if i == nil || i.ids == nil {
+		return ErrNilIndex
+	}
+	position, found := i.ids[id]
+	if !found || i.nodes[position].deleted {
+		return ErrUnknownID
+	}
+	node := i.nodes[position]
+	neighbors := make([][]int, len(node.links))
+	for level := range node.links {
+		neighbors[level] = slices.Clone(node.links[level])
+	}
+	for _, current := range i.nodes {
+		for level := range current.links {
+			current.links[level] = slices.DeleteFunc(current.links[level], func(link int) bool { return link == position })
+		}
+	}
+	for level, linked := range neighbors {
+		maximum := i.config.M
+		if level == 0 {
+			maximum *= 2
+		}
+		for _, source := range linked {
+			for _, target := range linked {
+				if source == target || slices.Contains(i.nodes[source].links[level], target) {
+					continue
+				}
+				i.nodes[source].links[level] = append(i.nodes[source].links[level], target)
+			}
+			if len(i.nodes[source].links[level]) > maximum {
+				if err := i.pruneLinks(source, level, maximum); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	node.deleted = true
+	node.links = nil
+	delete(i.ids, id)
+	i.live--
+	if i.entry == position {
+		i.entry = -1
+		i.maxLevel = -1
+		for candidate, current := range i.nodes {
+			if !current.deleted && current.level >= i.maxLevel {
+				i.entry, i.maxLevel = candidate, current.level
+			}
+		}
+	}
+	return nil
+}
+
+func (i *Index[ID]) pruneLinks(position, level, maximum int) error {
+	current := i.nodes[position]
+	connected := make([]candidate, 0, len(current.links[level]))
+	for _, linked := range current.links[level] {
+		distance, err := i.distance(i.nodeVector(current), i.nodeVector(i.nodes[linked]))
+		if err != nil {
+			return err
+		}
+		connected = append(connected, candidate{node: linked, distance: distance, order: linked})
+	}
+	sortCandidates(connected)
+	kept, err := i.selectNeighbors(i.nodeVector(current), connected, maximum)
+	if err != nil {
+		return err
+	}
+	current.links[level] = current.links[level][:0]
+	for _, candidate := range kept {
+		current.links[level] = append(current.links[level], candidate.node)
+	}
+	return nil
+}
+
+// All returns live IDs in insertion order.
+func (i *Index[ID]) All() iter.Seq[ID] {
+	return func(yield func(ID) bool) {
+		if i == nil {
+			return
+		}
+		for _, node := range i.nodes {
+			if !node.deleted && !yield(node.id) {
+				return
+			}
+		}
+	}
+}
+
 func (i *Index[ID]) randomLevel() int {
 	value := 1 - i.rng.Float64()
 	level := int(math.Floor(-math.Log(value) * i.levelMul))
@@ -272,14 +486,17 @@ func (i *Index[ID]) randomLevel() int {
 
 func (i *Index[ID]) greedy(query []float64, entrypoint, level int) (int, error) {
 	current := entrypoint
-	best, err := i.distance(query, i.nodes[current].vector)
+	best, err := i.distance(query, i.nodeVector(i.nodes[current]))
 	if err != nil {
 		return 0, err
 	}
 	for {
 		changed := false
 		for _, neighbor := range i.nodes[current].links[level] {
-			distance, err := i.distance(query, i.nodes[neighbor].vector)
+			if i.nodes[neighbor].deleted {
+				continue
+			}
+			distance, err := i.distance(query, i.nodeVector(i.nodes[neighbor]))
 			if err != nil {
 				return 0, err
 			}
@@ -359,7 +576,7 @@ func (i *Index[ID]) searchLayer(query []float64, entrypoints []int, ef, level in
 			continue
 		}
 		visited[entrypoint] = struct{}{}
-		distance, err := i.distance(query, i.nodes[entrypoint].vector)
+		distance, err := i.distance(query, i.nodeVector(i.nodes[entrypoint]))
 		if err != nil {
 			return nil, err
 		}
@@ -374,11 +591,14 @@ func (i *Index[ID]) searchLayer(query []float64, entrypoints []int, ef, level in
 			break
 		}
 		for _, neighbor := range i.nodes[closest.node].links[level] {
+			if i.nodes[neighbor].deleted {
+				continue
+			}
 			if _, exists := visited[neighbor]; exists {
 				continue
 			}
 			visited[neighbor] = struct{}{}
-			distance, err := i.distance(query, i.nodes[neighbor].vector)
+			distance, err := i.distance(query, i.nodeVector(i.nodes[neighbor]))
 			if err != nil {
 				return nil, err
 			}
@@ -403,7 +623,7 @@ func (i *Index[ID]) selectNeighbors(query []float64, candidates []candidate, max
 	for _, candidate := range candidates {
 		accept := true
 		for _, existing := range selected {
-			distance, err := i.distance(i.nodes[candidate.node].vector, i.nodes[existing.node].vector)
+			distance, err := i.distance(i.nodeVector(i.nodes[candidate.node]), i.nodeVector(i.nodes[existing.node]))
 			if err != nil {
 				return nil, err
 			}
