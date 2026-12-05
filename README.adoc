@@ -178,8 +178,11 @@ with an identical public API.
 | link:run_length/[run_length]               | Run-length encoding over byte slices (alternating count bytes, 255/0 saturation split; Sedgwick §5.5; pure functions, concurrent-use safe).
 | link:string_sort/[string_sort]              | LSD/MSD/3-way-radix string sorts on `[]string` in place (key-indexed counting, 256-byte alphabet; Sedgwick §5.1; pure functions, concurrent-use safe).
 | link:vector_search/[vector_search]         | Exact stable brute-force vector k-NN with checked Euclidean/cosine distances; small-scale option and HNSW oracle.
+| link:hnsw/[hnsw]                           | Incremental generic HNSW approximate vector k-NN (layered graphs, diversified neighbors, deterministic seeds, recall tests).
 | link:kd_tree/[kd_tree]                     | 2-d k-d tree over `g_lib.Point2D`: nearest, k-nearest, orthogonal range (alternating x/y splits, rectangle pruning; Sedgwick "5. Nearest Neighbor Search"; constructor-free) — with the brute-force `PointSet` oracle.
 | link:geometry/[geometry]                   | §9 geometry query objects on `g_lib.Point2D`: GrahamScan convex hull (ccw corner-only), ClosestPair (divide-and-conquer), FarthestPair (hull + rotating calipers); immutable, no twin.
+| link:r_tree/[r_tree]                       | Dynamic generic 2-D R-tree over g_lib.RectHV (quadratic splits, exact deletion, balanced rebuilds, overlap snapshots).
+| link:r_tree_ts/[r_tree_ts]                 | Thread-safe R-tree (RWMutex, snapshot iterators, Lock+Nl* compounds).
 | link:kd_tree_ts/[kd_tree_ts]               | Thread-safe 2-d k-d tree (RWMutex wrapper, snapshot `All`, Lock+Nl* compound ops).
 | link:stream/[stream]                       | Redis-style stream: append-oriented log of `<ms>-<seq>` ID entries with consumer groups and PEL tracking (on pluto/skip_list).
 | link:stream_ts/[stream_ts]                 | Thread-safe stream (RWMutex, snapshot iterators, Lock+Nl* compound ops).

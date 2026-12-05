@@ -1,0 +1,8 @@
+# r_tree_ts
+
+RWMutex twin of `r_tree` with identical geometry, equality, insertion, deletion,
+and snapshot semantics. Reads use RLock and writes use Lock. `Overlaps` and `All`
+take snapshots before iteration. `Lock`/`Unlock` plus NlInsert/NlDelete/NlLen
+support compounds; do not call ordinary methods while holding the write lock.
+Zero values require New/NewFunc before mutation. The race test exercises
+concurrent insertion and overlap queries.
