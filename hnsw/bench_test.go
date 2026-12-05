@@ -53,8 +53,8 @@ func BenchmarkSearch(b *testing.B) {
 			matched++
 		}
 	}
-	b.ReportMetric(float64(matched)/10, "recall@10")
 	b.ResetTimer()
+	b.ReportMetric(float64(matched)/10, "recall@10")
 	for b.Loop() {
 		if _, err := data.index.Search(data.query, 10, 80); err != nil {
 			b.Fatal(err)
