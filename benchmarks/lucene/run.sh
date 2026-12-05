@@ -63,13 +63,13 @@ GO_COUNT=${GO_COUNT:-1}
 (
   cd "$ROOT"
   go test ./search -run '^TestBenchmarkCorpusContract$' -count=1
-  go test ./search -run '^$' -bench '^BenchmarkLucene(Term|RareTerm|Prefix|Wildcard|Fuzzy|Match|Boolean|Phrase|Vector)$' \
+  go test ./search -run '^$' -bench '^BenchmarkLucene(Term|RareTerm|Prefix|Wildcard|Fuzzy|Match|Boolean|Phrase|Vector|FilteredVector)$' \
     -benchmem -benchtime="$GO_BENCHTIME" -count="$GO_COUNT"
 ) | tee "$RESULTS/go.txt"
 
 "$JAVA" -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneBenchmark verify
 "$JAVA" -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneBenchmark \
-  '.*LuceneBenchmark.(term|rareTerm|prefix|wildcard|fuzzy|match|bool|phrase|vector).*' "${JMH_ARGS[@]}" \
+  '.*LuceneBenchmark.(term|rareTerm|prefix|wildcard|fuzzy|match|bool|phrase|vector|filteredVector).*' "${JMH_ARGS[@]}" \
   | tee "$RESULTS/jmh.txt"
 
 echo "Raw results: $RESULTS"

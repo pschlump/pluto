@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-func resultsFixture(t *testing.T) *Index[int] {
+func resultsFixture(t testing.TB) *Index[int] {
 	t.Helper()
 	documents := []Document[int]{
 		{ID: 1, Fields: []Field{Text("title", "Quick brown fox", true), Keyword("category", "go", true), Float64("rating", 2, true)}},

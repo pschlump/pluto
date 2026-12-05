@@ -8,7 +8,9 @@ nearest vector before running benchmarks.
 
 The measured operations are top-10 common and rare terms, prefix, wildcard,
 one-edit fuzzy, two-term disjunction, Boolean with a keyword filter, exact phrase,
-and HNSW vector search. The expanded queries all verify 5,001 matches on the default
+HNSW vector search, and filtered HNSW vector search. The filtered query validates
+that every returned document has category `even`. The expanded queries all verify
+5,001 matches on the default
 corpus. Go fuzzy uses Unicode Levenshtein distance; Lucene uses its automaton and
 Damerau-Levenshtein behavior, so only the shared corpus match set is asserted.
 Go uses HNSW M=16 and
@@ -81,6 +83,19 @@ passing the length filter, causing about 1.2 MiB and 36,000 allocations per quer
 on this corpus. These are intentional correctness-first implementations. M6 should
 evaluate compiled automata, reusable scratch buffers, prefix-restricted expansion,
 and immutable query caches before claiming expanded-query competitiveness.
+
+## Recorded M4 filtered-vector smoke comparison
+
+| Workload | Go | Lucene |
+|---|---:|---:|
+| Filtered vector, k=10 | 2.026 ms | 12.5 µs |
+
+Both returned ten documents satisfying category `even`. The Go path underfilled its
+approximate filtered candidates and triggered exact fallback, then copied filtered
+vectors before calling the generic exact-search package. That allocated about
+1.33 MiB and 5,097 objects per query. M6 should evaluate direct no-copy distance
+loops, reusable exact-search buffers, and true accept-filtered graph traversal.
+This result is a correctness baseline, not evidence of competitive filtered ANN.
 
 ## Interpretation
 

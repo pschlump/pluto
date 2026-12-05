@@ -5,8 +5,9 @@ BM25 text retrieval, exact keywords, float64 ranges, stored fields, approximate
 HNSW vectors, Boolean composition, phrases, score explanations, and reciprocal
 rank fusion. Document IDs are generic and comparable.
 
-This implements M0 and the M1 analysis/query core in
-`docs/lucene-replacement-plan.md`; it is not yet feature-complete or durable.
+This implements the M0–M4 retrieval/indexing milestones and the M5 hardening core
+in `docs/lucene-replacement-plan.md`. It supports both immutable in-memory and live
+durable indexes, but is not yet a complete Lucene replacement.
 
 == Use
 
@@ -244,6 +245,21 @@ back to original input. Compact/quantized vectors reconstruct for distance calls
 trading memory for query work. Spherical polygons must be convex and do not support
 GeoWithin box overlap. See the phased roadmap before using this package as a
 complete Lucene replacement.
+
+== Production hardening
+
+* `InspectIndex` validates committed state and reports `WriterStats` without an
+  active writer. `RepairIndex` discards uncommitted trailing data, writes a fresh
+  snapshot, rotates the WAL, and removes abandoned temporary files. Complete
+  checksum/corruption errors are returned rather than silently repaired.
+* `WriterConfig.OnEvent` reports commit, refresh, and compact operations after locks
+  are released. Events include time, duration, sequence, document count, and error;
+  callbacks may safely call `Stats`.
+* Parser, analysis, wildcard, and snapshot decoding have Go fuzz targets. Short real
+  fuzz runs have passed, and affected packages cross-compile for 32-bit Linux and
+  big-endian s390x.
+* `docs/lucene-parity-matrix.md` records implemented, partial, and absent Lucene
+  capabilities with semantic differences.
 
 == Benchmarks
 

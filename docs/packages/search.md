@@ -103,6 +103,15 @@ Cartesian fields share exact planar predicates. HNSW compact storage, memory lim
 and deletion repair are available. Approximate late interaction generates candidates
 then scores exactly. Spherical polygon/box overlap remains unsupported.
 
+M5 adds InspectIndex/RepairIndex, with writer locking and refusal of complete
+checksum failures. Repair recommits valid state, rotates WAL, and removes temporary
+files. Writer OnEvent callbacks run after locks and may call Stats. Fuzz targets cover
+ParseQuery, Standard analysis, wildcard compilation, and snapshot document decoding;
+short real fuzz runs passed. Search/HNSW/vector_search cross-compile for linux/386
+and linux/s390x; these builds are not runtime claims. `docs/lucene-parity-matrix.md`
+records semantic differences. `docs/search-hardening-evidence.md` lists the remaining
+M5 evidence, including the resumable battery-aware soak design and optional QEMU runs.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are

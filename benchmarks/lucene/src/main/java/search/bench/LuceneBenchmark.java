@@ -69,6 +69,7 @@ public class LuceneBenchmark {
   private Query prefix;
   private Query wildcard;
   private Query fuzzy;
+  private Query filteredVector;
   private Query match;
   private Query bool;
   private Query phrase;
@@ -91,6 +92,10 @@ public class LuceneBenchmark {
     prefix = new PrefixQuery(new Term("body", "sear"));
     wildcard = new WildcardQuery(new Term("body", "sea*"));
     fuzzy = new FuzzyQuery(new Term("body", "serch"), 1);
+    vector = vector(17);
+    filteredVector =
+        new KnnFloatVectorQuery(
+            "embedding", vector, 10, new TermQuery(new Term("category", "even")));
     match =
         new BooleanQuery.Builder()
             .add(new TermQuery(new Term("body", "search")), Occur.SHOULD)
@@ -102,7 +107,6 @@ public class LuceneBenchmark {
             .add(new TermQuery(new Term("category", "even")), Occur.FILTER)
             .build();
     phrase = new PhraseQuery("body", "embedded", "search");
-    vector = vector(17);
     verifyContract();
   }
 
@@ -135,6 +139,11 @@ public class LuceneBenchmark {
   @Benchmark
   public TopDocs fuzzy() throws IOException {
     return searcher.search(fuzzy, 10);
+  }
+
+  @Benchmark
+  public TopDocs filteredVector() throws IOException {
+    return searcher.search(filteredVector, 10);
   }
 
   @Benchmark
@@ -197,6 +206,13 @@ public class LuceneBenchmark {
     if (id != 17) {
       throw new IllegalStateException("vector corpus mismatch: nearest document=" + id);
     }
+    TopDocs filtered = searcher.search(filteredVector, 10);
+    for (int hit = 0; hit < filtered.scoreDocs.length; hit++) {
+      String category = searcher.storedFields().document(filtered.scoreDocs[hit].doc).get("category");
+      if (!category.equals("even")) {
+        throw new IllegalStateException("filtered vector returned category=" + category);
+      }
+    }
     if (documentCount == 10_000) {
       System.out.printf(
           "Lucene contract: docs=%d term=5001 rare=1 prefix=5001 wildcard=5001 fuzzy=5001 phrase=3334 vectorTop=17%n", documentCount);
@@ -221,7 +237,7 @@ public class LuceneBenchmark {
     Document document = new Document();
     document.add(new StoredField("id", number));
     document.add(new TextField("body", body, Field.Store.NO));
-    document.add(new StringField("category", category, Field.Store.NO));
+    document.add(new StringField("category", category, Field.Store.YES));
     document.add(
         new KnnFloatVectorField("embedding", vector(number), VectorSimilarityFunction.EUCLIDEAN));
     return document;

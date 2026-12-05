@@ -11,13 +11,13 @@ BSD 3 Clause Licensed.
 //
 // Match and Phrase analyze their input; Term is an exact indexed-term lookup.
 // Text fields use BM25 with per-field boosts. Boolean filters do not contribute
-// to scores. Phrase requires consecutive analyzed positions. VectorSearch uses
+// to scores. Phrase uses analyzed relative positions. VectorSearch uses
 // approximate HNSW retrieval, while Hybrid combines lexical and vector ranks
 // with reciprocal rank fusion.
 //
 // This package implements M0, M1 analysis/query core, M2 live/durable indexing,
-// M3 application-facing retrieval, and M4 advanced vector/spatial retrieval described
-// in docs/lucene-replacement-plan.md.
+// M3 application-facing retrieval, M4 advanced vector/spatial retrieval, and the
+// M5 hardening core described in docs/lucene-replacement-plan.md.
 // Writer supports add/update/delete and refreshable durable snapshots. SearchWith
 // adds projection, sorting, cursor pages, facets, highlighting, and reranking.
 // Phrase slop, span/interval queries, function scoring, BM25F, and alternate

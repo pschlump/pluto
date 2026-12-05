@@ -3,10 +3,10 @@
 Date: 2026-12-05
 
 Status: M0 was committed as `c967359`, M1 core as `880ebd7`, M2 as `ff583db`,
-and M3 as `127d201`. M4 advanced vector/spatial retrieval is implemented on
-`feature/lucene-m4`. This is a multi-release search-engine project, not a claim that
-Lucene has already been replaced. The capability matrix below must be updated with
-every release.
+M3 as `127d201`, and M4 as `912d495`. M5 production-hardening core is implemented
+on `feature/lucene-m5`. This is a multi-release search-engine project, not a claim
+that Lucene has already been replaced. The capability matrix below must be updated
+with every release.
 
 ## 1. Goal and scope
 
@@ -225,6 +225,20 @@ edge cases, and corpus/dimension-specific benchmarks.
   security/resource-limit review, and semantic-versioning policy.
 - Optional Lucene index import/read compatibility only as a separately scoped
   project; no implicit promise of wire compatibility.
+
+M5 core includes `docs/lucene-parity-matrix.md`, InspectIndex/RepairIndex with writer
+locking and corruption refusal, post-lock commit/refresh/compact observability hooks,
+parser/analysis/wildcard/snapshot fuzz targets, short real fuzz runs, and 32-bit plus
+big-endian cross-compilation. Repair discards only uncommitted trailing data and
+writes a fresh checksummed snapshot before WAL rotation.
+
+Still open within M5: large public relevance corpora/query logs, automated parity
+matrix generation, long-running soak campaigns, measured local allocation/RSS budgets,
+optional 32-bit and big-endian runtime checks, and a formal semantic-versioning/
+migration policy. `docs/search-hardening-evidence.md` lists each acceptance contract,
+the interruption-safe battery-aware soak design, and the formal-proof handoff. CI is
+not required for the current development process; cross-compilation is not presented
+as runtime evidence.
 
 ### M6: dedicated performance phase (4–8 weeks, then every release)
 

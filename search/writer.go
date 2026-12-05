@@ -66,6 +66,7 @@ const (
 // operation. Durable writers require IDCodec. Analysis/scoring Config is supplied
 // at every open and is not serialized; callers must use compatible configuration.
 // Zero resource limits are unlimited. RetainWAL disables post-snapshot compaction.
+// OnEvent is called synchronously after commit/refresh/compact locks are released.
 type WriterConfig[ID comparable] struct {
 	Directory           string
 	IDs                 IDCodec[ID]
@@ -75,6 +76,27 @@ type WriterConfig[ID comparable] struct {
 	MaxPendingDocuments int
 	MaxWALBytes         int64
 	RetainWAL           bool
+	OnEvent             func(Event)
+}
+
+// EventKind identifies a writer lifecycle operation.
+type EventKind string
+
+const (
+	EventCommit  EventKind = "commit"
+	EventRefresh EventKind = "refresh"
+	EventCompact EventKind = "compact"
+)
+
+// Event reports one completed writer operation. Duration includes internal work;
+// callbacks run synchronously after locks are released.
+type Event struct {
+	Kind      EventKind
+	Time      time.Time
+	Duration  time.Duration
+	Sequence  uint64
+	Documents int
+	Err       error
 }
 
 type writerDocument[ID comparable] struct {
@@ -109,6 +131,7 @@ type Writer[ID comparable] struct {
 	retainWAL   bool
 	mergeStop   chan struct{}
 	mergeErr    error
+	onEvent     func(Event)
 }
 
 // NewWriter opens an in-memory or durable writer. Create discards existing index
@@ -122,7 +145,7 @@ func NewWriter[ID comparable](config WriterConfig[ID]) (*Writer[ID], error) {
 		config: config.Config, ids: config.IDs, directory: config.Directory,
 		documents: make(map[ID]writerDocument[ID]), deleted: make(map[ID]struct{}), kinds: make(map[string]FieldKind),
 		syncMode: config.SyncMode, maxPending: config.MaxPendingDocuments,
-		maxWALBytes: config.MaxWALBytes, retainWAL: config.RetainWAL,
+		maxWALBytes: config.MaxWALBytes, retainWAL: config.RetainWAL, onEvent: config.OnEvent,
 	}
 	if config.SyncMode > SyncNone || config.MaxPendingDocuments < 0 || config.MaxWALBytes < 0 {
 		return nil, fmt.Errorf("%w: invalid writer limits or sync mode", ErrInvalidConfig)
@@ -434,6 +457,12 @@ func (w *Writer[ID]) syncMutation() error {
 	return nil
 }
 
+func (w *Writer[ID]) emit(kind EventKind, started time.Time, sequence uint64, documents int, err error) {
+	if w.onEvent != nil {
+		w.onEvent(Event{Kind: kind, Time: time.Now(), Duration: time.Since(started), Sequence: sequence, Documents: documents, Err: err})
+	}
+}
+
 // Commit fsyncs a WAL commit marker, then writes and atomically renames a
 // checksummed snapshot. A snapshot failure leaves the committed WAL available for
 // recovery or a later retry. In-memory Commit is a no-op.
@@ -441,18 +470,23 @@ func (w *Writer[ID]) Commit() error {
 	if w == nil {
 		return ErrWriterClosed
 	}
+	started := time.Now()
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.closed {
-		return ErrWriterClosed
+	var err error
+	switch {
+	case w.closed:
+		err = ErrWriterClosed
+	case w.walFailed:
+		err = ErrWALFailed
+	case w.wal == nil:
+		err = nil
+	default:
+		err = w.commitLocked()
 	}
-	if w.walFailed {
-		return ErrWALFailed
-	}
-	if w.wal == nil {
-		return nil
-	}
-	return w.commitLocked()
+	sequence, documents := w.sequence, len(w.documents)
+	w.mu.Unlock()
+	w.emit(EventCommit, started, sequence, documents, err)
+	return err
 }
 
 // Close releases writer resources without committing. Existing Searcher snapshots
@@ -573,12 +607,17 @@ func (w *Writer[ID]) Compact() error {
 	if w == nil {
 		return ErrWriterClosed
 	}
+	started := time.Now()
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	var err error
 	if w.closed {
-		return ErrWriterClosed
+		err = ErrWriterClosed
+	} else {
+		_, err = w.compactLocked()
 	}
-	_, err := w.compactLocked()
+	sequence, documents := w.sequence, len(w.documents)
+	w.mu.Unlock()
+	w.emit(EventCompact, started, sequence, documents, err)
 	return err
 }
 
@@ -609,6 +648,7 @@ func (w *Writer[ID]) StartCompactor(interval time.Duration) error {
 		for {
 			select {
 			case <-ticker.C:
+				started := time.Now()
 				w.mu.Lock()
 				if w.closed {
 					w.mu.Unlock()
@@ -616,7 +656,9 @@ func (w *Writer[ID]) StartCompactor(interval time.Duration) error {
 				}
 				_, err := w.compactLocked()
 				w.mergeErr = err
+				sequence, documents := w.sequence, len(w.documents)
 				w.mu.Unlock()
+				w.emit(EventCompact, started, sequence, documents, err)
 			case <-stop:
 				return
 			}
@@ -659,17 +701,23 @@ func (s *Searcher[ID]) Refresh() error {
 	if s == nil || s.writer == nil {
 		return fmt.Errorf("%w: nil searcher", ErrInvalidConfig)
 	}
+	started := time.Now()
 	s.writer.mu.Lock()
-	defer s.writer.mu.Unlock()
+	var err error
 	if s.writer.closed {
-		return ErrWriterClosed
+		err = ErrWriterClosed
 	}
-	index, err := s.writer.compactLocked()
-	if err != nil {
-		return err
+	var index *Index[ID]
+	if err == nil {
+		index, err = s.writer.compactLocked()
 	}
-	s.index.Store(index)
-	return nil
+	sequence, documents := s.writer.sequence, len(s.writer.documents)
+	s.writer.mu.Unlock()
+	if err == nil {
+		s.index.Store(index)
+	}
+	s.writer.emit(EventRefresh, started, sequence, documents, err)
+	return err
 }
 
 // Index returns the current immutable snapshot. It is safe for concurrent use.
