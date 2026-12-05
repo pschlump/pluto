@@ -187,3 +187,34 @@ heap while making every decrease 17% cheaper and every bulk build 27%
 faster; **d=8–16** for decrease-dominated workloads (the Dijkstra /
 scheduler shape); **d=2** when extract-min dominates and the heap is
 small enough to stay cache-resident.
+
+== Formal Verification
+
+`multiway_pq` is formally verified in Phase 5
+(link:../verification/manifests/multiway_pq.json[`verification/manifests/multiway_pq.json`],
+link:../verification/results/phase5-report.md[`verification/results/phase5-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/multiway_pq.dfy[`verification/dafny/multiway_pq.dfy`]
+  (44/44 verified) proves for *every* branching factor `d >= 2`: the
+  parent/child index bijection `d*p+1 <= k <= d*p+d <==> (k-1)/d == p`,
+  d-ary min-heap preservation and exact multiset refinement for `Push`, `Pop`,
+  `Delete`, `Fix`, `Truncate`, `up`, `down`, and bottom-up `AppendHeap` +
+  recursive `Heapify` rebuild, minimum-element soundness for `Peek`/`Pop`,
+  out-of-range safety, and total termination.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase5_diff_test.go[`TestMultiwayPQDifferentialAgainstDafny`]
+  verifies bit-for-bit trace agreement across `d ∈ {2, 3, 4, 8}` covering
+  `Push`, `Pop`, `Peek`, `Fix`, `Delete`, `Truncate`, and `AppendHeap` +
+  `Heapify`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/multiway_pq_int/multiway_pq_int.go[`verification/go2lean/multiway_pq_int/`]
+  checks `DrainD4` (d = 4) and `HeapifyD3` (d = 3) directly on `DHeap[int]`:
+  6/6 properties hold across 2,000 random trials and 9,724 exhaustive inputs
+  each (mutation kills: 4/5 and 4/6).
+* *Scope & assumptions:* covers the `int` specialization over natural ordering
+  for all `d >= 2`; `d < 2`, nil comparator, and writes on nil/zero-value heaps
+  panic by contract; `capabilities.go`, `iter.go`, and `json.go` are SHA-256
+  pinned in the manifest but outside the Dafny proof.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

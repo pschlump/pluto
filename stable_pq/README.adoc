@@ -148,3 +148,35 @@ wrapper and its two-stage comparison):
 The stability tax is one extra branch and a 16-byte item instead of an
 8-byte one: roughly 10–20% on inserts, nothing measurable on `Pop`'s
 sift-down path, and zero on the answer.
+
+== Formal Verification
+
+`stable_pq` is formally verified in Phase 5
+(link:../verification/manifests/stable_pq.json[`verification/manifests/stable_pq.json`],
+link:../verification/results/phase5-report.md[`verification/results/phase5-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/specs/bheap.dfy[`verification/specs/bheap.dfy`]
+  (37/37 verified — generic total-preorder binary heap) and
+  link:../verification/dafny/stable_pq.dfy[`verification/dafny/stable_pq.dfy`]
+  (25/25 verified) prove that the monotonic insertion stamp strictly increases
+  on every `Insert`, never resets across `Truncate`, remains pairwise distinct
+  across all stored items, preserves multiset refinement for `Insert`/`Pop`/`Truncate`,
+  and satisfies the *FIFO stability theorem* (`StableFIFO`): draining the queue
+  via `Pop` or non-destructive `All` yields items ordered by key and, among
+  equal keys, strictly by insertion order ascending, with total termination.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase5_diff_test.go[`TestStablePQDifferentialAgainstDafny`]
+  checks heavy-tie traces including `Truncate` and `All`, verifying every popped
+  `(key, insertionTag)` matches the Dafny `(key, stamp)` model bit-for-bit.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/stable_pq_int/stable_pq_int.go[`verification/go2lean/stable_pq_int/`]
+  checks `DrainStable` and `TruncatePreservesFIFO` directly on `StablePQ`:
+  7/7 properties hold across 2,000 random trials and 9,724 exhaustive inputs
+  each (194,481 on `cmpKey`; mutation kills: 18/20 and 19/21).
+* *Scope & assumptions:* models the insertion stamp as an unbounded integer
+  (Go's `int64` `seq` overflows only after 2^63^-1 inserts, which is out of
+  scope); `NewStablePQFunc(nil)` and `Insert` on nil/zero-value queues panic
+  by contract; `capabilities.go` is SHA-256 pinned in the manifest but outside
+  the Dafny proof.  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

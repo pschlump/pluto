@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "package": "index_pq",
+  "phase": 5,
+  "status": "verified_phase5",
+  "updated": "2026-12-04",
+  "source_files": [
+    {
+      "path": "index_pq/index_pq.go",
+      "sha256": "75ac9d157b169a9fb0a5c0aaebc4ab277fdeddbd70f0aac2cae3f607aad3bc9e"
+    },
+    {
+      "path": "index_pq/capabilities.go",
+      "sha256": "55492e12f9c338e320f3c52bedb43e1fabd5f36f689dc69c3e78cffb7bda1ebc"
+    },
+    {
+      "path": "index_pq/json.go",
+      "sha256": "e5e9ef45d6a0497b1b250995106636eb3810a9f66af48f6228b1f0764554f5f5"
+    }
+  ],
+  "covered_symbols": [
+    "NewIndexPQ",
+    "NewIndexPQFunc",
+    "Insert",
+    "Change",
+    "Delete",
+    "Contains",
+    "Value",
+    "Peek",
+    "Pop",
+    "Len",
+    "IsEmpty",
+    "Truncate",
+    "All",
+    "swap",
+    "swim",
+    "sink",
+    "fix",
+    "deletePos"
+  ],
+  "properties": [
+    "pq_qp_inverse_bijection_invariant",
+    "min_heap_order_on_indexed_value_view",
+    "exact_map_refinement_for_insert_replace_change_delete_pop_truncate",
+    "peek_and_pop_return_minimum_value_binding",
+    "non_destructive_priority_order_all_snapshot",
+    "out_of_range_and_absent_operations_leave_bindings_unchanged",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/index_pq.dfy"
+      ],
+      "differential_test": "verification/dafny/phase5_diff_test.go#TestIndexPQDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/index_pq_int/index_pq_int.go"
+      ],
+      "translation_status": "IndexPQ[int].Change/Delete/Pop/Contains/Value/compare/less/swap/swim/sink/fix/deletePos complete; Insert partial due to function-field nil check (q.cmp == nil)",
+      "bounds": "5/5 properties hold: 2000 random trials + 9261 (DeleteAndReplace) / 9724 (InsertChangeDrain) exhaustive inputs; mutation kills 14/14 and 17/24"
+    }
+  ],
+  "assumptions": [
+    "int value specialization over natural ordering; index space 0..n-1 with n >= 1",
+    "NewIndexPQFunc(n, nil), n < 1, and Insert/Change on nil/zero-value queue panic by contract",
+    "capabilities.go and json.go are pinned by SHA-256 but outside the core Dafny proof"
+  ],
+  "escape_hatches": []
+}

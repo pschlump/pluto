@@ -1,16 +1,19 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–4 complete (`verification/results/phase4-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 19 core
+Status: Phases 0–5 complete (`verification/results/phase5-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 24 core
 packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
 `queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`, `dll`, `quicklist`,
 `stream`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`,
-`ordering`) carry machine-readable proof manifests verified with zero escape
-hatches. One go2lean counterexample (`multiway_merge` stability) is recorded as
-a shown-spurious model artefact, not a pass — see
-`verification/manifests/multiway_merge.json`.
+`ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`,
+`index_pq`) carry machine-readable proof manifests verified with zero escape
+hatches. Two go2lean model limitations (`multiway_merge` stability via
+unmodeled `index_pq.compare` closure; `min_max_pq` `trickleDown` via unmodeled
+`bestDescendant` mutating-local closure) are recorded as shown-spurious model
+artefacts, never counted as passes — see `verification/manifests/multiway_merge.json`
+and `verification/manifests/min_max_pq.json`.
 
-Date: 2026-12-03 (revised from 2026-11-22)
+Date: 2026-12-04 (revised from 2026-11-22)
 
 ## 1. Executive summary
 
@@ -572,12 +575,25 @@ codecs and disk stores that warrant their own phase).
     evidence, and that go2lean property is not counted as a pass. See
     `verification/results/phase4-report.md`.
 
-- [ ] **Phase 5 (`verify/phase-05-priority-queues`)** — 5 packages (~2,600 LOC):
-  `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`.
-  - *Routes:* Dafny + `go2lean`.
-  - *Properties:* heap/d-ary/alternating-level min-max invariants, FIFO stamp
-    stability surviving `Truncate` (`stable_pq`), bounded eviction (`min_max_pq`),
-    inverse `qp` index map consistency (`index_pq`), multiset refinement.
+- [x] **Phase 5 (`verify/phase-05-priority-queues`, complete 2026-12-04)** —
+  5 packages (~2,600 LOC): `priority_queue`, `multiway_pq`, `stable_pq`,
+  `min_max_pq`, `index_pq`.
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) + `go2lean v0.1.3`.
+  - *Results:* Dafny 0 errors for all five — `specs/bheap.dfy` 37/37 (5.52s),
+    `priority_queue.dfy` 20/20 (0.91s), `multiway_pq.dfy` 44/44 (1.23s, all
+    `d >= 2` including `AppendHeap`+`Heapify`), `stable_pq.dfy` 25/25 (1.07s,
+    FIFO stability surviving `Truncate`), `min_max_pq.dfy` 1,526/1,526 (6.59s,
+    full alternating-level invariant + `BitLen` parity + bounded eviction),
+    `index_pq.dfy` 45/45 (3.44s, `pq`/`qp` bijection + map refinement),
+    `phase5_driver.dfy` 9/9 (1.54s); 5 Go differential tests pass bit-for-bit.
+    go2lean holds exhaustively for `priority_queue` (6/6), `multiway_pq` (6/6),
+    `stable_pq` (7/7), `index_pq` (5/5), and `min_max_pq.PushPeekMinMax` (3/3,
+    52,060 inputs, 19/21 mutation kills); `min_max_pq` properties invoking
+    `trickleDown` report 6 counterexamples that are **model artefacts**
+    (`bestDescendant` mutating-local closure unmodeled): all six witnesses pass
+    on real Go (`TestMinMaxPQGo2leanWitnesses`) and Dafny proves them
+    unconditionally; recorded as spurious/uninformative, never counted as
+    passes. See `verification/results/phase5-report.md`.
 
 - [ ] **Phase 6 (`verify/phase-06-mergeable-heaps`)** — 2 packages (~1,390 LOC):
   `binomial_queue`, `fib_heap`.

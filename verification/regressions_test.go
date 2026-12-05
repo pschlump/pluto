@@ -22,15 +22,20 @@ import (
 	"github.com/pschlump/pluto/evicting_queue"
 	"github.com/pschlump/pluto/heap"
 	"github.com/pschlump/pluto/heap_sort"
+	"github.com/pschlump/pluto/index_pq"
 	"github.com/pschlump/pluto/merge_sort"
+	"github.com/pschlump/pluto/min_max_pq"
 	"github.com/pschlump/pluto/multiway_merge"
+	"github.com/pschlump/pluto/multiway_pq"
 	"github.com/pschlump/pluto/ordering"
+	"github.com/pschlump/pluto/priority_queue"
 	"github.com/pschlump/pluto/queue"
 	"github.com/pschlump/pluto/queue_dll"
 	"github.com/pschlump/pluto/quick_sort"
 	"github.com/pschlump/pluto/quicklist"
 	"github.com/pschlump/pluto/shell_sort"
 	"github.com/pschlump/pluto/sll"
+	"github.com/pschlump/pluto/stable_pq"
 	"github.com/pschlump/pluto/stack"
 	"github.com/pschlump/pluto/stream"
 	"github.com/pschlump/pluto/string_sort"
@@ -564,6 +569,216 @@ func TestMultiwayMergeGo2leanWitness(t *testing.T) {
 		}
 		if merged[i-1].key == merged[i].key && merged[i-1].tag >= merged[i].tag {
 			t.Fatalf("stability violated at %d (equal keys out of stream order): %v", i, merged)
+		}
+	}
+}
+
+// TestPhase5PriorityQueueRegressions pins Phase 5 boundary witnesses:
+//   - priority_queue non-destructive sorted All() and out-of-range UpdatePriority/Delete;
+//   - multiway_pq d < 2 panic, d ∈ {2,3,4,8} AppendHeap+Heapify bottom-up rebuild;
+//   - stable_pq monotonic FIFO stamp surviving Truncate;
+//   - min_max_pq child-vs-grandchild tie during trickleDownMin and bounded equal-to-max discard;
+//   - index_pq duplicate Insert replacement, out-of-range/absent Change/Delete, non-destructive All.
+func TestPhase5PriorityQueueRegressions(t *testing.T) {
+	// priority_queue: All is genuinely sorted and non-destructive.
+	pq := priority_queue.NewPriorityQueue[int]()
+	for _, v := range []int{9, 1, 5, 1, 3} {
+		pq.Insert(v)
+	}
+	var drained []int
+	for v := range pq.All() {
+		drained = append(drained, v)
+	}
+	if !slices.Equal(drained, []int{1, 1, 3, 5, 9}) || pq.Len() != 5 {
+		t.Fatalf("priority_queue All=%v len=%d", drained, pq.Len())
+	}
+	if pq.UpdatePriority(-1, 0) || pq.UpdatePriority(5, 0) {
+		t.Fatal("priority_queue out-of-range UpdatePriority should report false")
+	}
+	if _, ok := pq.Delete(5); ok {
+		t.Fatal("priority_queue out-of-range Delete should report false")
+	}
+
+	// multiway_pq: d < 2 panics; AppendHeap + Heapify restores d-ary heap.
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("multiway_pq.NewDHeap(1) should panic")
+			}
+		}()
+		_ = multiway_pq.NewDHeap[int](1)
+	}()
+	for _, d := range []int{2, 3, 4, 8} {
+		h := multiway_pq.NewDHeap[int](d)
+		h.AppendHeap([]int{7, 2, 9, 1, 5, 2, 8, 0, 4})
+		for i := (h.Len() - 2) / h.D(); i >= 0; i-- {
+			h.Heapify(h.Len(), i)
+		}
+		var out []int
+		for !h.IsEmpty() {
+			v, _ := h.Pop()
+			out = append(out, v)
+		}
+		if !slices.Equal(out, []int{0, 1, 2, 2, 4, 5, 7, 8, 9}) {
+			t.Fatalf("multiway_pq(d=%d) Heapify drain=%v", d, out)
+		}
+	}
+
+	// stable_pq: FIFO stability survives Truncate.
+	type tagItem struct{ key, tag int }
+	cmpKey := func(a, b tagItem) int {
+		if a.key < b.key {
+			return -1
+		}
+		if a.key > b.key {
+			return 1
+		}
+		return 0
+	}
+	spq := stable_pq.NewStablePQFunc(cmpKey)
+	spq.Insert(tagItem{1, 1})
+	spq.Insert(tagItem{1, 2})
+	spq.Truncate()
+	for i := 3; i <= 8; i++ {
+		spq.Insert(tagItem{key: i % 2, tag: i})
+	}
+	var tags []int
+	for !spq.IsEmpty() {
+		it, _ := spq.Pop()
+		tags = append(tags, it.tag)
+	}
+	// key 0 tags: 4, 6, 8; key 1 tags: 3, 5, 7.
+	if !slices.Equal(tags, []int{4, 6, 8, 3, 5, 7}) {
+		t.Fatalf("stable_pq post-Truncate FIFO order=%v, want [4 6 8 3 5 7]", tags)
+	}
+
+	// min_max_pq: child/grandchild equal-value tie during trickleDownMin, and
+	// bounded queue discarding incoming value >= current maximum.
+	mm := min_max_pq.NewMinMaxPriorityQueue[int]()
+	for _, v := range []int{1, 5, 20, 5, 10} {
+		mm.Push(v)
+	}
+	var asc []int
+	for !mm.IsEmpty() {
+		v, _ := mm.PopMin()
+		asc = append(asc, v)
+	}
+	if !slices.Equal(asc, []int{1, 5, 5, 10, 20}) {
+		t.Fatalf("min_max_pq child/grandchild tie drain=%v", asc)
+	}
+	bm := min_max_pq.NewBoundedMinMaxPriorityQueue[int](3)
+	for _, v := range []int{10, 2, 7, 10, 1, 9, 3} {
+		bm.Push(v)
+	}
+	if bm.Len() != 3 {
+		t.Fatalf("bounded min_max_pq len=%d, want 3", bm.Len())
+	}
+	var kept []int
+	for !bm.IsEmpty() {
+		v, _ := bm.PopMin()
+		kept = append(kept, v)
+	}
+	if !slices.Equal(kept, []int{1, 2, 3}) {
+		t.Fatalf("bounded min_max_pq kept=%v, want [1 2 3]", kept)
+	}
+
+	// index_pq: duplicate Insert replaces value, Change/Delete out-of-range safe, All non-destructive.
+	ipq := index_pq.NewIndexPQ[int](4)
+	if !ipq.Insert(2, 30) || !ipq.Insert(0, 10) || !ipq.Insert(2, 5) {
+		t.Fatal("index_pq Insert failed")
+	}
+	if ipq.Len() != 2 {
+		t.Fatalf("index_pq len=%d after replace, want 2", ipq.Len())
+	}
+	if k, v, ok := ipq.Peek(); !ok || k != 2 || v != 5 {
+		t.Fatalf("index_pq Peek=(%d,%d,%v), want (2,5,true)", k, v, ok)
+	}
+	if ipq.Change(1, 99) || ipq.Change(-1, 99) || ipq.Delete(1) {
+		t.Fatal("index_pq absent/out-of-range Change/Delete should return false")
+	}
+	var ks, vs []int
+	for k, v := range ipq.All() {
+		ks = append(ks, k)
+		vs = append(vs, v)
+	}
+	if !slices.Equal(ks, []int{2, 0}) || !slices.Equal(vs, []int{5, 10}) || ipq.Len() != 2 {
+		t.Fatalf("index_pq All=(%v,%v) len=%d", ks, vs, ipq.Len())
+	}
+}
+
+// TestMinMaxPQGo2leanWitnesses replays every seed-42 counterexample go2lean
+// reported for min_max_pq_int (Phase 5). Each reproduces only in go2lean's
+// model because bestDescendant uses a closure mutating local variables and is
+// modeled as havoc. On real Go all six witnesses succeed without panicking and
+// satisfy exact sorted/bounded specs. If this test ever fails, a finding has
+// become real.
+func TestMinMaxPQGo2leanWitnesses(t *testing.T) {
+	witnesses := [][]int{
+		{3, 15, 0, 16},
+		{3, -4, 7, 6, 6},
+		{-6, 5, 3, -4, -7, 3, 3},
+		{1062147688336549073, 2541104282491002651, 5394047589315793651, 8797659533360908600, 5854565966045740104, 8373095959049215512, 2},
+		{1, 6, 7},
+	}
+	for wi, xs := range witnesses {
+		wantAsc := slices.Clone(xs)
+		slices.Sort(wantAsc)
+		wantDesc := slices.Clone(wantAsc)
+		slices.Reverse(wantDesc)
+
+		// DrainMin
+		qMin := min_max_pq.NewMinMaxPriorityQueue[int]()
+		for _, v := range xs {
+			qMin.Push(v)
+		}
+		var gotMin []int
+		for !qMin.IsEmpty() {
+			v, ok := qMin.PopMin()
+			if !ok {
+				t.Fatalf("witness %d PopMin ok=false", wi)
+			}
+			gotMin = append(gotMin, v)
+		}
+		if !slices.Equal(gotMin, wantAsc) {
+			t.Fatalf("witness %d DrainMin=%v, want %v", wi, gotMin, wantAsc)
+		}
+
+		// DrainMax
+		qMax := min_max_pq.NewMinMaxPriorityQueue[int]()
+		for _, v := range xs {
+			qMax.Push(v)
+		}
+		var gotMax []int
+		for !qMax.IsEmpty() {
+			v, ok := qMax.PopMax()
+			if !ok {
+				t.Fatalf("witness %d PopMax ok=false", wi)
+			}
+			gotMax = append(gotMax, v)
+		}
+		if !slices.Equal(gotMax, wantDesc) {
+			t.Fatalf("witness %d DrainMax=%v, want %v", wi, gotMax, wantDesc)
+		}
+
+		// BoundedKeepLeast3
+		qB := min_max_pq.NewBoundedMinMaxPriorityQueue[int](3)
+		for _, v := range xs {
+			qB.Push(v)
+			if qB.Len() > 3 {
+				t.Fatalf("witness %d bounded len=%d > 3", wi, qB.Len())
+			}
+		}
+		var gotB []int
+		for !qB.IsEmpty() {
+			v, _ := qB.PopMin()
+			gotB = append(gotB, v)
+		}
+		wantB := wantAsc
+		if len(wantB) > 3 {
+			wantB = wantB[:3]
+		}
+		if !slices.Equal(gotB, wantB) {
+			t.Fatalf("witness %d BoundedKeepLeast3=%v, want %v", wi, gotB, wantB)
 		}
 	}
 }
