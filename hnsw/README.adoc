@@ -1,0 +1,36 @@
+= hnsw
+
+Hierarchical Navigable Small World approximate nearest-neighbor search for
+caller-provided vectors and generic IDs. Use for embeddings, images, audio,
+recommendations, and semantic retrieval candidates.
+
+[source,go]
+----
+index, err := hnsw.New[string](hnsw.Config{
+    Dim: 128, M: 16, EfConstruction: 200,
+    Distance: hnsw.CosineDistance, Seed: 42,
+})
+err = index.Add("doc-1", embedding)
+hits, err := index.Search(queryEmbedding, 10, 50)
+----
+
+Dim is required. M=0 and EfConstruction=0 default to 16 and 200; M>=2 and
+EfConstruction>=M. Nil Distance selects EuclideanDistance. Seed makes random
+levels deterministic for a fixed insertion order. Add copies vectors and rejects
+duplicates, dimension mismatches, NaN, and infinity. Vector returns a copy.
+
+Search returns distance/insertion-ordered approximate hits. efSearch is raised to
+at least k; zero uses max(k,EfConstruction). Higher values generally improve
+recall at additional cost. Results are not guaranteed exact: use
+`vector_search.Search` as a brute-force oracle and measure recall@k for the
+actual metric, distribution, dimensions, M, EfConstruction, efSearch, and seed.
+
+The implementation uses layered greedy descent, bounded best-first candidate
+lists, diversified neighbor selection, and degree M (2M at layer zero). Custom
+Distance functions must be deterministic and total for valid vectors; an error
+from a stateful/non-total custom function during Add can require rebuilding.
+
+The index is mutable and not safe for concurrent use. Deletion, persistence,
+filtering, embedding models, and distributed service behavior are deferred.
+Tests include defensive copies, determinism, validation, and 100 seeded clustered
+queries measured against exact k-NN; benchmarks report recall, not only speed.

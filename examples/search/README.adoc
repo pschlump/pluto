@@ -1,0 +1,26 @@
+= search — BM25 demo
+
+A small Lucene-inspired indexing and search workflow, not a Lucene API port.
+
+Search the built-in corpus:
+
+[source,shell]
+----
+go run ./examples/search lexical search
+go run ./examples/search -explain bm25 lexical search
+----
+
+Index regular files immediately inside a directory (file names are IDs):
+
+[source,shell]
+----
+go run ./examples/search -dir ./docs/packages -k 10 shortest path
+----
+
+Flags: `-dir` selects a directory, `-k` limits hits (default 5), and `-explain`
+prints term frequency, document frequency, inverse document frequency, and score
+contributions for one document ID instead of running a top-k search.
+
+The demo deliberately has no persistence, query language, phrase search,
+highlighting, or update protocol. Those belong to a search engine rather than
+Pluto's focused `bm25` package.

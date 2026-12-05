@@ -1,0 +1,18 @@
+= count_min
+
+A general unsigned Count-Min event-count sketch using typed hashing funnels and
+stable Murmur3-128 double hashing.
+
+`New(epsilon,delta,funnel)` chooses width `ceil(e/epsilon)` and depth
+`ceil(log(1/delta))`; both bounds must be finite and between zero and one.
+`Add`, `Increment`, `Estimate`, `Count`, `Compatible`, `Merge`, and `Clear` form
+the API. `Count` is the exact total of additions, not distinct cardinality.
+
+Estimates never intentionally subtract and are lower-bounded by true counts.
+Under the usual hash assumptions, excess is at most epsilon times total with
+probability at least 1-delta. Additions and merges check every cell and the
+total before mutation, returning `ErrOverflow` atomically. Merge dimensions must
+match; funnel semantic equality is the caller's responsibility.
+
+Zero values are readable but writes return `ErrInvalidShape`. No synchronization
+or serialization is provided. This differs from TinyLFU's capped aging sketch.

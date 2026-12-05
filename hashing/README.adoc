@@ -3,7 +3,7 @@
 Immutable, endian-explicit hash codes; streaming primitive writes; typed funnels;
 Guava-compatible Murmur3-32/128, SipHash-2-4, FarmHashFingerprint64 and
 Fingerprint2011; CRC32/CRC32C/Adler32 and MD5/SHA wrappers; ordered/unordered
-combining and jump-consistent hashing.
+combining, jump-consistent hashing, and rendezvous/highest-random-weight hashing.
 
 - NewHashCode defensively copies input. Bytes returns a copy; AsUint32/AsUint64
   use the declared order and PadToUint64 zero-extends short codes.
@@ -17,5 +17,9 @@ combining and jump-consistent hashing.
   of these APIs is a password hash.
 - CombineOrdered/CombineUnordered and ConsistentHash match Guava. ConsistentHash
   requires a positive bucket count and minimally remaps when buckets are added.
+- Rendezvous/RendezvousString select named nodes in O(nodes) time using stable
+  length-framed key/node hashing. Empty node lists return -1. Distinct identities
+  are input-order independent; equal weights and duplicate identities choose the
+  earliest index. A hash of at least 64 bits is required.
 
 Guava golden vectors are committed in testdata; ordinary tests do not run Java.

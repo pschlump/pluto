@@ -1,0 +1,17 @@
+= bk_tree
+
+A Burkhard-Keller metric tree for generic values and integer metrics. Use for
+typo-tolerant dictionaries, fuzzy commands, and record linkage.
+
+`New(metric)` requires a symmetric, nonnegative metric satisfying the triangle
+inequality and zero exactly for equivalent values. `Add` treats distance zero as
+a duplicate. Negative metric results panic because they violate the contract.
+
+`Search(query,radius)` returns distance/insertion-ordered snapshot matches;
+negative radii return no matches. `All` is an insertion-order snapshot, `Len`
+counts distinct values, and zero/nil trees read as empty.
+
+Insertion and query complexity are data-dependent, potentially O(n). Poor
+metrics, large radii, and skewed insertion order can eliminate pruning. The tree
+is mutable and not safe for concurrent use. `edit_distance.Runes` is a checked
+example metric. Random tests compare against brute-force scans.

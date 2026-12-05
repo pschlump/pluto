@@ -1,6 +1,7 @@
 # Proposed additions to Pluto: practical algorithms and data structures
 
-Status: research and prioritization proposal; no implementation is implied.
+Status: P0 and P1 are merged in PRs #1/#2 and tagged `v0.1.29`/`v0.1.30`.
+The P2 packages are implemented on `feature/p2-spatial-and-vector-indexes`.
 
 Date: 2026-12-05
 
@@ -36,6 +37,24 @@ group.
 Its analysis pipelines, query types, codecs, persistent index formats, update
 model, spatial indexes, vector search, and concurrency semantics constitute a
 separate search-engine project, not one library module or example.
+
+The P0 implementation includes `bm25` and `examples/search`, `aho_corasick`,
+`astar`, `roaring`, and `roaring_ts`. Package READMEs are authoritative for the
+final APIs. Roaring follows the planned core-first milestone: array/bitset
+containers and algebra are included; run containers and portable serialization
+remain deferred. The other APIs closely follow the sketches, with `astar.Search`
+returning `(path, found, error)` to distinguish an unreachable goal from invalid
+input.
+
+The P1 implementation includes rendezvous hashing, byte/rune edit distance,
+BK-trees, cuckoo filters and their `_ts` twin, MinHash plus banded LSH, DDSketch,
+Count-Min, reciprocal rank fusion, and exact vector k-NN. Package READMEs define
+final APIs, approximation contracts, error behavior, and concurrency boundaries.
+
+The P2 implementation includes a dynamic generic 2-D R-tree and `r_tree_ts`,
+plus incremental HNSW with exact-vector recall verification. R-tree deletion uses
+balanced underflow reinsertion. HNSW recall benchmarks use a deterministic
+clustered corpus committed as code rather than an external dataset download.
 
 All APIs below are sketches for discussion, not promised signatures. Effort
 means implementation plus package notes, checked examples, model/differential
