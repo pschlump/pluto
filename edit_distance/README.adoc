@@ -1,0 +1,13 @@
+= edit_distance
+
+Levenshtein insertion/deletion/substitution distance with two DP rows.
+
+* `Runes(string,string)` counts Unicode code points; invalid UTF-8 follows Go's
+  RuneError conversion. It does not normalize canonically equivalent text.
+* `Bytes([]byte,[]byte)` handles arbitrary binary data; `ByteStrings` is the
+  string convenience form.
+* Time is O(mn), memory O(min(m,n)). Distances are symmetric and nonnegative.
+
+Use for fuzzy commands, filenames, spelling, record linkage, and as a metric for
+`bk_tree`. The package is stateless and needs no `_ts` twin. Tests compare random
+Unicode cases with a full-matrix oracle.

@@ -7,7 +7,9 @@ Construction, `Bytes`, and bounded copies never expose internal storage.
 `AsUint32`/`AsUint64` require enough bytes; `PadToUint64` zero-extends. Ordered
 combining uses Guava's byte-wise `x*37 ^ next`; unordered uses modular addition.
 `ConsistentHash` implements the pinned LCG jump algorithm and panics for buckets
-<= 0.
+<= 0. `Rendezvous`/`RendezvousString` add highest-random-weight selection over
+named byte/string nodes with length framing, lowest-index tie handling, -1 empty
+results, and O(nodes) time; distinct node identities are order-independent.
 
 `HashFunction` supplies direct byte/string hashing and independent `Hasher`
 values. `Hasher` writes primitives little-endian and strings as UTF-8 without an

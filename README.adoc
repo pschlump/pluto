@@ -76,8 +76,10 @@ with an identical public API.
 | link:ordering/[ordering]                   | Composable typed ordering, stable sorted copies, and bounded-heap least/greatest top-k.
 | link:math_util/[math_util]                 | Checked/saturating integer arithmetic and conversions, explicit rounding, number theory, and uint64 primality.
 | link:stats/[stats]                         | Mergeable online and paired statistics, least-squares transformations, and exact Type-7 quantiles.
+| link:ddsketch/[ddsketch]                   | Sparse mergeable DDSketch signed streaming quantiles with explicit relative accuracy and exact zero counts.
+| link:count_min/[count_min]                 | Generic unsigned Count-Min event counts (epsilon/delta sizing, stable hashes, overflow-safe additions and merges).
 | link:cache/[cache]                         | Concurrent loading/expiring/refreshing cache (sharded locks, single-flight, LRU size/weight, O(expired) queue expiration, listeners, stats).
-| link:hashing/[hashing]                     | Immutable endian-explicit hashes, typed funnels, Guava-compatible Murmur3/SipHash/FarmHash/Fingerprint2011, checksums, and jump hashing.
+| link:hashing/[hashing]                     | Immutable endian-explicit hashes, typed funnels, Guava-compatible Murmur3/SipHash/FarmHash/Fingerprint2011, checksums, jump hashing, and rendezvous hashing.
 | link:stack/[stack]                         | Generic slice-backed LIFO stack.
 | link:stack_ts/[stack_ts]                   | Thread-safe slice-backed LIFO stack (RWMutex, snapshot iterators).
 | link:stack_sll_ts/[stack_sll_ts]           | Thread-safe LIFO stack on a singly linked list (RWMutex, snapshot iterators).
@@ -157,6 +159,9 @@ with an identical public API.
 | link:substring/[substring]                 | Substring search: KMP, Boyer-Moore, Rabin-Karp (compile pattern once, search many texts; Sedgwick §5.3).
 | link:aho_corasick/[aho_corasick]           | Immutable Aho-Corasick multi-pattern byte search (all overlaps, lazy iterators, absolute-offset chunk streams).
 | link:bm25/[bm25]                           | Immutable inverted index with BM25 top-k ranking, generic document IDs, replaceable analysis, and score explanations.
+| link:rank_fusion/[rank_fusion]             | Generic weighted reciprocal rank fusion with best-rank duplicate handling and stable ties.
+| link:edit_distance/[edit_distance]         | Explicit rune/byte Levenshtein distance (two-row DP, O(min(m,n)) memory).
+| link:bk_tree/[bk_tree]                     | Generic BK metric tree for typo-tolerant radius queries (snapshot results, brute-force differential tests).
 | link:huffman/[huffman]                     | Huffman compression/expansion over byte slices: frequency-built trie serialized in the header, prefix-free codewords, on pluto/heap (Sedgwick §5.5; pure functions, concurrent-use safe).
 | link:deflate/[deflate]                     | DEFLATE compression/expansion over byte slices (RFC 1951: LZ77 hash-chain + lazy matching, canonical Huffman, all three block types; the codec of gzip/zlib/zip and `.tar.gz`; interop-tested against stdlib flate both directions).
 | link:gzip/[gzip]                           | gzip member format (RFC 1952) over pluto/deflate + pluto/crc CRC-32: multi-member Expand with FEXTRA/FNAME/FCOMMENT/FHCRC parsing, ISIZE+CRC verification, `archive/tar` round-trip demo.
@@ -172,6 +177,7 @@ with an identical public API.
 | link:lzw/[lzw]                             | LZW compression/expansion over byte slices on pluto/tst (widening 9→16-bit codes; Sedgwick §5.5 variant).
 | link:run_length/[run_length]               | Run-length encoding over byte slices (alternating count bytes, 255/0 saturation split; Sedgwick §5.5; pure functions, concurrent-use safe).
 | link:string_sort/[string_sort]              | LSD/MSD/3-way-radix string sorts on `[]string` in place (key-indexed counting, 256-byte alphabet; Sedgwick §5.1; pure functions, concurrent-use safe).
+| link:vector_search/[vector_search]         | Exact stable brute-force vector k-NN with checked Euclidean/cosine distances; small-scale option and HNSW oracle.
 | link:kd_tree/[kd_tree]                     | 2-d k-d tree over `g_lib.Point2D`: nearest, k-nearest, orthogonal range (alternating x/y splits, rectangle pruning; Sedgwick "5. Nearest Neighbor Search"; constructor-free) — with the brute-force `PointSet` oracle.
 | link:geometry/[geometry]                   | §9 geometry query objects on `g_lib.Point2D`: GrahamScan convex hull (ccw corner-only), ClosestPair (divide-and-conquer), FarthestPair (hull + rotating calipers); immutable, no twin.
 | link:kd_tree_ts/[kd_tree_ts]               | Thread-safe 2-d k-d tree (RWMutex wrapper, snapshot `All`, Lock+Nl* compound ops).
@@ -179,10 +185,13 @@ with an identical public API.
 | link:stream_ts/[stream_ts]                 | Thread-safe stream (RWMutex, snapshot iterators, Lock+Nl* compound ops).
 | link:hyperloglog/[hyperloglog]             | HyperLogLog cardinality estimator, dense 6-bit registers (Redis PFADD/PFCOUNT/PFMERGE behavior; LinearCounting + Ertl estimator, ~0.8% error).
 | link:hyperloglog_ts/[hyperloglog_ts]       | Thread-safe HyperLogLog (RWMutex, snapshot merging, Lock+Nl* compound ops).
+| link:minhash/[minhash]                     | Deterministic MinHash signatures and banded LSH candidate indexes (explicit compatibility and empty-set semantics).
 | link:bloom/[bloom]                         | Classic Bloom filter (Bloom 1970): fixed-shape membership sketch, one-sided error, Kirsch–Mitzenmacher probes from a frozen MurmurHash2/SuperFastHash pair; optimal sizing from (n, p).
 | link:bloom_filter/[bloom_filter]           | Generic funnel-based Guava-compatible Murmur3 Bloom filter (merge, FPP/count, versioned and Guava streams).
 | link:bloom_filter_ts/[bloom_filter_ts]     | Thread-safe generic Bloom filter (RWMutex, snapshot merges).
 | link:bloom_ts/[bloom_ts]                   | Thread-safe Bloom filter (RWMutex, snapshot merging, Lock+Nl* compound ops).
+| link:cuckoo_filter/[cuckoo_filter]         | Generic approximate membership with deletion (partial-key cuckoo hashing, bounded duplicates, atomic failure rollback).
+| link:cuckoo_filter_ts/[cuckoo_filter_ts]   | Thread-safe generic cuckoo filter (RWMutex, Lock+Nl* compounds).
 | link:lfu/[lfu]                             | LFU frequency counters for eviction (8-bit Morris counter + 16-bit minute clock per key, Redis allkeys-lfu/OBJECT FREQ semantics; on hash_grow).
 | link:lfu_ts/[lfu_ts]                       | Thread-safe LFU frequency counters (RWMutex, Lock+Nl* compound ops).
 | link:lru/[lru]                             | Generic capacity-bounded LRU cache (eviction veto callback, soft cap).

@@ -1,0 +1,24 @@
+= cuckoo_filter
+
+A generic partial-key cuckoo filter with four-fingerprint buckets, stable
+Murmur3-128 hashing, approximate membership, and deletion. Use for cache
+admission, database negative lookups, expiring sets, and network filters.
+
+`New(expectedInsertions,fpp,funnel)` validates shape. `Insert` returns false on
+fullness or when a key already has eight fingerprints (two four-slot candidate
+buckets). Relocation is bounded at 500 kicks and rolls back every swap on
+failure, so existing fingerprints are not silently lost.
+
+`Contains` can return false positives. Legal operations must not produce false
+negatives. `Delete` removes one matching fingerprint; true is not proof that the
+original key existed. Delete only successfully inserted keys: deleting an absent
+colliding value can remove another key's fingerprint and create a false negative.
+
+`Count` includes duplicates. BucketCount, BucketCapacity, FingerprintBits,
+Capacity, and Clear expose shape and reset. There is no iteration, merge, codec,
+or claim that insertion always reaches raw slot capacity. The zero value reads
+empty and rejects writes with false.
+
+Use `cuckoo_filter_ts` for synchronized mutation. Tests cover legal-operation
+false negatives, duplicates, forced-kick rollback, measured false-positive rate,
+and concurrent twin access.
