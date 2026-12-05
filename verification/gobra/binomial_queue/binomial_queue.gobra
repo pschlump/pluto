@@ -1,0 +1,135 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 6 Gobra separation-logic proof for pluto/binomial_queue
+// (binomial_queue/binomial_queue.go; specialized to int).
+//
+// The Dafny model (dafny/binomial_queue.dfy) proves the algorithm; this file
+// proves the POINTER-OWNERSHIP side a functional model cannot express:
+//   - a node owns itself and every node below it through its children slice
+//     (quantified permissions over the slice cells; no child is nil; the
+//     children are pairwise distinct, which is what makes that ownership
+//     injective);
+//   - two owned trees can never share a root, so a loser's root differs from
+//     every child of the winner (treeDistinct / childDistinct /
+//     childrenDistinct);
+//   - link() — the carry of the merge's binary addition — transfers the loser
+//     tree INTO the winner's ownership through a (possibly reallocating)
+//     append, and leaves exactly one top-level tree.
+//
+// Ownership discipline.  BTree(r) holds 3/4 of r.value and 1/2 of r.children
+// and of every child cell; the caller holds the rest and lists it explicitly
+// in contracts (the "public" share), which is what lets them name a tree's
+// root value and child list without unfolding the ownership predicate.  Two
+// trees sharing a root would need 3/4 + 3/4 of one value field, so roots of
+// owned trees are distinct.
+// Zero escape hatches (no assume / inhale / exhale / axiom).
+
+package binomial
+
+type bqNode struct {
+	value    int
+	children []*bqNode
+}
+
+// BTree(r): ownership of r and everything below it.
+pred BTree(r *bqNode) {
+	r != nil &&
+	acc(&r.value, 3/4) && acc(&r.children, 1/2) &&
+	(forall i int :: 0 <= i && i < len(r.children) ==> acc(&r.children[i], 1/2)) &&
+	(forall i, j int :: 0 <= i && i < len(r.children) && 0 <= j && j < len(r.children) && i != j ==>
+		r.children[i] != r.children[j]) &&
+	(forall i int :: 0 <= i && i < len(r.children) ==> r.children[i] != nil && BTree(r.children[i]))
+}
+
+// Two owned trees have distinct roots: one value field cannot be 3/4-owned
+// twice.
+ghost
+requires BTree(x) && BTree(y) && acc(&y.value, 1/4)
+ensures x != y && BTree(x) && BTree(y)
+ensures acc(&y.value, 1/4) && y.value == old(y.value)
+decreases
+func treeDistinct(x, y *bqNode) {
+	unfold BTree(x)
+	unfold BTree(y)
+	assert x != y
+	fold BTree(x)
+	fold BTree(y)
+}
+
+// The child of x at index i differs from the root of another owned tree y.
+ghost
+requires BTree(x) && BTree(y) && acc(&y.value, 1/4)
+requires acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2))
+requires 0 <= i && i < len(x.children)
+ensures BTree(x) && BTree(y) && acc(&y.value, 1/4)
+ensures x.value == old(x.value) && y.value == old(y.value)
+ensures acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2)) && 0 <= i && i < len(x.children) && x.children[i] != y
+ensures len(x.children) == old(len(x.children)) &&
+	(forall i int :: 0 <= i && i < len(x.children) ==> x.children[i] == old(x.children[i]))
+decreases
+func childDistinct(x, y *bqNode, i int) {
+	unfold BTree(x)
+	treeDistinct(x.children[i], y)
+	fold BTree(x)
+}
+
+// The first n children of x all differ from the root of another owned tree y.
+ghost
+requires BTree(x) && BTree(y) && acc(&y.value, 1/4)
+requires acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2))
+requires 0 <= n && n <= len(x.children)
+ensures BTree(x) && BTree(y) && acc(&y.value, 1/4)
+ensures x.value == old(x.value) && y.value == old(y.value)
+ensures acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2)) && n <= len(x.children) &&
+	(forall i int :: 0 <= i && i < n ==> x.children[i] != y)
+ensures len(x.children) == old(len(x.children)) &&
+	(forall i int :: 0 <= i && i < len(x.children) ==> x.children[i] == old(x.children[i]))
+decreases n
+func childrenDistinct(x, y *bqNode, n int) {
+	if n > 0 {
+		childDistinct(x, y, n-1)
+		childrenDistinct(x, y, n-1)
+	}
+}
+
+// A fresh single-node tree (binomial_queue.go: &bqNode{value: value}).
+ensures res != nil && BTree(res)
+ensures acc(&res.value, 1/4) && acc(&res.children, 1/2) && (forall i int :: 0 <= i && i < len(res.children) ==> acc(&res.children[i], 1/2))
+ensures res.value == v && len(res.children) == 0
+decreases
+func newNode(v int) (res *bqNode) {
+	res = &bqNode{value: v}
+	fold BTree(res)
+	return
+}
+
+// binomial_queue.go:link — the root whose value sorts first takes the other
+// tree as its newest (highest-degree) child.  Ownership of the loser flows
+// into the winner through the append; the result is one of the two nodes and
+// the only top-level tree left.
+requires x != nil && y != nil && BTree(x) && BTree(y)
+requires acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2))
+requires acc(&y.value, 1/4) && acc(&y.children, 1/2) && (forall i int :: 0 <= i && i < len(y.children) ==> acc(&y.children[i], 1/2))
+requires len(x.children) == len(y.children)
+ensures res != nil && BTree(res)
+ensures acc(&res.value, 1/4) && acc(&res.children, 1/2) && (forall i int :: 0 <= i && i < len(res.children) ==> acc(&res.children[i], 1/2))
+ensures res == x || res == y
+ensures res.value == (old(x.value) <= old(y.value) ? old(x.value) : old(y.value))
+ensures len(res.children) == len(old(x.children)) + 1
+ensures 1 <= len(res.children) && res.children[len(res.children)-1] == (old(x.value) <= old(y.value) ? y : x)
+decreases
+func link(x, y *bqNode) (res *bqNode) {
+	childrenDistinct(x, y, len(x.children))
+	childrenDistinct(y, x, len(y.children))
+	if x.value <= y.value {
+		unfold BTree(x)
+		x.children = append(perm(1), x.children, y)
+		fold BTree(x)
+		return x
+	}
+	unfold BTree(y)
+	y.children = append(perm(1), y.children, x)
+	fold BTree(y)
+	return y
+}
