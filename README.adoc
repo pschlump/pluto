@@ -8,7 +8,7 @@ caller-supplied function, never a method call through an interface.
 
 Zero external dependencies (stdlib only, including tests); no binaries
 or servers — every structure is its own package. The one exception is
-link:examples/[examples/]: runnable demo programs (grep, egrep, fgrep).
+link:examples/[examples/]: runnable demo programs (grep, egrep, fgrep, search).
 
 Every structure comes with tests, checked examples, and — where sharing
 between goroutines matters — a thread-safe twin in a `_ts` directory
@@ -125,6 +125,7 @@ with an identical public API.
 | link:digraph_ts/[digraph_ts]               | Thread-safe digraph (RWMutex, snapshot adjacency; traversals run lock-free on a snapshot).
 | link:symbol_graph/[symbol_graph]           | Symbol graph: string vertex names ↔ indices over graph/digraph, frozen at construction (algs4 SymbolGraph/SymbolDigraph).
 | link:dijkstra/[dijkstra]                   | Edge-weighted digraph/graph with Dijkstra shortest paths (single-source, undirected, all-pairs; Sedgwick §4.4).
+| link:astar/[astar]                         | Generic goal-directed A* over lazy weighted neighbors (admissible heuristics, reopening, Manhattan grids, ValueGraph adapter).
 | link:dijkstra_ts/[dijkstra_ts]             | Thread-safe Dijkstra shortest paths (RWMutex, snapshot adjacency; searches run lock-free on a snapshot).
 | link:mst/[mst]                             | Minimum spanning trees on dijkstra's EdgeWeightedGraph (lazy Prim, eager Prim, Kruskal, Borůvka; Sedgwick §4.7–4.8).
 | link:mst_ts/[mst_ts]                       | Thread-safe MST queries on dijkstra_ts's EdgeWeightedGraph (snapshot adjacency; searches run lock-free on a snapshot).
@@ -154,6 +155,8 @@ with an identical public API.
 | link:patricia_trie_ts/[patricia_trie_ts]   | Thread-safe Patricia trie (RWMutex, snapshot iterators, Lock+Nl* compound ops).
 | link:suffix_array/[suffix_array]           | Immutable suffix array with Kasai LCP, longest repeated substring, two-string LCS (Sedgwick §6.3; no `_ts` twin — immutable, concurrent reads safe).
 | link:substring/[substring]                 | Substring search: KMP, Boyer-Moore, Rabin-Karp (compile pattern once, search many texts; Sedgwick §5.3).
+| link:aho_corasick/[aho_corasick]           | Immutable Aho-Corasick multi-pattern byte search (all overlaps, lazy iterators, absolute-offset chunk streams).
+| link:bm25/[bm25]                           | Immutable inverted index with BM25 top-k ranking, generic document IDs, replaceable analysis, and score explanations.
 | link:huffman/[huffman]                     | Huffman compression/expansion over byte slices: frequency-built trie serialized in the header, prefix-free codewords, on pluto/heap (Sedgwick §5.5; pure functions, concurrent-use safe).
 | link:deflate/[deflate]                     | DEFLATE compression/expansion over byte slices (RFC 1951: LZ77 hash-chain + lazy matching, canonical Huffman, all three block types; the codec of gzip/zlib/zip and `.tar.gz`; interop-tested against stdlib flate both directions).
 | link:gzip/[gzip]                           | gzip member format (RFC 1952) over pluto/deflate + pluto/crc CRC-32: multi-member Expand with FEXTRA/FNAME/FCOMMENT/FHCRC parsing, ISIZE+CRC verification, `archive/tar` round-trip demo.
@@ -188,6 +191,8 @@ with an identical public API.
 | link:tiny_lfu_ts/[tiny_lfu_ts]             | Buffered thread-safe W-TinyLFU (sharded value table, striped MPSC read rings, batched policy maintenance, Lock+Nl* compounds).
 | link:lru_disk_ts/[lru_disk_ts]             | Thread-safe two-tier LRU cache: optional in-memory hot tier over a file-per-entry disk cache (atomic writes, restart reindex; WithMemCapacity, default 0 = pure disk).
 | link:bitmap/[bitmap]                       | Redis bit operations on byte slices: GETBIT/SETBIT, BITCOUNT, BITPOS (end-given semantics), BITOP AND/OR/XOR/NOT, BITFIELD GET/SET/INCRBY with WRAP/SAT/FAIL overflow (Redis-exact, word-wise; pure functions, concurrent-use safe).
+| link:roaring/[roaring]                     | Compressed mutable uint32 sets (array/bitset chunks, rank/select, ordered snapshots, set algebra, immutable Frozen values).
+| link:roaring_ts/[roaring_ts]               | Thread-safe Roaring uint32 sets (RWMutex, snapshot iterators/algebra, Lock+Nl* compounds).
 | link:crc/[crc]                             | Table-driven CRC-32/CRC-64 checksums (IEEE, Castagnoli, Koopman, ECMA, ISO; pure functions, concurrent-use safe).
 | link:geo/[geo]                             | Redis GEO geohash math: 52-bit Encode/Decode (bit-compatible with Redis), Neighbors, radius/box score ranges, haversine Distance, m/km/ft/mi units (pure functions, concurrent-use safe).
 | link:fft/[fft]                             | Radix-2 Cooley–Tukey FFT, inverse FFT, and circular/linear convolution over `[]complex128` (Sedgwick §9; stateless functions, concurrent-use safe).

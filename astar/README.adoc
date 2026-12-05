@@ -1,0 +1,47 @@
+= astar — goal-directed least-cost paths
+
+A* searches implicit or materialized graphs of generic comparable nodes. It is
+useful for road and grid routing, games, robot motion, puzzles, workflows, and
+least-cost state transitions.
+
+[source,go]
+----
+neighbors := func(p astar.GridPoint) iter.Seq[astar.Edge[astar.GridPoint]] {
+    return func(yield func(astar.Edge[astar.GridPoint]) bool) {
+        for _, step := range []astar.GridPoint{{X: 1}, {Y: 1}, {X: -1}, {Y: -1}} {
+            next := astar.GridPoint{X: p.X + step.X, Y: p.Y + step.Y}
+            if inGrid(next) && !blocked(next) && !yield(astar.Edge[astar.GridPoint]{Node: next, Cost: 1}) {
+                return
+            }
+        }
+    }
+}
+path, found, err := astar.Search(start, goal, neighbors, astar.Manhattan(goal))
+----
+
+`Path.Nodes` includes start and goal, `Cost` is exact path cost, and `Expanded`
+counts neighbor-generation calls (reopened nodes count again; goal does not).
+
+== Correctness contract
+
+* A nil heuristic means zero, producing Dijkstra search with early goal exit.
+* An admissible heuristic (never overestimates) preserves least-cost results.
+  Consistency is not required: a cheaper route can reopen an expanded node.
+* An overestimating heuristic voids optimality. A poor heuristic can expand more
+  nodes than Dijkstra; heuristic quality is workload-specific.
+* Edges and heuristics must be nonnegative and finite. Negative costs, NaN,
+  infinities, and `g+h`/path overflow return wrapped sentinel errors.
+* `Search` returns `(Path{}, false, nil)` when goal is unreachable. A nil
+  `Neighbors` returns `ErrNilNeighbors`, except start==goal returns immediately.
+* Equal-`f` frontier entries prefer larger known path cost `g`, which favors
+  nodes closer to the goal, then discovery order. Neighbor order still helps
+  determine which equal-cost path is returned.
+* `ValueGraphNeighbors` adapts `generic_graph.ValueGraph[N,float64]`. It reads a
+  live graph, which must not be mutated during search.
+
+Worst-case time is `O(E log V)` for the explored graph, with `O(V)` distance,
+predecessor, heuristic, and queue storage (duplicate queue entries can total
+`O(E)`). Actual work depends on the explored region and reopen frequency.
+
+Search has no shared state and needs no `_ts` twin. Caller-provided graphs and
+callbacks retain their own concurrency requirements.
