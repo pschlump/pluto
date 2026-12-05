@@ -1,0 +1,19 @@
+= roaring_ts — thread-safe Roaring sets
+
+`roaring_ts.Bitmap` wraps `roaring.Bitmap` with `sync.RWMutex` and the same
+mutable operations. The zero value is ready for use.
+
+* Reads use read locks; `Add`, `Remove`, and `Clear` use write locks.
+* `All`, `ToSlice`, `Clone`, and `Freeze` are snapshots. Iterator consumption and
+  returned data do not hold locks or alias later mutations.
+* Algebra snapshots operands one at a time, never holding two locks. Self-
+  operations and opposite-way operations between two bitmaps therefore do not
+  deadlock. Each result sees its operands at potentially different instants.
+* `Lock`, `Unlock`, and `NlAdd`/`NlRemove`/`NlContains`/`NlCardinality` support
+  caller-managed compounds. Do not call ordinary locking methods while holding
+  the write lock.
+* Nil reads are empty; nil `Add`/`Remove` panic. `Frozen` snapshots use the
+  immutable `roaring.Frozen` type and can be thawed into an independent mutable
+  plain bitmap.
+
+Run `go test -race ./roaring_ts` for the concurrent mutation/read/iteration test.

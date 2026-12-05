@@ -1,0 +1,60 @@
+= bm25 — inverted index and BM25 ranking
+
+`bm25` adds deterministic lexical full-text retrieval. It indexes a batch of
+single-field documents, maps each term to document numbers and frequencies,
+and returns generic document IDs ranked by BM25.
+
+== Use
+
+[source,go]
+----
+docs := []bm25.Document[string]{
+    {ID: "generics", Text: "Generic data structures in Go"},
+    {ID: "graphs", Text: "Graph search and shortest paths"},
+    {ID: "search", Text: "Ranked search over a document collection"},
+}
+index, err := bm25.New(docs)
+if err != nil {
+    log.Fatal(err)
+}
+for _, hit := range index.Search("generic search", 2) {
+    fmt.Printf("%s %.4f\n", hit.ID, hit.Score)
+}
+explanation, found := index.Explain("generics", "generic search")
+----
+
+Call `New` without a config for `k1=1.2`, `b=0.75`, and `UnicodeWords`, or pass
+one `bm25.Config`. A supplied config requires a positive finite `K1` and `B` in
+`[0,1]`; its nil analyzer selects `UnicodeWords`. `DefaultConfig` provides an
+explicit starting point. `B=0` disables length normalization.
+
+`UnicodeWords` splits at non-letter/non-number runes and lowercases. It does
+not provide UAX #29 segmentation, stemming, stop words, or locale-sensitive
+folding. Supply an `Analyzer` for those policies.
+
+== Semantics
+
+* Document IDs are unique; duplicates and invalid configurations return errors.
+* Search is OR-of-terms. Each distinct nonempty analyzed query term counts once.
+* Empty documents count in `N` and average document length, but have no postings.
+* Scores use `log(1+(N-df+0.5)/(df+0.5))`, so inverse document frequency is
+  nonnegative. Scores are descending; equal scores retain input document order.
+* `Search(query,k)` returns no hits for `k<=0` or no matching terms.
+* `Explain` includes absent and unknown terms with zero contribution. Its second
+  return value reports whether the document ID exists.
+* Original text is not retained. `All` lazily yields IDs in input order.
+* A nil index behaves as empty. `New` does not retain document or token slices.
+
+The index is immutable and safe for concurrent queries, so there is no `_ts`
+twin. A caller-supplied analyzer must support whatever concurrency the caller
+uses.
+
+== Complexity and scope
+
+Construction is expected `O(total tokens)` time. Search takes
+`O(sum selected posting lengths + matches log k)` time and `O(matches+k)` space.
+Memory is proportional to documents, vocabulary, and postings.
+
+This is not Lucene: mutable updates, phrase positions, Boolean syntax, stored
+fields, highlighting, facets, BM25F, persistence, and distributed search are
+outside this package. See `examples/search` for a small Lucene-inspired workflow.

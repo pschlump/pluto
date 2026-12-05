@@ -1,0 +1,40 @@
+= aho_corasick — exact multi-pattern search
+
+Compile many literal patterns once, then scan arbitrary text or binary data in
+one pass. Uses include keyword filters, log alerts, security signatures,
+redaction, entity dictionaries, tokenization, and bioinformatics motifs.
+
+[source,go]
+----
+matcher, err := aho_corasick.Compile([]string{"error", "timeout", "503"})
+if err != nil {
+    log.Fatal(err)
+}
+for match := range matcher.FindAllString("timeout after 30s: error 503") {
+    fmt.Printf("pattern=%d [%d:%d]\n", match.Pattern, match.Start, match.End)
+}
+----
+
+== Contract
+
+* Patterns and inputs are bytes; strings need not be UTF-8. Offsets are half-open
+  byte offsets.
+* Empty patterns return a compilation error. An empty pattern set is valid.
+* Duplicate patterns are retained and produce separate pattern indexes.
+* Every match is reported, including overlaps and patterns nested in others.
+* Results sort by end offset, then longer pattern first, then pattern index.
+* `FindAll`/`FindAllString` are lazy: breaking the range loop stops scanning.
+  `Find` returns the first result and `Contains` reports existence.
+* `NewStream` creates a stateful chunk scanner. `Write` returns all matches in a
+  chunk, including matches spanning boundaries, with absolute offsets. `Reset`
+  discards partial matches and restarts at offset zero.
+* Nil and zero-value matchers find nothing; nil streams return nil from `Write`.
+  `Patterns` returns a copy, and `Pattern` performs checked lookup.
+
+Construction is expected `O(total pattern bytes)` time. Search is
+`O(text bytes + reported matches)` time. Sparse transition maps avoid a 256-way
+transition array at every state. Match output itself can be quadratic for
+pathological pattern/text combinations, as with any all-matches API.
+
+A compiled matcher is immutable and safe for concurrent searches, so it has no
+`_ts` twin. Each `Stream` is mutable and confined to one goroutine at a time.

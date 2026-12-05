@@ -1,0 +1,46 @@
+= roaring — compressed uint32 sets
+
+Roaring partitions values by high 16 bits. Each chunk stores a sorted array up
+through 4096 members and an 8 KiB bitset above that threshold, converting in
+both directions. It supports analytics predicates, permission sets, database
+indexes, facets, event selection, and dense integer graph adjacency.
+
+[source,go]
+----
+active := roaring.New(7, 9_000_000)
+premium := roaring.New(7)
+both := active.Intersection(premium)
+fmt.Println(both.Cardinality()) // 1
+for id := range both.All() {
+    fmt.Println(id)
+}
+----
+
+== API and semantics
+
+* Zero values are ready for `Add`; `New(values...)` ignores duplicates.
+* `Add`/`Remove` report whether the set changed. `Contains`, `Cardinality`,
+  `IsEmpty`, `Minimum`, and `Maximum` provide membership and bounds queries.
+* `Rank(x)` counts members `<=x`. `Select(i)` returns the zero-based `i`th member.
+* `All` iterates in ascending order over a snapshot. `ToSlice` returns an owned
+  ascending slice; either can be used safely while the caller later mutates the
+  original (without concurrent access during the snapshot call itself).
+* `Intersection`, `Union`, `Difference`, and `Xor` return independent results.
+  `Clone` deep-copies. `Equal` compares set contents.
+* `Freeze` returns a deeply independent immutable `Frozen` snapshot with the
+  same read operations. `Thaw` returns an independent mutable copy.
+* Nil bitmaps are empty for reads and algebra. `Add`/`Remove` on nil panic with
+  a fix; `Clear` ignores nil. Nil frozen snapshots are empty for reads.
+
+Array chunks use binary search and sorted insertion. Bitset chunks use 1024
+64-bit words. Set operations merge high-bit keys and operate only on matching
+containers; results are normalized back to arrays at 4096 members.
+
+This is not automatically smaller than every alternative: extremely sparse sets
+can favor sorted slices or maps, while dense sets can favor raw bitmaps. Long
+runs currently use array/bitset storage. Run containers and the standard
+portable wire codec are deliberately deferred; this release does not claim
+Roaring file-format interoperability.
+
+`roaring` is not safe for concurrent mutation. Use `roaring_ts` for a
+mutex-guarded identical mutable API with snapshot iterators and algebra.
