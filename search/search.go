@@ -15,12 +15,12 @@ BSD 3 Clause Licensed.
 // approximate HNSW retrieval, while Hybrid combines lexical and vector ranks
 // with reciprocal rank fusion.
 //
-// This package implements M0, M1 analysis/query core, and M2 live/durable indexing
-// described in docs/lucene-replacement-plan.md. Writer supports add/update/delete,
-// refreshable snapshots, WAL commits, and atomic recovery snapshots. It is not a
-// Lucene file-format port. Segment merging, phrase slop, span/interval queries,
-// facets, highlighting, function scoring, BM25F, and alternate similarities remain
-// unimplemented.
+// This package implements M0, M1 analysis/query core, M2 live/durable indexing,
+// and M3 application-facing retrieval described in docs/lucene-replacement-plan.md.
+// Writer supports add/update/delete and refreshable durable snapshots. SearchWith
+// adds projection, sorting, cursor pages, facets, highlighting, and reranking.
+// Phrase slop, span/interval queries, function scoring, BM25F, and alternate
+// similarities remain unimplemented.
 package search
 
 import (
@@ -29,6 +29,7 @@ import (
 	"iter"
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/pschlump/pluto/analysis"
 	"github.com/pschlump/pluto/bm25"
@@ -139,22 +140,24 @@ type posting struct {
 }
 
 type fieldData struct {
-	kind           FieldKind
-	analyze        Analyzer
-	analyzeTokens  TokenAnalyzer
-	boost          float64
-	postings       map[string][]posting
-	dictionary     []string
-	present        []bool
-	lengths        []int
-	nextPosition   []int
-	totalLength    int
-	docCount       int
-	averageLen     float64
-	numbers        []numberEntry
-	vectors        *hnsw.Index[int]
-	vectorSegments []vectorSegment
-	config         FieldConfig
+	name            string
+	kind            FieldKind
+	analyze         Analyzer
+	analyzeTokens   TokenAnalyzer
+	boost           float64
+	postings        map[string][]posting
+	dictionary      []string
+	present         []bool
+	lengths         []int
+	nextPosition    []int
+	totalLength     int
+	docCount        int
+	averageLen      float64
+	numbers         []numberEntry
+	vectors         *hnsw.Index[int]
+	vectorSegments  []vectorSegment
+	config          FieldConfig
+	defaultAnalysis bool
 }
 
 type vectorSegment struct {
@@ -174,7 +177,10 @@ type storedDocument[ID comparable] struct {
 
 // Index is an immutable search snapshot. A nil index behaves as empty for
 // lexical queries and document iteration.
+var indexGeneration atomic.Uint64
+
 type Index[ID comparable] struct {
+	generation    uint64
 	documents     []storedDocument[ID]
 	ids           map[ID]int
 	fields        map[string]*fieldData
@@ -204,10 +210,11 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 		config.MaxExpansions = 1024
 	}
 	index := &Index[ID]{
-		documents: make([]storedDocument[ID], len(documents)),
-		ids:       make(map[ID]int, len(documents)),
-		fields:    make(map[string]*fieldData),
-		k1:        config.K1, b: config.B, maxExpansions: config.MaxExpansions,
+		generation: indexGeneration.Add(1),
+		documents:  make([]storedDocument[ID], len(documents)),
+		ids:        make(map[ID]int, len(documents)),
+		fields:     make(map[string]*fieldData),
+		k1:         config.K1, b: config.B, maxExpansions: config.MaxExpansions,
 	}
 	fieldConfigs := make(map[string]FieldConfig, len(config.Fields))
 	for name, fieldConfig := range config.Fields {
@@ -247,9 +254,10 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 			field := index.fields[input.Name]
 			if field == nil {
 				field = &fieldData{
-					kind: input.Kind, analyze: fieldConfig.Analyze, analyzeTokens: fieldConfig.AnalyzeTokens,
+					name: input.Name, kind: input.Kind, analyze: fieldConfig.Analyze, analyzeTokens: fieldConfig.AnalyzeTokens,
 					boost: fieldConfig.Boost, lengths: make([]int, len(documents)),
 					present: make([]bool, len(documents)), nextPosition: make([]int, len(documents)), config: fieldConfig,
+					defaultAnalysis: !configured,
 				}
 				if input.Kind == TextKind || input.Kind == KeywordKind {
 					field.postings = make(map[string][]posting)

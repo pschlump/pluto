@@ -2,10 +2,10 @@
 
 Date: 2026-12-05
 
-Status: M0 was committed as `c967359`; M1 core was committed as `880ebd7`. M2
-live/durable indexing is implemented on `feature/lucene-m2`. This is a multi-release
-search-engine project, not a claim that Lucene has already been replaced. The
-capability matrix below must be updated with every release.
+Status: M0 was committed as `c967359`, M1 core as `880ebd7`, and M2 as `ff583db`.
+M3 application-facing retrieval is implemented on `feature/lucene-m3`. This is a
+multi-release search-engine project, not a claim that Lucene has already been
+replaced. The capability matrix below must be updated with every release.
 
 ## 1. Goal and scope
 
@@ -170,6 +170,20 @@ specified separately.
 - Search pagination without unstable deep paging, search-after, total-hit
   accounting, cancellation, timeouts, memory limits, and collector APIs.
 - Filter and query caches with explicit invalidation and memory budgets.
+
+M3 core now includes stored-field projections, stored-field sorting with stable
+score/document ties and missing-last values, snapshot-bound cursor pagination,
+periodic context cancellation, collector callbacks, match limits, text/keyword/
+numeric facets, offset-based highlighting and bounded UTF-8 fragments, and bounded
+candidate-prefix reranking with elimination. Searcher exposes the same SearchWith
+path over immutable snapshots.
+
+M3 completion adds term vectors with best-effort offsets, TF-IDF More-Like-This,
+fuzzy spelling and prefix completion, stored-value grouping/top-groups, two-way
+parent-child joins with source-set exclusion, atomic document blocks, ID-based
+search-after cursors with snapshot/sort fingerprints, and a typed concurrent LRU
+query cache with generation scoping and explicit invalidation. Offset pagination
+and ID search-after are both valid only for the same immutable index generation.
 
 Exit gate: end-to-end application examples cover retrieval, display, aggregation,
 pagination, cancellation, and refresh under concurrent updates.

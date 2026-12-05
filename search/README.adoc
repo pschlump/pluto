@@ -151,6 +151,43 @@ No `_ts` twin is needed. Caller-provided analyzers and distance functions must
 support the concurrency at which they are used. Query values contain cloned
 Boolean clause slices but should otherwise be treated as immutable.
 
+== Application-facing retrieval
+
+`SearchWith(ctx, SearchOptions[ID])` returns `SearchResults[ID]` with a page, total
+query hits, optional next cursor, and facets. `Searcher` exposes the same method over
+its current snapshot.
+
+* `K` defaults to 10. `Fields` selects stored-field projections; nil selects all
+  stored fields and a non-nil empty slice selects none.
+* `Sort` uses the first stored text, keyword, or float64 value. Missing values sort
+  last, followed by descending score and indexing-order ties. Vector fields are not
+  sortable.
+* `After` accepts a snapshot-bound offset `Cursor`. Refreshing changes the index
+  generation and causes `ErrCursorMismatch` instead of silently changing a page.
+* Context cancellation is checked during collection. `MaxMatches` defaults to
+  100,000 and returns `ErrResourceLimit` on excess. A `Collector` observes every
+  original match.
+* `Facets` count distinct matching documents per analyzed text term, exact keyword,
+  or float64 value. Results sort by descending count then ascending value.
+* `Highlights` use stored text and analyzed offsets, with configurable tags,
+  UTF-8-safe fragments, and fragment limits. Custom legacy string analyzers require
+  migration to `AnalyzeTokens`; character filters that change offsets may make
+  original-text highlighting unsuitable.
+* `Rerank` reorders or eliminates a bounded candidate prefix. `Candidates` defaults
+  to at least 100 or the requested page end. Total and facets continue to describe
+  the original query matches.
+* `AfterKey` uses a unique document ID plus snapshot and sort fingerprints instead
+  of an offset. `NextKey` resumes after the last returned document in the same order.
+* `TermVector` returns frequencies, copied positions, and best-effort offsets;
+  `MoreLikeThis` uses the source's ten strongest TF-IDF terms. `SuggestTerms` and
+  `Complete` provide spelling and prefix suggestions.
+* `GroupBy` returns top groups and bounded hits with full per-group totals.
+  `JoinChildren` and `JoinParents` join stored keys in either direction and exclude
+  the source query's document set. `Writer.AddBlock` atomically indexes document
+  blocks.
+* `SearchCached` uses a typed concurrent LRU with generation-scoped entries,
+  defensive copies, explicit invalidation, and hit/miss statistics.
+
 == Complexity
 
 Compiled iterators emit internal document IDs in increasing order. Selective
@@ -180,11 +217,11 @@ WAL compaction is automatic unless `RetainWAL` is set. `MaxPendingDocuments`,
 `MaxWALBytes`, and `WriterStats` provide limits and accounting. Commit deliberately
 writes a full snapshot; mmap and future format migration are optional work.
 
-Facets, highlighting, sorting, pagination, span/interval queries, function scoring,
-BM25F, alternate similarities, stored term vectors, and Lucene file-format
-compatibility are absent. Character-filter offsets are not mapped back to original
-input. Vector results are approximate and currently have no pre-filtered k-NN. See
-the phased roadmap before using this package as a complete Lucene replacement.
+Span/interval queries, function scoring, BM25F, alternate similarities, and Lucene
+file-format compatibility remain absent. Character-filter offsets are not mapped
+back to original input. Vector results are approximate and currently have no
+pre-filtered k-NN. See the phased roadmap before using this package as a complete
+Lucene replacement.
 
 == Benchmarks
 

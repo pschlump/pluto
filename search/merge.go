@@ -21,7 +21,8 @@ type indexSegment[ID comparable] struct {
 // maps so deletions remain correct across repeated merges.
 func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*Index[ID], error) {
 	result := &Index[ID]{
-		ids: make(map[ID]int), fields: make(map[string]*fieldData),
+		generation: indexGeneration.Add(1),
+		ids:        make(map[ID]int), fields: make(map[string]*fieldData),
 		k1: config.K1, b: config.B, maxExpansions: config.MaxExpansions,
 	}
 	mappings := make([][]int, len(segments))
@@ -53,10 +54,10 @@ func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*
 			target := result.fields[name]
 			if target == nil {
 				target = &fieldData{
-					kind: source.kind, analyze: source.analyze, analyzeTokens: source.analyzeTokens,
+					name: name, kind: source.kind, analyze: source.analyze, analyzeTokens: source.analyzeTokens,
 					boost: source.boost, lengths: make([]int, len(result.documents)),
 					present: make([]bool, len(result.documents)), nextPosition: make([]int, len(result.documents)),
-					config: source.config,
+					config: source.config, defaultAnalysis: source.defaultAnalysis,
 				}
 				if source.kind == TextKind || source.kind == KeywordKind {
 					target.postings = make(map[string][]posting)

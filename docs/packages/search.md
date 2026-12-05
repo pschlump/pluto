@@ -75,6 +75,23 @@ delete-by-query, sync policies, safe WAL rotation or optional retention, pending
 limits, and resource statistics. Commit deliberately writes a full snapshot.
 Analyzer/scoring configuration is supplied on every open, not serialized.
 
+M3 SearchWith collects with periodic context checks and a match limit, optionally
+calls a generic Collector, sorts deterministically, reranks a bounded candidate
+prefix, and pages with generation-bound cursors. Original matches are cloned before
+reranking so totals/facets survive elimination. Projection copies only selected
+stored fields. Sorting uses first stored values and keeps missing values last in
+both directions. Facets count distinct documents for text, keyword, and float64
+values. Highlighting uses analyzed offsets, merges overlapping spans, and renders
+bounded UTF-8-safe fragments. Custom legacy analyzers must migrate to AnalyzeTokens
+for offsets. Searcher.SearchWith uses the current immutable snapshot.
+
+M3 completion includes term vectors with best-effort offsets, TF-IDF More-Like-This,
+actual-distance spelling suggestions, prefix completion, stored-value top groups,
+two-way stored-key joins with source-set exclusion, and atomic document blocks.
+KeyCursor stores unique ID, index generation, and a sort fingerprint. QueryCache is
+a typed intrusive doubly linked LRU (no `container/list` boxing), generation-scoped
+and defensive-copying, with explicit invalidation and eviction.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are
@@ -91,7 +108,11 @@ recovery, snapshot failure, poisoned writers, locking, partial/corrupt persisten
 and concurrent mutation/search/refresh. Additional tests count analyzer calls to
 prove incremental refresh, exercise repeated vector deletion/update merges, batch
 rollback, delete-by-query, resource limits, sync modes, WAL rotation, and background
-compaction.
+compaction. M3 tests cover paging, snapshot cursor mismatch, missing-last sorting,
+projection, facets, highlighting, cancellation, limits, collectors, and reranker
+elimination. Further tests cover term-vector offsets, MLT, suggestions, groups, joins,
+document blocks, search-after validation, cache eviction/invalidation/copies, and
+concurrent cache use.
 The package is immutable and needs no `_ts` twin.
 
 `benchmarks/lucene/` pins Lucene 10.5.1 and JMH 1.37. The generated Go and Java
@@ -104,8 +125,8 @@ optimization, Go led two-term and rare-term queries, roughly tied Boolean/filter
 and trailed common-term, phrase, and vector queries. Lexical allocations dropped
 from about 92 KiB to under 1 KiB and Boolean allocations from 277 KiB to 2.7 KiB.
 
-Remaining M1 advanced scoring/span/interval work, M3 application retrieval, M4
-advanced vector/spatial support, M5 hardening, and M6 performance are detailed in
+Remaining M1 advanced scoring/span/interval work, M4 advanced vector/spatial
+support, M5 hardening, and M6 performance are detailed in
 `docs/lucene-replacement-plan.md`. Optional mmap and future format migrations do not
 affect the current version-1 durability contract. Do not describe the library as a
 complete Lucene replacement.

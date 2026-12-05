@@ -160,7 +160,7 @@ with an identical public API.
 | link:aho_corasick/[aho_corasick]           | Immutable Aho-Corasick multi-pattern byte search (all overlaps, lazy iterators, absolute-offset chunk streams).
 | link:bm25/[bm25]                           | Immutable inverted index with BM25 top-k ranking, generic document IDs, replaceable analysis, and score explanations.
 | link:analysis/[analysis]                   | Composable character/token analysis with offsets, positions, stop words, folding, stemming, synonyms, shingles, and n-grams.
-| link:search/[search]                       | Multi-field lexical/vector/hybrid search, parsed queries, live writers, refreshable snapshots, and WAL/snapshot durability (M0–M2).
+| link:search/[search]                       | Multi-field lexical/vector/hybrid search, parsed queries, live writers, refreshable snapshots, and WAL/snapshot durability, and application retrieval (M0–M3).
 | link:rank_fusion/[rank_fusion]             | Generic weighted reciprocal rank fusion with best-rank duplicate handling and stable ties.
 | link:edit_distance/[edit_distance]         | Explicit rune/byte Levenshtein distance (two-row DP, O(min(m,n)) memory).
 | link:bk_tree/[bk_tree]                     | Generic BK metric tree for typo-tolerant radius queries (snapshot results, brute-force differential tests).
