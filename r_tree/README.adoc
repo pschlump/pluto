@@ -1,0 +1,24 @@
+= r_tree
+
+A dynamic two-dimensional R-tree over `g_lib.RectHV` and generic values. Use for
+GIS features, viewports, CAD, collision broad phases, and spatial candidate
+joins. Bounding-box overlap is not an exact arbitrary-shape test.
+
+`New[T comparable]` uses == for deletion equality; `NewFunc` accepts custom
+equality. `Insert` permits duplicates. `Delete` removes one exactly matching
+rectangle/value pair. `Overlaps` includes touching boundaries and returns
+insertion-ordered snapshots; `All` does the same for every entry. `Len`, `IsEmpty`,
+and `Clear` complete the API.
+
+Bounds must be finite, non-NaN, and ordered. Invalid writes return errors;
+invalid queries return no matches. Zero/nil trees read empty but need a
+constructor for mutation.
+
+Nodes split quadratically at 17 entries, targeting 6..16 per non-root. Deletion
+collapses a single-child root and reinserts all entries if any non-root
+underflows, preserving balance at the cost of occasional O(n log n) deletion.
+Overlap-heavy queries can be O(n); no universal logarithmic guarantee is claimed.
+
+Use `r_tree_ts` for RWMutex synchronization and snapshot iterators. Random model
+tests cover queries, duplicate deletion, invalid geometry, balanced heights,
+node bounds, and underflow-driven rebuilds.

@@ -1,7 +1,7 @@
 # Proposed additions to Pluto: practical algorithms and data structures
 
-Status: P0 is merged in PR #1 and tagged `v0.1.29`. The P1 packages described
-below are implemented on `feature/p1-practical-algorithms`; P2 remains proposed.
+Status: P0 and P1 are merged in PRs #1/#2 and tagged `v0.1.29`/`v0.1.30`.
+The P2 packages are implemented on `feature/p2-spatial-and-vector-indexes`.
 
 Date: 2026-12-05
 
@@ -50,6 +50,11 @@ The P1 implementation includes rendezvous hashing, byte/rune edit distance,
 BK-trees, cuckoo filters and their `_ts` twin, MinHash plus banded LSH, DDSketch,
 Count-Min, reciprocal rank fusion, and exact vector k-NN. Package READMEs define
 final APIs, approximation contracts, error behavior, and concurrency boundaries.
+
+The P2 implementation includes a dynamic generic 2-D R-tree and `r_tree_ts`,
+plus incremental HNSW with exact-vector recall verification. R-tree deletion uses
+balanced underflow reinsertion. HNSW recall benchmarks use a deterministic
+clustered corpus committed as code rather than an external dataset download.
 
 All APIs below are sketches for discussion, not promised signatures. Effort
 means implementation plus package notes, checked examples, model/differential
