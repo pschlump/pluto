@@ -6,8 +6,12 @@ an exact category, and a 16-dimensional Euclidean vector. Both verify 5,001 comm
 matches, one rare-term match, 3,334 exact-phrase matches, and document 17 as its own
 nearest vector before running benchmarks.
 
-The measured operations are top-10 common and rare terms, two-term disjunction,
-Boolean with a keyword filter, exact phrase, and HNSW vector search. Go uses HNSW M=16 and
+The measured operations are top-10 common and rare terms, prefix, wildcard,
+one-edit fuzzy, two-term disjunction, Boolean with a keyword filter, exact phrase,
+and HNSW vector search. The expanded queries all verify 5,001 matches on the default
+corpus. Go fuzzy uses Unicode Levenshtein distance; Lucene uses its automaton and
+Damerau-Levenshtein behavior, so only the shared corpus match set is asserted.
+Go uses HNSW M=16 and
 EfConstruction=100; Lucene uses its corresponding defaults. Different graph
 implementations can have different recall, so throughput alone is not a valid
 vector-quality comparison. The M6 performance phase adds recall-at-k curves.
@@ -60,6 +64,23 @@ not matched, so vector throughput is not a quality-controlled comparison.
 These are short, workload-specific smoke results, not release-level evidence.
 The optimized engine is faster in two measured lexical cases, at rough Boolean
 parity, and slower on common terms, phrases, and vectors.
+
+## Recorded M1 expanded-query smoke comparison
+
+Same host and quick-run methodology, after adding analysis and query expansion:
+
+| Workload | Go | Lucene |
+|---|---:|---:|
+| Prefix | 14.5 µs | 7.58 µs |
+| Wildcard | 192.3 µs | 7.60 µs |
+| One-edit fuzzy | 552.2 µs | 29.2 µs |
+
+The current wildcard implementation compiles a Go regexp and scans the sorted
+dictionary. Fuzzy additionally runs dynamic-programming edit distance for terms
+passing the length filter, causing about 1.2 MiB and 36,000 allocations per query
+on this corpus. These are intentional correctness-first implementations. M6 should
+evaluate compiled automata, reusable scratch buffers, prefix-restricted expansion,
+and immutable query caches before claiming expanded-query competitiveness.
 
 ## Interpretation
 

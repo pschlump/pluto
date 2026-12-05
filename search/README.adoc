@@ -5,7 +5,7 @@ BM25 text retrieval, exact keywords, float64 ranges, stored fields, approximate
 HNSW vectors, Boolean composition, phrases, score explanations, and reciprocal
 rank fusion. Document IDs are generic and comparable.
 
-This is the M0 foundation for the Lucene replacement described in
+This implements M0 and the M1 analysis/query core in
 `docs/lucene-replacement-plan.md`; it is not yet feature-complete or durable.
 
 == Use
@@ -43,7 +43,8 @@ with weighted reciprocal rank fusion; it does not add incompatible score scales.
 == Fields and analysis
 
 * `Text` runs a configurable analyzer, indexes token frequencies and positions,
-  and scores with BM25. The default is `bm25.UnicodeWords`.
+  and scores with BM25. The default is `bm25.UnicodeWords`. `AnalyzeTokens` accepts
+  an `analysis.Pipeline` with offsets, gaps, synonyms, shingles, and other filters.
 * `Keyword` indexes the entire string as one exact term, including an empty string.
 * `Float64` supports `NumberRange` with independent inclusive/exclusive bounds.
   NaN and infinity are rejected in documents; infinite query bounds are allowed.
@@ -58,16 +59,30 @@ with weighted reciprocal rank fusion; it does not add incompatible score scales.
 
 `Config` defaults to `K1=1.2` and `B=0.75`. A supplied config requires positive
 finite K1 and B in `[0,1]`. A field boost defaults to 1 and must be positive and
-finite. A nil field analyzer selects `bm25.UnicodeWords`. The default analyzer is
-not UAX #29 segmentation, stemming, stop-word removal, or locale folding.
+finite. A field may set `Analyze` or `AnalyzeTokens`, but not both. A field with
+neither selects `bm25.UnicodeWords`. The default analyzer is not UAX #29
+segmentation, stemming, stop-word removal, or locale folding.
+`Config.MaxExpansions` defaults to 1024 and bounds dictionary and multi-phrase
+expansion.
 
 == Query semantics
 
 * `Term` performs exact indexed-term lookup without analysis on text or keyword
   fields.
-* `Match` analyzes input, removes duplicate nonempty terms, ORs them, and sums
-  their BM25 contributions.
-* `Phrase` analyzes input and requires consecutive positions. It has no slop.
+* `Match` analyzes text input, removes duplicate nonempty terms, ORs them, and sums
+  their BM25 contributions. On keyword fields it matches the entire input exactly.
+* `Phrase` uses analyzed relative positions, including stop-word gaps and
+  same-position synonym alternatives. It has no slop. `MultiPhrase` accepts raw
+  alternative terms at explicit positions.
+* `Prefix`, `Wildcard`, `Regexp`, `Fuzzy`, and `TermRange` expand the sorted term
+  dictionary. Wildcards use `*`, `?`, and backslash escapes; regexps use Go RE2;
+  fuzzy queries use zero to two Unicode-code-point Levenshtein edits.
+* `DisMax` uses maximum child score plus an optional tie-break contribution.
+  `ConstantScore` and `Boost` wrap other queries.
+* `ParseQuery` supports fielded terms, quoted phrases, parentheses, AND/OR/NOT,
+  `+`/`-`, wildcards, fuzzy suffixes, boosts, and numeric or lexical ranges.
+  Adjacent clauses are ORed and AND binds more tightly. It is deliberately not
+  Lucene's complete query-parser grammar.
 * `Boolean` supports `MustClause`, `ShouldClause`, `FilterClause`, and
   `MustNotClause`. Filters never contribute to scores. With no required clauses,
   at least one should clause is required. With required clauses, should clauses
@@ -115,10 +130,11 @@ and data distribution.
 == Explicit limitations
 
 There are no updates, deletes, persistence, commits, live readers, facets,
-highlighting, sorting, pagination, fuzzy/wildcard/regexp queries, query-string
-parsing, term vectors, offsets, or Lucene file-format compatibility. Vector
-results are approximate and currently have no pre-filtered k-NN. See the phased
-roadmap before using this package as a Lucene replacement.
+highlighting, sorting, pagination, span/interval queries, function scoring,
+BM25F, alternate similarities, stored term vectors, or Lucene file-format
+compatibility. Character-filter offsets are not mapped back to original input.
+Vector results are approximate and currently have no pre-filtered k-NN. See the
+phased roadmap before using this package as a Lucene replacement.
 
 == Benchmarks
 
@@ -134,3 +150,10 @@ parity (44.9 versus 44.3 µs). Common-term, phrase, and vector paths remained
 slower. Typical lexical allocations fell from about 92 KiB to under 1 KiB, and
 Boolean/filter allocations from about 277 KiB to 2.7 KiB. These short Apple M4 Max
 measurements are a baseline for M6, not release-level benchmark evidence.
+
+The M1 expanded-query smoke run measured prefix at 14.5 µs versus 7.58 µs,
+wildcard at 192.3 µs versus 7.60 µs, and one-edit fuzzy at 552.2 µs versus
+29.2 µs for Lucene. Wildcard and fuzzy currently scan the dictionary; fuzzy's
+correctness-first dynamic programming allocated about 1.2 MiB per query on the
+benchmark corpus. Compiled automata, reusable scratch, and query caching are M6
+optimization candidates.

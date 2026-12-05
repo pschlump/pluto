@@ -22,10 +22,13 @@ import org.apache.lucene.index.Term;
 import org.apache.lucene.index.VectorSimilarityFunction;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.FuzzyQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.search.PhraseQuery;
+import org.apache.lucene.search.PrefixQuery;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.WildcardQuery;
 import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.ByteBuffersDirectory;
@@ -63,6 +66,9 @@ public class LuceneBenchmark {
   private IndexSearcher searcher;
   private Query term;
   private Query rareTerm;
+  private Query prefix;
+  private Query wildcard;
+  private Query fuzzy;
   private Query match;
   private Query bool;
   private Query phrase;
@@ -82,6 +88,9 @@ public class LuceneBenchmark {
     searcher = new IndexSearcher(reader);
     term = new TermQuery(new Term("body", "search"));
     rareTerm = new TermQuery(new Term("body", "9999"));
+    prefix = new PrefixQuery(new Term("body", "sear"));
+    wildcard = new WildcardQuery(new Term("body", "sea*"));
+    fuzzy = new FuzzyQuery(new Term("body", "serch"), 1);
     match =
         new BooleanQuery.Builder()
             .add(new TermQuery(new Term("body", "search")), Occur.SHOULD)
@@ -114,6 +123,21 @@ public class LuceneBenchmark {
   }
 
   @Benchmark
+  public TopDocs prefix() throws IOException {
+    return searcher.search(prefix, 10);
+  }
+
+  @Benchmark
+  public TopDocs wildcard() throws IOException {
+    return searcher.search(wildcard, 10);
+  }
+
+  @Benchmark
+  public TopDocs fuzzy() throws IOException {
+    return searcher.search(fuzzy, 10);
+  }
+
+  @Benchmark
   public TopDocs match() throws IOException {
     return searcher.search(match, 10);
   }
@@ -138,9 +162,28 @@ public class LuceneBenchmark {
       int termCount = searcher.count(term);
       int phraseCount = searcher.count(phrase);
       int rareCount = searcher.count(rareTerm);
-      if (termCount != 5_001 || phraseCount != 3_334 || rareCount != 1) {
+      int prefixCount = searcher.count(prefix);
+      int wildcardCount = searcher.count(wildcard);
+      int fuzzyCount = searcher.count(fuzzy);
+      if (termCount != 5_001
+          || phraseCount != 3_334
+          || rareCount != 1
+          || prefixCount != 5_001
+          || wildcardCount != 5_001
+          || fuzzyCount != 5_001) {
         throw new IllegalStateException(
-            "corpus mismatch: term=" + termCount + " phrase=" + phraseCount + " rare=" + rareCount);
+            "corpus mismatch: term="
+                + termCount
+                + " phrase="
+                + phraseCount
+                + " rare="
+                + rareCount
+                + " prefix="
+                + prefixCount
+                + " wildcard="
+                + wildcardCount
+                + " fuzzy="
+                + fuzzyCount);
       }
     }
     TopDocs nearest = searcher.search(new KnnFloatVectorQuery("embedding", vector, 100), 100);
@@ -156,7 +199,7 @@ public class LuceneBenchmark {
     }
     if (documentCount == 10_000) {
       System.out.printf(
-          "Lucene contract: docs=%d term=5001 rare=1 phrase=3334 vectorTop=17%n", documentCount);
+          "Lucene contract: docs=%d term=5001 rare=1 prefix=5001 wildcard=5001 fuzzy=5001 phrase=3334 vectorTop=17%n", documentCount);
     }
   }
 

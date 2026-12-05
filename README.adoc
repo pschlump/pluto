@@ -159,7 +159,8 @@ with an identical public API.
 | link:substring/[substring]                 | Substring search: KMP, Boyer-Moore, Rabin-Karp (compile pattern once, search many texts; Sedgwick §5.3).
 | link:aho_corasick/[aho_corasick]           | Immutable Aho-Corasick multi-pattern byte search (all overlaps, lazy iterators, absolute-offset chunk streams).
 | link:bm25/[bm25]                           | Immutable inverted index with BM25 top-k ranking, generic document IDs, replaceable analysis, and score explanations.
-| link:search/[search]                       | Immutable multi-field lexical, Boolean, phrase, numeric-range, HNSW vector, stored-field, and hybrid search (M0 of the Lucene-replacement roadmap).
+| link:analysis/[analysis]                   | Composable character/token analysis with offsets, positions, stop words, folding, stemming, synonyms, shingles, and n-grams.
+| link:search/[search]                       | Immutable multi-field lexical/vector/hybrid search with Boolean, phrase, expanded, scored, and parsed queries (M0 + M1 core).
 | link:rank_fusion/[rank_fusion]             | Generic weighted reciprocal rank fusion with best-rank duplicate handling and stable ties.
 | link:edit_distance/[edit_distance]         | Explicit rune/byte Levenshtein distance (two-row DP, O(min(m,n)) memory).
 | link:bk_tree/[bk_tree]                     | Generic BK metric tree for typo-tolerant radius queries (snapshot results, brute-force differential tests).

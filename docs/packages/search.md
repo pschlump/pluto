@@ -1,7 +1,7 @@
 # search notes
 
-`search` is the M0 immutable, in-memory facade for multi-field lexical,
-structured, vector, and hybrid retrieval. It complements rather than replaces the
+`search` is the M0 plus M1-core immutable, in-memory facade for multi-field
+lexical, structured, vector, and hybrid retrieval. It complements rather than replaces the
 small single-field `bm25` package. `Index[ID]` maps generic comparable IDs to
 stable internal integer document numbers. All query ties use indexing order.
 
@@ -43,6 +43,17 @@ document positions. Vector input and stored-vector results are defensively copie
 Hybrid uses weighted RRF through `rank_fusion`, with independent candidate lists;
 RRF ties prefer lexical first appearance, then vector first appearance.
 
+M1 adds `analysis.Token` pipelines through `FieldConfig.AnalyzeTokens`; the old
+string Analyzer remains consecutive-position and backward compatible. Indexed
+positions honor increments, including stop gaps and same-position synonyms.
+Phrase analysis becomes bounded multi-phrase combinations when alternatives exist.
+Sorted field dictionaries support prefix, wildcard, regexp, fuzzy, and term-range
+queries with `MaxExpansions`. Regexp is Go RE2 and fuzzy is rune Levenshtein, not
+Lucene automaton/Damerau compatibility. DisMax, ConstantScore, and Boost compile
+into the same iterator tree. ParseQuery has bounded depth/clauses and supports
+fielded text/keywords, phrases, Booleans, wildcards, fuzzy suffixes, boosts, and
+signed numeric or lexical ranges.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are
@@ -52,6 +63,7 @@ Tests include checked examples, BM25 differential scores, phrase gaps and repeat
 terms, Boolean roles and minimum-should behavior, range boundaries, vector/hybrid
 behavior, defensive copies, deterministic model matching over 120 documents,
 stable top-k, targeted Explain-versus-iteration checks for every model document,
+expanded-query match sets, multi-token synonym phrases, parser success/error cases,
 concurrent queries, and a 10,000-document benchmark corpus contract.
 The package is immutable and needs no `_ts` twin.
 
@@ -65,7 +77,7 @@ optimization, Go led two-term and rare-term queries, roughly tied Boolean/filter
 and trailed common-term, phrase, and vector queries. Lexical allocations dropped
 from about 92 KiB to under 1 KiB and Boolean allocations from 277 KiB to 2.7 KiB.
 
-M1 analysis/query breadth, M2 live/durable indexing, M3 application retrieval,
-M4 advanced vector/spatial support, M5 hardening, and M6 performance are detailed
-in `docs/lucene-replacement-plan.md`. Do not describe M0 as a complete Lucene
-replacement.
+Remaining M1 advanced scoring/span/interval work, M2 live/durable indexing, M3
+application retrieval, M4 advanced vector/spatial support, M5 hardening, and M6
+performance are detailed in `docs/lucene-replacement-plan.md`. Do not describe the
+current M0 + M1 core as a complete Lucene replacement.

@@ -2,10 +2,11 @@
 
 Date: 2026-12-05
 
-Status: approved direction; M0 is the first implementation increment. This is a
-multi-release search-engine project, not a claim that Lucene has already been
-replaced. The authoritative capability matrix below must be updated with every
-release.
+Status: M0 and its focused performance pass were committed as `c967359` on
+`feature/lucene-replacement`. M1 analysis and query-core work is implemented on
+`feature/lucene-m1`, with advanced scoring and span/interval work still open.
+This is a multi-release search-engine project, not a claim that Lucene has already
+been replaced. The capability matrix below must be updated with every release.
 
 ## 1. Goal and scope
 
@@ -114,6 +115,17 @@ corpus; all unsupported field/query combinations fail explicitly.
   should-match, coordinated explanations, and Lucene differential score tests.
 - A safe query-string parser with explicit escaping and resource limits.
 
+M1 core now includes token offsets/positions, reusable pipelines, character
+filters, lowercase/folding/stop/length/stem/shingle/n-gram/synonym filters,
+prefix/wildcard/regexp/fuzzy/term-range expansion, multi-phrase alternatives,
+DisMax, constant-score, boosts, and a bounded query-string parser. The parser and
+expanded queries have Lucene/JMH benchmark counterparts where semantics align.
+
+Still open within M1: arbitrary-length synonym graphs, original-offset correction
+through character filters, span and interval families, function scoring,
+combined-field BM25F, alternate similarity models, and complete Lucene query-parser
+grammar. Same-length synonyms are supported; unequal lengths return errors.
+
 Exit gate: analysis token/position/offset goldens and query rewrites agree with
 published behavior or documented differences; pathological automata and clauses
 have hard limits.
@@ -197,6 +209,9 @@ Work items:
 6. Evaluate dense primitive posting arrays, document-at-a-time iterators,
    skip lists, block-max/WAND, impact ordering, vectorized distance kernels,
    segment parallelism, caches, and merge policy only behind correctness gates.
+   For M1 expansion, prioritize compiled wildcard/regexp/fuzzy automata,
+   prefix-restricted expansion, reusable edit-distance scratch, and immutable
+   compiled-query caches; the initial fuzzy benchmark allocates about 1.2 MiB.
 7. Add performance regression budgets to CI on a stable runner. GitHub shared
    runners provide trends, not authoritative cross-language speed claims.
 

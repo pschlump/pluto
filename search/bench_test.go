@@ -100,6 +100,9 @@ func TestBenchmarkCorpusContract(t *testing.T) {
 	}{
 		{query: Term("body", "search"), want: 5001},
 		{query: Term("body", "9999"), want: 1},
+		{query: Prefix("body", "sear"), want: 5001},
+		{query: Wildcard("body", "sea*"), want: 5001},
+		{query: Fuzzy("body", "serch", 1), want: 5001},
 		{query: Phrase("body", "embedded search"), want: 3334},
 	} {
 		got, err := index.Count(test.query)
@@ -142,6 +145,45 @@ func BenchmarkLuceneRareTerm(b *testing.B) {
 func BenchmarkLuceneMatch(b *testing.B) {
 	index := getBenchmarkIndex(b)
 	query := Match("body", "search vector")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkHits, benchmarkErr = index.Search(query, 10)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLucenePrefix(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := Prefix("body", "sear")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkHits, benchmarkErr = index.Search(query, 10)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneWildcard(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := Wildcard("body", "sea*")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkHits, benchmarkErr = index.Search(query, 10)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneFuzzy(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := Fuzzy("body", "serch", 1)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {

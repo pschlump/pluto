@@ -61,7 +61,7 @@ func (i *Index[ID]) Search(query Query, k int) ([]Hit[ID], error) {
 	switch query.kind {
 	case termQuery:
 		i.collectTerm(iterator, &queue, k)
-	case matchQuery:
+	case matchQuery, prefixQuery, wildcardQuery, regexpQuery, fuzzyQuery, termRangeQuery:
 		i.collectMatch(iterator, &queue, k)
 	default:
 		for iterator.next() {
@@ -262,27 +262,30 @@ type booleanChild struct {
 // queryIterator produces internal document IDs in strictly increasing order.
 // Every iterator is per-search mutable state; indexes and postings stay immutable.
 type queryIterator struct {
-	kind           queryKind
-	documents      int
-	field          *fieldData
-	terms          []string
-	cursors        []postingCursor
-	idfs           []float64
-	docs           []int
-	position       int
-	children       []booleanChild
-	minimumShould  int
-	simpleBoolean  bool
-	booleanLead    int
-	current        int
-	score          float64
-	done           bool
-	scoreNeeded    bool
-	phrasePostings []posting
-	phraseOffsets  []int
-	phraseBase     int
-	k1             float64
-	b              float64
+	kind            queryKind
+	documents       int
+	field           *fieldData
+	terms           []string
+	cursors         []postingCursor
+	idfs            []float64
+	docs            []int
+	position        int
+	children        []booleanChild
+	minimumShould   int
+	simpleBoolean   bool
+	booleanLead     int
+	current         int
+	score           float64
+	done            bool
+	scoreNeeded     bool
+	phrasePostings  []posting
+	phraseOffsets   []int
+	phraseBase      int
+	phrasePositions []int
+	k1              float64
+	b               float64
+	factor          float64
+	tieBreak        float64
 }
 
 func newQueryIterator(documents int, kind queryKind, k1, b float64) *queryIterator {
@@ -295,6 +298,19 @@ func (q *queryIterator) setScoreNeeded(needed bool) {
 		for _, child := range q.children {
 			child.iterator.setScoreNeeded(false)
 		}
+	}
+}
+
+func (q *queryIterator) setDisjunction(field *fieldData, terms []string) {
+	q.kind = matchQuery
+	q.field = field
+	q.terms = terms
+	q.cursors = make([]postingCursor, len(terms))
+	q.idfs = make([]float64, len(terms))
+	for position, term := range terms {
+		postings := field.postings[term]
+		q.cursors[position].postings = postings
+		q.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
 	}
 }
 
@@ -319,41 +335,28 @@ func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
 		if field == nil {
 			return result, nil
 		}
-		if field.kind != TextKind {
-			return nil, fmt.Errorf("%w: Match requires text field %q", ErrInvalidQuery, query.field)
+		if field.kind != TextKind && field.kind != KeywordKind {
+			return nil, fmt.Errorf("%w: Match requires text or keyword field %q", ErrInvalidQuery, query.field)
 		}
-		result.field = field
-		result.terms = uniqueTerms(field.analyze(query.text))
-		result.cursors = make([]postingCursor, len(result.terms))
-		result.idfs = make([]float64, len(result.terms))
-		for position, term := range result.terms {
-			postings := field.postings[term]
-			result.cursors[position].postings = postings
-			result.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
+		if field.kind == KeywordKind {
+			result.setDisjunction(field, []string{query.text})
+		} else {
+			result.setDisjunction(field, uniqueTerms(field.terms(query.text)))
 		}
 	case phraseQuery:
-		field := i.fields[query.field]
-		if field == nil {
-			result.cursors = []postingCursor{{}}
-			return result, nil
-		}
-		if field.kind != TextKind {
-			return nil, fmt.Errorf("%w: Phrase requires text field %q", ErrInvalidQuery, query.field)
-		}
-		result.field = field
-		result.terms = nonemptyTerms(field.analyze(query.text))
-		result.cursors = make([]postingCursor, len(result.terms))
-		result.idfs = make([]float64, len(result.terms))
-		for position, term := range result.terms {
-			postings := field.postings[term]
-			result.cursors[position].postings = postings
-			result.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
-			if len(postings) < len(result.cursors[result.phraseBase].postings) {
-				result.phraseBase = position
+		var levels []PhrasePosition
+		if field := i.fields[query.field]; field != nil {
+			var err error
+			levels, err = field.positionedPhrase(query.text)
+			if err != nil {
+				return nil, err
 			}
 		}
-		result.phrasePostings = make([]posting, len(result.terms))
-		result.phraseOffsets = make([]int, len(result.terms))
+		return i.compilePhraseLevels(query.field, levels)
+	case multiPhraseQuery:
+		return i.compilePhraseLevels(query.field, query.phrase)
+	case prefixQuery, wildcardQuery, regexpQuery, fuzzyQuery, termRangeQuery:
+		return i.compileExpanded(query)
 	case matchAllQuery:
 		return result, nil
 	case numberRangeQuery:
@@ -382,6 +385,26 @@ func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
 		}
 		slices.Sort(result.docs)
 		result.docs = slices.Compact(result.docs)
+	case disMaxQuery:
+		result.tieBreak = query.tieBreak
+		result.children = make([]booleanChild, len(query.queries))
+		for position, childQuery := range query.queries {
+			child, err := i.compile(childQuery)
+			if err != nil {
+				return nil, err
+			}
+			result.children[position] = booleanChild{occur: Should, iterator: child}
+		}
+	case constantScoreQuery, boostQuery:
+		result.factor = query.factor
+		child, err := i.compile(query.queries[0])
+		if err != nil {
+			return nil, err
+		}
+		if query.kind == constantScoreQuery {
+			child.setScoreNeeded(false)
+		}
+		result.children = []booleanChild{{occur: Must, iterator: child}}
 	case booleanQuery:
 		required, shouldCount := false, 0
 		result.children = make([]booleanChild, len(query.clauses))
@@ -491,6 +514,10 @@ func (q *queryIterator) next() bool {
 		return q.advanceRange(target)
 	case booleanQuery:
 		return q.advanceBoolean(target)
+	case disMaxQuery:
+		return q.advanceDisMax(target)
+	case constantScoreQuery, boostQuery:
+		return q.advanceScoreWrapper(target)
 	default:
 		return q.finish()
 	}
@@ -527,6 +554,10 @@ func (q *queryIterator) advanceSlow(target int) bool {
 		return q.advanceRange(target)
 	case booleanQuery:
 		return q.advanceBoolean(target)
+	case disMaxQuery:
+		return q.advanceDisMax(target)
+	case constantScoreQuery, boostQuery:
+		return q.advanceScoreWrapper(target)
 	default:
 		return q.finish()
 	}
@@ -634,7 +665,7 @@ func (q *queryIterator) phraseDocument() bool {
 			}
 			positions := q.phrasePostings[offset].positions
 			positionIndex := q.phraseOffsets[offset]
-			target := position + offset - q.phraseBase
+			target := position + q.phrasePositions[offset] - q.phrasePositions[q.phraseBase]
 			for positionIndex < len(positions) && positions[positionIndex] < target {
 				positionIndex++
 			}
@@ -668,6 +699,43 @@ func (q *queryIterator) advanceRange(target int) bool {
 		return q.finish()
 	}
 	q.current, q.score = q.docs[q.position], 1
+	return true
+}
+
+func (q *queryIterator) advanceDisMax(target int) bool {
+	nearest := q.documents
+	maximum, total := 0.0, 0.0
+	for _, child := range q.children {
+		if !child.iterator.advance(target) {
+			continue
+		}
+		document := child.iterator.current
+		if document < nearest {
+			nearest = document
+			maximum, total = child.iterator.score, child.iterator.score
+		} else if document == nearest {
+			total += child.iterator.score
+			maximum = max(maximum, child.iterator.score)
+		}
+	}
+	if nearest == q.documents {
+		return q.finish()
+	}
+	q.current = nearest
+	q.score = maximum + q.tieBreak*(total-maximum)
+	return true
+}
+
+func (q *queryIterator) advanceScoreWrapper(target int) bool {
+	child := q.children[0].iterator
+	if !child.advance(target) {
+		return q.finish()
+	}
+	q.current = child.current
+	q.score = q.factor
+	if q.kind == boostQuery {
+		q.score *= child.score
+	}
 	return true
 }
 
@@ -818,16 +886,27 @@ func (i *Index[ID]) explain(document int, query Query) (Explanation[ID], error) 
 		result.Score = iterator.score
 	}
 	switch query.kind {
-	case termQuery, matchQuery, phraseQuery:
+	case termQuery, matchQuery, phraseQuery, multiPhraseQuery, prefixQuery, wildcardQuery, regexpQuery, fuzzyQuery, termRangeQuery:
 		field := i.fields[query.field]
 		if field == nil {
 			return result, nil
 		}
 		terms := []string{query.text}
-		if query.kind == matchQuery {
-			terms = uniqueTerms(field.analyze(query.text))
+		if expandedQuery(query.kind) {
+			terms = iterator.terms
+		} else if query.kind == matchQuery {
+			if field.kind == KeywordKind {
+				terms = []string{query.text}
+			} else {
+				terms = uniqueTerms(field.terms(query.text))
+			}
+		} else if query.kind == multiPhraseQuery {
+			terms = nil
+			for _, level := range query.phrase {
+				terms = append(terms, level.Terms...)
+			}
 		} else if query.kind == phraseQuery {
-			terms = nonemptyTerms(field.analyze(query.text))
+			terms = nonemptyTerms(field.terms(query.text))
 		}
 		for _, term := range terms {
 			entry := TermExplanation{Field: query.field, Term: term, Boost: field.boost}
@@ -848,6 +927,18 @@ func (i *Index[ID]) explain(document int, query Query) (Explanation[ID], error) 
 				return Explanation[ID]{}, err
 			}
 			child.Occur = clause.Occur
+			result.Children = append(result.Children, child)
+		}
+	case disMaxQuery, constantScoreQuery, boostQuery:
+		for _, childQuery := range query.queries {
+			child, err := i.explain(document, childQuery)
+			if err != nil {
+				return Explanation[ID]{}, err
+			}
+			child.Occur = Must
+			if query.kind == disMaxQuery {
+				child.Occur = Should
+			}
 			result.Children = append(result.Children, child)
 		}
 	}

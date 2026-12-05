@@ -15,9 +15,10 @@ BSD 3 Clause Licensed.
 // approximate HNSW retrieval, while Hybrid combines lexical and vector ranks
 // with reciprocal rank fusion.
 //
-// This package is the M0 foundation described in docs/lucene-replacement-plan.md.
-// It is not a Lucene file-format port. Updates, deletes, persistence, slop,
-// facets, highlighting, and query-string parsing are not implemented.
+// This package implements the M0 foundation and M1 analysis/query core described
+// in docs/lucene-replacement-plan.md. It is not a Lucene file-format port. Updates,
+// deletes, persistence, phrase slop, span/interval queries, facets, highlighting,
+// function scoring, BM25F, and alternate similarities remain unimplemented.
 package search
 
 import (
@@ -27,6 +28,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/pschlump/pluto/analysis"
 	"github.com/pschlump/pluto/bm25"
 	"github.com/pschlump/pluto/hnsw"
 	"github.com/pschlump/pluto/vector_search"
@@ -40,8 +42,15 @@ var (
 	ErrInvalidConfig = errors.New("search: invalid configuration")
 )
 
-// Analyzer converts text into index terms.
+// Analyzer converts text into index terms with consecutive positions.
 type Analyzer func(text string) []string
+
+// Token is analysis.Token, including offsets and position metadata.
+type Token = analysis.Token
+
+// TokenAnalyzer converts text into positioned tokens, for example with
+// analysis.Pipeline.Analyze.
+type TokenAnalyzer func(text string) []Token
 
 // FieldKind identifies a field's indexed representation.
 type FieldKind uint8
@@ -92,11 +101,14 @@ type Document[ID comparable] struct {
 	Fields []Field
 }
 
-// FieldConfig configures one field. A nil Analyze selects bm25.UnicodeWords.
-// Boost defaults to 1 and must be positive and finite. HNSW zero values use the
-// hnsw defaults; Distance defaults to EuclideanDistance.
+// FieldConfig configures one field. AnalyzeTokens supplies positioned analysis;
+// Analyze is the backward-compatible consecutive-term form. Setting both is an
+// error. When both are nil, Analyze defaults to bm25.UnicodeWords. Boost defaults
+// to 1 and must be positive and finite. HNSW zero values use the hnsw defaults;
+// Distance defaults to EuclideanDistance.
 type FieldConfig struct {
 	Analyze        Analyzer
+	AnalyzeTokens  TokenAnalyzer
 	Boost          float64
 	M              int
 	EfConstruction int
@@ -106,10 +118,13 @@ type FieldConfig struct {
 
 // Config controls scoring and field analysis. With no Config, K1=1.2 and
 // B=0.75. A supplied Config requires positive finite K1 and B in [0,1].
+// MaxExpansions limits dictionary or multi-phrase alternatives and defaults to
+// 1024 when zero.
 type Config struct {
-	K1     float64
-	B      float64
-	Fields map[string]FieldConfig
+	K1            float64
+	B             float64
+	Fields        map[string]FieldConfig
+	MaxExpansions int
 }
 
 // DefaultConfig returns conventional BM25 parameters.
@@ -122,18 +137,20 @@ type posting struct {
 }
 
 type fieldData struct {
-	kind         FieldKind
-	analyze      Analyzer
-	boost        float64
-	postings     map[string][]posting
-	lengths      []int
-	nextPosition []int
-	totalLength  int
-	docCount     int
-	averageLen   float64
-	numbers      []numberEntry
-	vectors      *hnsw.Index[int]
-	config       FieldConfig
+	kind          FieldKind
+	analyze       Analyzer
+	analyzeTokens TokenAnalyzer
+	boost         float64
+	postings      map[string][]posting
+	dictionary    []string
+	lengths       []int
+	nextPosition  []int
+	totalLength   int
+	docCount      int
+	averageLen    float64
+	numbers       []numberEntry
+	vectors       *hnsw.Index[int]
+	config        FieldConfig
 }
 
 type numberEntry struct {
@@ -149,11 +166,12 @@ type storedDocument[ID comparable] struct {
 // Index is an immutable search snapshot. A nil index behaves as empty for
 // lexical queries and document iteration.
 type Index[ID comparable] struct {
-	documents []storedDocument[ID]
-	ids       map[ID]int
-	fields    map[string]*fieldData
-	k1        float64
-	b         float64
+	documents     []storedDocument[ID]
+	ids           map[ID]int
+	fields        map[string]*fieldData
+	k1            float64
+	b             float64
+	maxExpansions int
 }
 
 // New builds an immutable index. Construction is O(total analyzed tokens plus
@@ -170,19 +188,27 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 	if math.IsNaN(config.K1) || math.IsInf(config.K1, 0) || config.K1 <= 0 || math.IsNaN(config.B) || math.IsInf(config.B, 0) || config.B < 0 || config.B > 1 {
 		return nil, fmt.Errorf("%w: K1 must be positive and finite and B must be in [0,1]", ErrInvalidConfig)
 	}
+	if config.MaxExpansions < 0 {
+		return nil, fmt.Errorf("%w: negative MaxExpansions", ErrInvalidConfig)
+	}
+	if config.MaxExpansions == 0 {
+		config.MaxExpansions = 1024
+	}
 	index := &Index[ID]{
 		documents: make([]storedDocument[ID], len(documents)),
 		ids:       make(map[ID]int, len(documents)),
 		fields:    make(map[string]*fieldData),
-		k1:        config.K1,
-		b:         config.B,
+		k1:        config.K1, b: config.B, maxExpansions: config.MaxExpansions,
 	}
 	fieldConfigs := make(map[string]FieldConfig, len(config.Fields))
 	for name, fieldConfig := range config.Fields {
 		if name == "" {
 			return nil, fmt.Errorf("%w: empty configured field name", ErrInvalidConfig)
 		}
-		if fieldConfig.Analyze == nil {
+		if fieldConfig.Analyze != nil && fieldConfig.AnalyzeTokens != nil {
+			return nil, fmt.Errorf("%w: field %q sets both analyzers", ErrInvalidConfig, name)
+		}
+		if fieldConfig.Analyze == nil && fieldConfig.AnalyzeTokens == nil {
 			fieldConfig.Analyze = bm25.UnicodeWords
 		}
 		if fieldConfig.Boost == 0 {
@@ -212,7 +238,7 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 			field := index.fields[input.Name]
 			if field == nil {
 				field = &fieldData{
-					kind: input.Kind, analyze: fieldConfig.Analyze,
+					kind: input.Kind, analyze: fieldConfig.Analyze, analyzeTokens: fieldConfig.AnalyzeTokens,
 					boost: fieldConfig.Boost, lengths: make([]int, len(documents)),
 					nextPosition: make([]int, len(documents)), config: fieldConfig,
 				}
@@ -233,7 +259,9 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 					field.docCount++
 					seenText[input.Name] = true
 				}
-				indexTextField(field, number, input)
+				if err := indexTextField(field, number, input); err != nil {
+					return nil, fmt.Errorf("document %d field %q: %w", number, input.Name, err)
+				}
 			case Float64Kind:
 				field.numbers = append(field.numbers, numberEntry{value: input.Number, document: number})
 			case VectorKind:
@@ -259,6 +287,13 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 		}
 	}
 	for _, field := range index.fields {
+		if field.postings != nil {
+			field.dictionary = make([]string, 0, len(field.postings))
+			for term := range field.postings {
+				field.dictionary = append(field.dictionary, term)
+			}
+			slices.Sort(field.dictionary)
+		}
 		if field.docCount != 0 {
 			field.averageLen = float64(field.totalLength) / float64(field.docCount)
 		}
@@ -308,20 +343,17 @@ type localPosting struct {
 	positions []int
 }
 
-func indexTextField(field *fieldData, document int, input Field) {
-	tokens := []string{input.Text}
-	if input.Kind == TextKind {
-		tokens = field.analyze(input.Text)
-	}
-	local := make(map[string]*localPosting, len(tokens))
+func indexTextField(field *fieldData, document int, input Field) error {
+	local := make(map[string]*localPosting)
 	position := field.nextPosition[document]
 	if position != 0 {
 		position++
 	}
+	lastPosition := position - 1
 	count := 0
-	for _, term := range tokens {
+	add := func(term string, tokenPosition int) {
 		if term == "" && input.Kind == TextKind {
-			continue
+			return
 		}
 		entry := local[term]
 		if entry == nil {
@@ -329,18 +361,40 @@ func indexTextField(field *fieldData, document int, input Field) {
 			local[term] = entry
 		}
 		entry.frequency++
-		entry.positions = append(entry.positions, position)
-		position++
+		entry.positions = append(entry.positions, tokenPosition)
 		count++
 	}
+	if input.Kind == TextKind && field.analyzeTokens != nil {
+		for index, token := range field.analyzeTokens(input.Text) {
+			if token.PositionIncrement < 0 || index == 0 && token.PositionIncrement == 0 {
+				return fmt.Errorf("%w: invalid position increment %d at token %d", ErrInvalidField, token.PositionIncrement, index)
+			}
+			lastPosition += token.PositionIncrement
+			add(token.Term, lastPosition)
+		}
+	} else {
+		tokens := []string{input.Text}
+		if input.Kind == TextKind {
+			tokens = field.analyze(input.Text)
+		}
+		for _, term := range tokens {
+			lastPosition++
+			add(term, lastPosition)
+		}
+	}
 	for term, entry := range local {
+		positions := entry.positions
+		slices.Sort(positions)
 		field.postings[term] = append(field.postings[term], posting{
-			document: document, frequency: entry.frequency, positions: entry.positions,
+			document: document, frequency: entry.frequency, positions: positions,
 		})
 	}
-	field.nextPosition[document] = position
+	if count != 0 {
+		field.nextPosition[document] = lastPosition + 1
+	}
 	field.lengths[document] += count
 	field.totalLength += count
+	return nil
 }
 
 // Len returns the number of documents.
@@ -386,4 +440,40 @@ func (i *Index[ID]) All() iter.Seq[ID] {
 func cloneField(field Field) Field {
 	field.Vector = slices.Clone(field.Vector)
 	return field
+}
+
+func (f *fieldData) terms(text string) []string {
+	if f.analyzeTokens != nil {
+		return analysis.Terms(f.analyzeTokens(text))
+	}
+	return f.analyze(text)
+}
+
+func (f *fieldData) positionedPhrase(text string) ([]PhrasePosition, error) {
+	if f.analyzeTokens == nil {
+		terms := nonemptyTerms(f.analyze(text))
+		levels := make([]PhrasePosition, len(terms))
+		for position, term := range terms {
+			levels[position] = PhrasePosition{Position: position, Terms: []string{term}}
+		}
+		return levels, nil
+	}
+	var levels []PhrasePosition
+	position := -1
+	for index, token := range f.analyzeTokens(text) {
+		if token.PositionIncrement < 0 || index == 0 && token.PositionIncrement == 0 {
+			return nil, fmt.Errorf("%w: invalid first or negative position increment", ErrInvalidQuery)
+		}
+		position += token.PositionIncrement
+		if token.Term == "" {
+			continue
+		}
+		if token.PositionIncrement == 0 && len(levels) != 0 {
+			last := &levels[len(levels)-1]
+			last.Terms = append(last.Terms, token.Term)
+		} else {
+			levels = append(levels, PhrasePosition{Position: position, Terms: []string{token.Term}})
+		}
+	}
+	return levels, nil
 }
