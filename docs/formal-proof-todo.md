@@ -11,9 +11,12 @@ hatches. Two go2lean model limitations (`multiway_merge` stability via
 unmodeled `index_pq.compare` closure; `min_max_pq` `trickleDown` via unmodeled
 `bestDescendant` mutating-local closure) are recorded as shown-spurious model
 artefacts, never counted as passes — see `verification/manifests/multiway_merge.json`
-and `verification/manifests/min_max_pq.json`.
+and `verification/manifests/min_max_pq.json`. Phase 6 is in progress on
+`wip/glm-phase-06-mergeable-heaps`. The P0–P2 feature releases add 17 packages
+requiring proof work; they are appended as Phases 43–51 below and remain
+unverified until they independently pass the phase gate.
 
-Date: 2026-12-04 (revised from 2026-11-22)
+Date: 2026-12-05 (revised from 2026-12-04 and 2026-11-22)
 
 ## 1. Executive summary
 
@@ -313,7 +316,7 @@ cost of later packages; difficult specifications or tool gaps can increase it.
 | `ranges`, `range_set`, `range_map` | Endpoint order/bound algebra, discrete-domain `Canonical` & overflow-checked `ContiguousSet`, sorted pairwise-disjoint/non-empty invariant enabling binary-searched `connectedWindow` splices, exact split/coalesce/complement | go2lean or Dafny | 5–12 weeks each |
 | `set_view`, `set_util`, `map_util`, `iter_util` | Algebraic set-view membership/dedup without auxiliary sets, write-through `MutableView` predicate enforcement, odometer Cartesian / binary PowerSet early stop, `UniqueIndex`/4-way map diff, `iter.Seq`/`Seq2` composition and `iter.Pull` cleanup | go2lean/Dafny for pure logic; Gobra for live views | 2–6 weeks each |
 | `fenwick_tree`, `segment_tree`, `sparse_vector` | Indexed map abstraction, prefix/range combination, canonical nonzero representation | go2lean/Dafny | 4–8 weeks each |
-| `bitmap`, `crc`, `hashing` (and `internal/murmur3`) | Bit-vector semantics, index rules, polynomial/table equivalence, endian-explicit `HashCode`, chunk-independent Murmur3/SipHash/FarmHash/Fingerprint2011, `ConsistentHash` jump LCG bounds | go2lean or Dafny with bit vectors | 3–10 weeks each |
+| `bitmap`, `crc`, `hashing` (and `internal/murmur3`) | Bit-vector semantics, index rules, polynomial/table equivalence, endian-explicit `HashCode`, chunk-independent Murmur3/SipHash/FarmHash/Fingerprint2011, `ConsistentHash` jump LCG bounds, plus rendezvous length framing, stable assignment, minimal remapping, and tie rules | go2lean or Dafny with bit vectors | 3–10 weeks each |
 | `math_util` | Checked/saturating signed & unsigned arithmetic and conversions, exact `RoundingMode` divide/log2/log10/sqrt (threshold tables, no irrational ties), 128-bit `Binomial` overflow soundness, Montgomery-multiplication deterministic Miller–Rabin `IsPrime` over all `uint64` | go2lean/Dafny (bit-vector/SMT) plus Rocq/Lean for primality witness completeness | 6–14 weeks |
 | `binary_tree`, `splay_tree` | BST order, parent/child ownership, node multiset, rotations and deletion | Gobra | 8–18 weeks each |
 | `avl_tree`, `rb_tree`, `interval_tree` | BST plus cached height/color/max endpoint, rotations, deletion, rank where present | Gobra with Dafny support | 10–24 weeks each |
@@ -519,14 +522,15 @@ fidelity and zero escape hatches by `verification/manifests/manifest_test.go`.
 See `verification/results/phase1-report.md` for timings and tool versions
 (unified Z3 `4.16.0` for both Dafny `4.11.0` and Gobra `v26.09`, plus `go2lean v0.1.3`).
 
-### 7.5 Remaining phases (Phases 2–42)
+### 7.5 Remaining phases (Phases 2–51)
 
-All 168 remaining top-level packages (plus internal helpers `internal/murmur3`,
-`internal/tableview`, `internal/lzmacore`, `internal/testgraphs`) are
-partitioned across 41 branch-sized phases grouped into six tracks. Every phase
-is sized to roughly **2× Phase 0 + Phase 1** (typically 1,500–3,500 production
+The original 168 remaining top-level packages (plus internal helpers
+`internal/murmur3`, `internal/tableview`, `internal/lzmacore`,
+`internal/testgraphs`) are partitioned across Phases 2–42 in six tracks. The
+P0–P2 additions append 17 packages in Phases 43–51 under Track G. Every phase is
+sized to roughly **2× Phase 0 + Phase 1** (typically 1,500–3,500 production
 LOC or 2–7 packages of matching proof difficulty, except single substantial
-codecs and disk stores that warrant their own phase).
+codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 ---
 
@@ -622,8 +626,10 @@ codecs and disk stores that warrant their own phase).
     `RoundingMode` divide/log2/log10/sqrt without `math/big`, 128-bit `Binomial`
     early-overflow proof, Montgomery-reduced `IsPrime` (`math_util`); Redis
     bit-vector indexing & `BitPos` (`bitmap`); CRC table/polynomial equivalence
-    (`crc`); endian-explicit `HashCode`, chunk-independent hashes, and
-    `ConsistentHash` jump bounds (`hashing`).
+    (`crc`); endian-explicit `HashCode`, chunk-independent hashes,
+    `ConsistentHash` jump bounds, and `Rendezvous`/`RendezvousString` length
+    framing, order independence for distinct nodes, lowest-index ties, and
+    minimal remapping (`hashing`).
 
 - [ ] **Phase 9 (`verify/phase-09-chained-and-probing-hashes`)** — 4 packages
   (~3,350 LOC): `hash_tab`, `hash_tab_bt`, `hash_tab_dll`, `hash_grow`.
@@ -939,6 +945,116 @@ codecs and disk stores that warrant their own phase).
   - *Properties:* multi-file `.rec` + `.eq` + `.ord` composition, fsync
     ordering (`.rec` before index stores; delete frees slot last), self-describing
     record-slot read repair, and cross-index crash recovery.
+
+---
+
+#### Track G — P0–P2 search, similarity, sketches, spatial & vector indexes (Phases 43–51)
+
+These phases cover the feature releases tagged `v0.1.29` through `v0.1.31`.
+They deliberately follow the original roadmap so completed phase numbering and
+saved branches remain stable. Each package still needs its own proof manifest,
+README *Formal Verification* section, differential connection to real Go, and
+full phase gate before any box below is checked.
+
+- [ ] **Phase 43 (`verify/phase-43-lexical-string-and-ranking`)** — 4 packages:
+  `aho_corasick`, `bm25`, `edit_distance`, `rank_fusion`.
+  - *Routes:* Dafny + `go2lean` for pure algorithms; Gobra for immutable
+    publication and slice ownership; reuse the existing substring specs.
+  - *Properties:* Aho–Corasick trie/failure/terminal-link invariants, exact
+    half-open offsets, all overlapping/nested/duplicate matches, deterministic
+    output order, early termination, and chunk-stream equivalence to whole-text
+    search (`aho_corasick`); BM25 posting frequencies, document lengths,
+    collection statistics, exact formula evaluation, OR candidate completeness,
+    stable bounded top-k, and per-term explanation sum (`bm25`); Levenshtein DP
+    recurrence and rune/byte distinction (`edit_distance`); best-rank-only
+    duplicate handling, weighted RRF arithmetic, and stable first-appearance
+    ties (`rank_fusion`). Custom analyzer lawfulness and floating-point score
+    rounding are explicit assumptions/layers.
+
+- [ ] **Phase 44 (`verify/phase-44-astar-and-exact-vector`)** — 2 packages:
+  `astar`, `vector_search`.
+  - *Routes:* Dafny for graph search and exact k-NN; Rocq/Flocq or an equivalent
+    IEEE-754 layer for distances and `g+h` rounding/overflow claims.
+  - *Properties:* nonnegative finite-edge validation, frontier order by `g+h`,
+    stale-entry elimination, cheaper-route reopening, path reconstruction and
+    exact path-cost relation, termination on finite reachable graphs, and
+    optimality under admissible heuristics without assuming consistency
+    (`astar`); dimension/error checks, exhaustive candidate scoring, stable
+    distance ordering, and top-k completeness (`vector_search`). Prove Euclidean
+    and cosine formulas separately, including zero-vector cosine rejection.
+
+- [ ] **Phase 45 (`verify/phase-45-roaring`)** — 1 package: `roaring`.
+  - *Routes:* Dafny bit-vector/set model plus Gobra for slice ownership.
+  - *Properties:* strictly ordered high-16-bit chunks; sorted unique arrays;
+    1,024-word bitsets; array/bitset conversion at 4,096; cached cardinality;
+    inclusive rank and zero-based select; ordered iteration; exact intersection,
+    union, difference, and xor; deep clone/freeze/thaw non-aliasing; nil/zero
+    behavior. Run containers and the portable wire codec are not implemented and
+    are not part of this phase's claim.
+
+- [ ] **Phase 46 (`verify/phase-46-metric-and-minhash-indexes`)** — 2 packages:
+  `bk_tree`, `minhash`.
+  - *Routes:* Gobra + Dafny for tree ownership/pruning and signature/LSH state;
+    Lean/Rocq probability models for estimator and candidate-recall claims.
+  - *Properties:* metric-law assumptions, distance-zero duplicate behavior,
+    triangle-inequality pruning completeness, and distance/insertion result order
+    (`bk_tree`); deterministic seeded minima, signature compatibility and
+    immutability, defensive copies, explicit empty-set similarity, band hashing,
+    add/replace/remove consistency, and stable candidate order (`minhash`).
+    Separate deterministic band-membership correctness from probabilistic
+    Jaccard accuracy, false-candidate, and false-negative bounds.
+
+- [ ] **Phase 47 (`verify/phase-47-cuckoo-filter`)** — 1 package:
+  `cuckoo_filter`.
+  - *Routes:* Dafny + Gobra; probabilistic FPP proof separately in Lean/Rocq.
+  - *Properties:* two-candidate location relation, alternate-index involution,
+    nonzero fingerprints, no false negatives after legal operation sequences,
+    eight-duplicate bound, bounded 500-kick termination, and exact fingerprint
+    multiset preservation when failed insertion rolls back every swap. Deletion
+    of absent colliding keys is outside the legal-use theorem. FPP and occupancy
+    guarantees require explicit hash-distribution assumptions.
+
+- [ ] **Phase 48 (`verify/phase-48-streaming-sketches`)** — 2 packages:
+  `count_min`, `ddsketch`.
+  - *Routes:* Dafny + `go2lean` for deterministic counters and maps; probability
+    and IEEE-754 frameworks for statistical/error guarantees.
+  - *Properties:* Count–Min row/column placement, min-estimator refinement,
+    no-underestimate invariant, exact total, atomic cell/total overflow errors,
+    compatible merge, and separate epsilon/delta error bound (`count_min`);
+    logarithmic gamma mapping, positive/negative ordering, exact zero bucket,
+    nearest-rank selection, bucket representative bounds, and atomic compatible
+    merge (`ddsketch`). State the nonzero relative-error theorem separately from
+    interpolated quantiles and ranks immediately around zero.
+
+- [ ] **Phase 49 (`verify/phase-49-r-tree`)** — 1 package: `r_tree`.
+  - *Routes:* Gobra for recursive ownership + Dafny for geometry/split/query
+    models; IEEE-754 analysis for coordinate arithmetic.
+  - *Properties:* common leaf depth, non-root occupancy 6..16, root condensation,
+    parent/child bounds agreement, quadratic split partition and entry
+    preservation, exact-entry deletion, underflow-reinsertion entry/count/order
+    preservation, and overlap-query completeness against a linear model.
+    Touching-boundary semantics, invalid geometry, duplicate entries, custom
+    equality, and potential O(n) queries/deletion are explicit contract parts.
+
+- [ ] **Phase 50 (`verify/phase-50-hnsw`)** — 1 package: `hnsw`.
+  - *Routes:* Dafny for layered graph/search models; Gobra for mutable graph
+    ownership; IEEE-754 and probability/recall evaluation as separate layers.
+  - *Properties:* node/ID bijection, vector copying, level/link slice bounds,
+    M/2M degree caps, deterministic seeded level assignment, greedy-descent
+    progress, visited-set membership, bounded best-first candidate retention,
+    diversified neighbor selection, stable result order, and query-side freedom
+    from graph mutation. No exact-nearest-neighbor theorem is claimed: recall@k
+    remains an empirical distribution/parameter property. Custom distances must
+    be deterministic, total, nonnegative, and finite for valid vectors.
+
+- [ ] **Phase 51 (`verify/phase-51-new-ts-twins`)** — 3 `_ts` packages:
+  `roaring_ts`, `cuckoo_filter_ts`, `r_tree_ts`.
+  - *Routes:* TLA+ lock/snapshot protocols + Gobra `sync.RWMutex` wrappers.
+  - *Properties:* underlying sequential invariants, race freedom,
+    linearizability, snapshot-iterator isolation, `Lock`+`Nl*` ownership,
+    write-lock mutation discipline, nil/zero behavior, and deadlock freedom.
+    For `roaring_ts`, prove operand-at-a-time algebra snapshots avoid two-lock
+    cycles and document that operands can represent different instants.
 
 ### 7.6 Ongoing maintenance
 
