@@ -33,3 +33,46 @@ Opposite-way `Equal` calls never hold two locks.
 If only one end is needed, a normal min-heap is usually simpler and faster. The
 matched benchmarks compare both-ended use with Guava and a two-heap alternative,
 and one-ended use with Pluto `heap` and Java `PriorityQueue`.
+
+== Formal Verification
+
+`min_max_pq` is formally verified in Phase 5
+(link:../verification/manifests/min_max_pq.json[`verification/manifests/min_max_pq.json`],
+link:../verification/results/phase5-report.md[`verification/results/phase5-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/min_max_pq.dfy[`verification/dafny/min_max_pq.dfy`]
+  (1,526/1,526 verified) proves the full Atkinson–Sack–Santoro–Strothotte
+  alternating-level min-max heap invariant (every min-level node `<=` all
+  descendants; every max-level node `>=` all descendants), equivalence of
+  recursive level parity and `(bits.Len(i+1)-1) % 2 == 0`, global minimum for
+  `PeekMin`/`PopMin`, global maximum for `PeekMax`/`PopMax`, exact multiset
+  refinement for unbounded `Push`/`PopMin`/`PopMax`/`Clear`, bounded eviction
+  (`|data| <= maximumSize`, discarding the maximum of `old ∪ {value}` when full),
+  the child-vs-grandchild tie case in `bestDescendant`/`trickleDownMin`/`trickleDownMax`,
+  and total termination.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase5_diff_test.go[`TestMinMaxPQDifferentialAgainstDafny`]
+  compares unbounded and bounded (`limit ∈ {1, 3, 7, 15}`) traces of `Push`,
+  `PopMin`, `PopMax`, `PeekMin`, `PeekMax`, and `Clear` against `pluto/min_max_pq`
+  bit-for-bit.
+* *Direct-source search (`go2lean v0.1.3` + Lean `4.35.0`) — partial coverage:*
+  link:../verification/go2lean/min_max_pq_int/min_max_pq_int.go[`verification/go2lean/min_max_pq_int/`]
+  verifies `PushPeekMinMax` (`Push`, `bubbleUp`, `bubbleUpMin`, `bubbleUpMax`,
+  `PeekMin`, `PeekMax`, `maxIndex`, `isMinLevel` — all `complete`): 3/3
+  properties hold exhaustively on 52,060 inputs (19/21 mutation kills).  For
+  properties calling `PopMin`/`PopMax` (`DrainMin`, `DrainMax`, `BoundedKeepLeast3`),
+  `go2lean` reports six counterexamples that are *model artefacts, not bugs*:
+  `bestDescendant` uses a nested closure mutating local variables `best` and
+  `grandchild`, which `go2lean v0.1.3` leaves unmodeled (havoc), feeding
+  arbitrary indices into `trickleDownMin`/`trickleDownMax`.  All six witnesses
+  pass on real Go (`TestMinMaxPQGo2leanWitnesses` in
+  link:../verification/regressions_test.go[`verification/regressions_test.go`]);
+  those three `go2lean` properties are recorded under
+  `known_spurious_counterexamples` as *uninformative* and not counted as passes.
+* *Scope & assumptions:* covers the `int` specialization over natural ordering;
+  nil comparator, non-positive bound, and writes on nil/zero-value queues panic
+  by contract; `json.go` and slice/clone/equal helpers are SHA-256 pinned in
+  the manifest but outside the Dafny proof.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

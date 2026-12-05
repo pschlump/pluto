@@ -128,3 +128,34 @@ Not safe for concurrent use; the mutex-guarded twin is
 link:../priority_queue_ts/[`priority_queue_ts`].  The `Lock`/`Unlock`
 pair is a no-op kept for API compatibility with that twin.
 
+== Formal Verification
+
+`priority_queue` is formally verified in Phase 5
+(link:../verification/manifests/priority_queue.json[`verification/manifests/priority_queue.json`],
+link:../verification/results/phase5-report.md[`verification/results/phase5-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/priority_queue.dfy[`verification/dafny/priority_queue.dfy`]
+  (20/20 verified, composing Phase 1's `dafny/heap.dfy`) proves underlying
+  binary min-heap preservation, exact multiset refinement for `Insert`, `Pop`,
+  `UpdatePriority`, `Delete`, and `Truncate`, root-minimum for `Peek` and
+  `Pop`, first-match linear `Search`, out-of-range safety, non-destructive
+  genuinely-sorted snapshot iteration in `All`, and total termination.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase5_diff_test.go[`TestPriorityQueueDifferentialAgainstDafny`]
+  compiles the verified Dafny model and compares random sequences of `Insert`,
+  `Pop`, `Peek`, `UpdatePriority`, `Delete`, `Truncate`, and `All` against
+  `pluto/priority_queue` bit-for-bit.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/priority_queue_int/priority_queue_int.go[`verification/go2lean/priority_queue_int/`]
+  checks `DrainSorted` and `PeekMatchesFirstPop` directly on `PriorityQueue[int]`:
+  6/6 properties hold across 2,000 random trials and 9,724 exhaustive inputs each
+  (mutation kills: 4/5 and 12/13).  All `priority_queue` methods translate
+  `complete` (underlying `heap.Heap.Push` is `partial` only on its `hp.cmp == nil` check).
+* *Scope & assumptions:* covers the `int` specialization over natural ordering;
+  `NewPriorityQueueFunc(nil)` and `Insert` on a nil/zero-value queue panic by
+  contract; `capabilities.go` and `json.go` are SHA-256 pinned in the manifest
+  but outside the Dafny proof.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.
+

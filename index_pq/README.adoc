@@ -157,3 +157,37 @@ link:../index_pq_ts/[`index_pq_ts`] has the identical API behind a
 `Lock`/`Unlock` pair with `Nl*` methods for atomic compound operations.
 `Lock`/`Unlock` here are no-ops kept for API compatibility with the
 twin.
+
+== Formal Verification
+
+`index_pq` is formally verified in Phase 5
+(link:../verification/manifests/index_pq.json[`verification/manifests/index_pq.json`],
+link:../verification/results/phase5-report.md[`verification/results/phase5-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/index_pq.dfy[`verification/dafny/index_pq.dfy`]
+  (45/45 verified) proves the `pq`/`qp` inverse bijection invariant
+  (`qp[pq[i]] == i`, `pq[qp[k]] == k` when present, distinct indices in
+  `0..n-1`), binary min-heap order on the indexed value view
+  `seq(|pq|, i => vals[pq[i]])`, exact map refinement (`Bindings()`) for
+  `Insert` (both fresh insert and duplicate-key replacement), `Change`,
+  `Delete`, `Pop`, `Contains`, `Value`, and `Truncate`, minimum-value soundness
+  for `Peek`/`Pop`, non-destructive priority-order snapshot iteration in `All`,
+  and total termination.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase5_diff_test.go[`TestIndexPQDifferentialAgainstDafny`]
+  verifies bit-for-bit trace agreement across index spaces `n ∈ {1, 4, 12, 25}`
+  for `Insert`, `Change`, `Delete`, `Pop`, `Peek`, `Value`, `Truncate`, and `All`.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/index_pq_int/index_pq_int.go[`verification/go2lean/index_pq_int/`]
+  checks `InsertChangeDrain` and `DeleteAndReplace` directly on `IndexPQ[int]`:
+  5/5 properties hold across 2,000 random trials and 9,261 / 9,724 exhaustive
+  inputs (mutation kills: 14/14 and 17/24).  `IndexPQ[int].compare`, `less`,
+  `swap`, `swim`, `sink`, `fix`, `deletePos`, `Change`, `Delete`, and `Pop` all
+  translate `complete` (`Insert` is `partial` only on its `q.cmp == nil` check).
+* *Scope & assumptions:* covers `int` values over natural ordering for all
+  `n >= 1`; `NewIndexPQFunc(n, nil)`, `n < 1`, and `Insert`/`Change` on
+  nil/zero-value queues panic by contract; `capabilities.go` and `json.go` are
+  SHA-256 pinned in the manifest but outside the Dafny proof.  Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

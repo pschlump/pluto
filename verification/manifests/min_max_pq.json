@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "package": "min_max_pq",
+  "phase": 5,
+  "status": "verified_phase5",
+  "updated": "2026-12-04",
+  "source_files": [
+    {
+      "path": "min_max_pq/min_max_pq.go",
+      "sha256": "4616e50c74a31403312c7d04bd8608315a4e88f3f15042a72e1dc9d9c4a69283"
+    },
+    {
+      "path": "min_max_pq/json.go",
+      "sha256": "4e4f890605fe003bc4f9e3c1d97c4571487ffc3a8a9d2445b08a239a365e74a3"
+    }
+  ],
+  "covered_symbols": [
+    "NewMinMaxPriorityQueue",
+    "NewMinMaxPriorityQueueFunc",
+    "NewBoundedMinMaxPriorityQueue",
+    "NewBoundedMinMaxPriorityQueueFunc",
+    "Push",
+    "PeekMin",
+    "PeekMax",
+    "PopMin",
+    "PopMax",
+    "Clear",
+    "Len",
+    "IsEmpty",
+    "isMinLevel",
+    "maxIndex",
+    "bubbleUp",
+    "bubbleUpMin",
+    "bubbleUpMax",
+    "removeAt",
+    "bestDescendant",
+    "trickleDown",
+    "trickleDownMin",
+    "trickleDownMax"
+  ],
+  "properties": [
+    "alternating_min_max_level_ancestor_descendant_invariant",
+    "recursive_level_parity_matches_bitlen_parity",
+    "peek_min_and_pop_min_return_global_minimum",
+    "peek_max_and_pop_max_return_global_maximum",
+    "unbounded_multiset_refinement",
+    "bounded_push_size_cap_and_maximum_eviction",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/min_max_pq.dfy"
+      ],
+      "differential_test": "verification/dafny/phase5_diff_test.go#TestMinMaxPQDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/min_max_pq_int/min_max_pq_int.go"
+      ],
+      "translation_status": "Push/bubbleUp/bubbleUpMin/bubbleUpMax/PeekMin/PeekMax/maxIndex/isMinLevel complete; trickleDownMin and trickleDownMax partial because bestDescendant uses a local closure mutating captured variables and is left unmodeled (havoc)",
+      "bounds": "PushPeekMinMax (no trickleDown): 3/3 properties hold exhaustively on 52060 inputs (19/21 mutation kills). DrainMin/DrainMax/BoundedKeepLeast3: NO SEARCH EVIDENCE EITHER WAY - see known_spurious_counterexamples. go2lean's own replay stage could not run on macOS (requires Linux bwrap); witnesses were replayed with plain Go tests instead."
+    }
+  ],
+  "assumptions": [
+    "int specialization over natural ordering",
+    "nil comparator, non-positive bounded maximumSize, and Push/PushAll on nil/zero-value queue panic by contract",
+    "json.go and Slice/Clone/Equal helpers are pinned by SHA-256 but outside the core Dafny proof"
+  ],
+  "known_spurious_counterexamples": [
+    {
+      "id": "cx_..._min_max_pq_int_{drainmin,drainmax,boundedkeepleast3}_{nopanic,spec}_random_s42",
+      "cause": "min_max_pq.(*MinMaxPriorityQueue).bestDescendant defines a nested closure mutating local variables `best` and `grandchild`, which go2lean v0.1.3 leaves unmodeled. Both trickleDownMin and trickleDownMax therefore receive havoc (best, grandchild) tuples (origins min_max_pq#16/#17 and #21/#22), causing spurious out-of-bounds index panics and unsorted outputs.",
+      "evidence": "(1) all six seed-42 witness inputs replayed directly against pluto/min_max_pq in Go pass with zero panics and exact sorted/bounded output (verification/regressions_test.go#TestMinMaxPQGo2leanWitnesses); (2) verification/dafny/min_max_pq.dfy proves the full alternating-level invariant, PopMin/PopMax soundness, and bounded eviction unconditionally (1526/1526 verified); (3) TestMinMaxPQDifferentialAgainstDafny matches Dafny bit-for-bit across unbounded and bounded limits {1,3,7,15}.",
+      "status": "model artefact, not a defect in Pluto; go2lean bounded search is uninformative for trickleDown-exercising properties until go2lean models closures mutating captured locals"
+    }
+  ],
+  "escape_hatches": []
+}

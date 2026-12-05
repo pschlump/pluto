@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "package": "priority_queue",
+  "phase": 5,
+  "status": "verified_phase5",
+  "updated": "2026-12-04",
+  "source_files": [
+    {
+      "path": "priority_queue/pq.go",
+      "sha256": "21dbb2935d073f2d9795865e58cee212a320d0e91b883011c7c979d2dafc4b1d"
+    },
+    {
+      "path": "priority_queue/capabilities.go",
+      "sha256": "50dd9e0dc7f06b672056df3fe601eeaf611ff8f8207ea0bc33b53dff92ba3653"
+    },
+    {
+      "path": "priority_queue/json.go",
+      "sha256": "6883b815d1b773cbc6c64224b203511fdf4330885b1a6aef29fe69886d3fc729"
+    }
+  ],
+  "covered_symbols": [
+    "NewPriorityQueue",
+    "NewPriorityQueueFunc",
+    "Insert",
+    "Pop",
+    "Peek",
+    "UpdatePriority",
+    "Delete",
+    "Search",
+    "Truncate",
+    "Len",
+    "IsEmpty",
+    "All"
+  ],
+  "properties": [
+    "underlying_binary_min_heap_invariant_preserved",
+    "multiset_refinement_for_insert_pop_update_delete_truncate",
+    "peek_and_pop_return_minimum_element",
+    "first_match_linear_search",
+    "all_yields_sorted_snapshot_without_mutating_queue",
+    "out_of_range_update_delete_leave_queue_unchanged",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/priority_queue.dfy"
+      ],
+      "differential_test": "verification/dafny/phase5_diff_test.go#TestPriorityQueueDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/priority_queue_int/priority_queue_int.go"
+      ],
+      "translation_status": "priority_queue methods complete; underlying heap.Heap[int].Push partial due to function-field nil check (hp.cmp == nil)",
+      "bounds": "6/6 properties hold: 2000 random trials + 9724 exhaustive inputs each; mutation kills 4/5 (SpecDrainSorted) and 12/13 (SpecPeekMatchesFirstPop)"
+    }
+  ],
+  "assumptions": [
+    "int specialization over natural ordering",
+    "NewPriorityQueueFunc(nil) and Insert on nil/zero-value queue panic by contract",
+    "capabilities.go and json.go serialization helpers are pinned by SHA-256 but outside the core Dafny proof"
+  ],
+  "escape_hatches": []
+}

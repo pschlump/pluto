@@ -1,4 +1,4 @@
-name: Formal Verification (Phases 1–4)
+name: Formal Verification (Phases 1–5)
 
 on:
   push:
@@ -19,16 +19,16 @@ on:
       - 'dll/**'
       - 'quicklist/**'
       - 'stream/**'
-      'quick_sort/**'
-      'heap_sort/**'
-      'multiway_merge/**'
-      'string_sort/**'
-      'ordering/**'
-      'quick_sort/**'
-      'heap_sort/**'
-      'multiway_merge/**'
-      'string_sort/**'
-      'ordering/**'
+      - 'quick_sort/**'
+      - 'heap_sort/**'
+      - 'multiway_merge/**'
+      - 'string_sort/**'
+      - 'ordering/**'
+      - 'priority_queue/**'
+      - 'multiway_pq/**'
+      - 'stable_pq/**'
+      - 'min_max_pq/**'
+      - 'index_pq/**'
       - '.github/workflows/verification.yml'
   pull_request:
     paths:
@@ -47,6 +47,16 @@ on:
       - 'dll/**'
       - 'quicklist/**'
       - 'stream/**'
+      - 'quick_sort/**'
+      - 'heap_sort/**'
+      - 'multiway_merge/**'
+      - 'string_sort/**'
+      - 'ordering/**'
+      - 'priority_queue/**'
+      - 'multiway_pq/**'
+      - 'stable_pq/**'
+      - 'min_max_pq/**'
+      - 'index_pq/**'
       - '.github/workflows/verification.yml'
   workflow_dispatch:
 
@@ -62,7 +72,7 @@ jobs:
       - name: Verify Pluto root module has zero external deps
         run: |
           test ! -f go.sum
-          go test -count=1 ./shell_sort ./union_find ./heap ./merge_sort ./sll ./stack ./queue ./bag ./evicting_queue ./queue_dll ./dqueue ./dll ./quicklist ./stream ./quick_sort ./heap_sort ./multiway_merge ./string_sort ./ordering
+          go test -count=1 ./shell_sort ./union_find ./heap ./merge_sort ./sll ./stack ./queue ./bag ./evicting_queue ./queue_dll ./dqueue ./dll ./quicklist ./stream ./quick_sort ./heap_sort ./multiway_merge ./string_sort ./ordering ./priority_queue ./multiway_pq ./stable_pq ./min_max_pq ./index_pq
       - name: Verify proof manifests (SHA-256 + no escape hatches) and regressions
         working-directory: verification
         run: go test -v -count=1 . ./manifests ./gobra/sll ./gobra/bag ./gobra/queue_dll ./gobra/dqueue ./gobra/dll

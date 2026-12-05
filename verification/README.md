@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–4; 19 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–5; 24 verified packages).
 
 ## Isolation contract
 
@@ -32,13 +32,13 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 |---|---|
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
-| `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`), CLI drivers, and Go differential tests |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 14 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`) |
+| `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
+| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`), CLI drivers, and Go differential tests |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 19 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`) |
 | `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll`, plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 19 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 24 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
 | `regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`) |
+| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`, `phase5-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
