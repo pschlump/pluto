@@ -56,6 +56,21 @@ host, toolchain, and settings metadata under `.cache/results/`. `summary.md` rep
 median/min/max latency across the independent Go processes and JMH forks. Downloads
 and compilation are outside the measured regions. The cache is ignored by Git.
 
+For durable lifecycle, concurrency, tail-latency, cold-open, and resource evidence, run:
+
+```sh
+./benchmarks/lucene/run-workloads.sh
+```
+
+`QUICK=1 DOCS=1000 ./benchmarks/lucene/run-workloads.sh` is a contract smoke test,
+not a performance result. Full workload runs default to three interleaved process
+pairs: Go runs first in odd trials and Lucene runs first in even trials. `TRIALS`,
+`QUERY_SAMPLES`, `LIFECYCLE_OPS`, `CONCURRENT_OPS`, and `WORKLOAD_RESULTS` are
+configurable. The runner writes per-trial JSON, JMH output, environment metadata,
+external peak-RSS measurements, and `summary.md`. JMH failures are fatal rather
+than silently omitting a workload. Lucene durable tests use `NIOFSDirectory`;
+neither implementation claims mmap coverage here.
+
 ## Recorded M0 smoke comparison
 
 Measured on 2026-12-05 on an Apple M4 Max (darwin/arm64), Go 1.27.4,
@@ -254,7 +269,70 @@ The separate three-run index-build check measured about 187 ms versus 199 ms for
 previous commit, with approximately 0.85 MiB additional allocation from ranked indexes.
 This is one generated in-memory fixture, not a general indexing-throughput guarantee.
 Tail latency, durable/concurrent workloads, RSS, cold starts, and interleaved trials
-remain outside the evidence.
+remained outside that mean-only pass and are addressed in the next section.
+
+## Recorded M6 interleaved workload comparison
+
+Measured on 2026-12-05 local time on the Apple M4 Max with Go 1.27.4,
+Lucene 10.5.1, JMH 1.37, and native Temurin 21.0.13.1+2. Three fresh process
+pairs alternated execution order (Go/Lucene, Lucene/Go, Go/Lucene). Values are
+medians of per-trial statistics; parentheses are the range of trial means.
+Go query workloads used 10,000 measured operations after 1,000 warmups. JMH query
+workloads used three 200 ms warmups and five 500 ms measurements. Go lifecycle
+workloads used 20 samples and concurrent writers used 200 operations. Concurrent
+readers ran throughout the writer phase; Go tail percentiles used bounded 100,000-
+sample reservoirs per reader while means and counts included every read. JMH used
+the method-specific warmups and five 500 ms measurements in the source.
+Build and cold-open are single-shot per process, so their displayed p95/p99 is only
+the single observation.
+
+The durable build includes adding all documents, constructing the searchable index,
+committing, opening a reader, and checking the common-term count. Commit measures
+one add plus commit with Go `SyncCommit`; refresh measures one add plus published
+reader refresh. Concurrent workloads use an in-memory index, four readers, and one
+writer that adds and refreshes on every operation. Cold open includes writer and
+reader construction, a checked query, and close in a fresh process. OS caches were
+not dropped, so this is a cold engine/open measurement with warm file caches, not
+a cold-disk claim. Go reopen decodes source records and rebuilds its index; Lucene
+opens its persisted segments. Durable Lucene uses `NIOFSDirectory`, not mmap.
+
+| Workload | Go mean (range) | Go p95 / p99 | Lucene mean (range) | Lucene p95 / p99 |
+|---|---:|---:|---:|---:|
+| Concurrent reader | **0.295 µs** (0.292–0.305) | 0.625 / 1.500 µs | 19.614 µs (19.518–19.885) | 27.136 / 60.480 µs |
+| Concurrent writer add+refresh | 6.410 ms (6.337–6.428) | 7.046 / 7.262 ms | **0.309 ms** (0.308–0.314) | 0.793 / 1.596 ms |
+| Durable build | **272.281 ms** (271.245–277.125) | single shot | 385.868 ms (382.904–395.127) | single shot |
+| Durable cold open | 200.054 ms (188.867–200.967) | single shot | **16.311 ms** (15.896–16.505) | single shot |
+| Durable add+commit | 28.414 ms (27.008–29.420) | 29.928 / 32.085 ms | **17.753 ms** (17.353–18.126) | 24.566 / 29.850 ms |
+| Durable add+refresh | 4.874 ms (4.664–4.904) | **5.197 / 5.236 ms** | **3.413 ms** (3.364–3.415) | 7.362 / 8.791 ms |
+| Common-term query | **0.178 µs** (0.169–0.213) | 0.291 / 0.334 µs | 6.778 µs (6.748–6.814) | 7.080 / 8.704 µs |
+| Boolean/filter query | **40.395 µs** (40.365–40.546) | 42.833 / 48.708 µs | 42.846 µs (42.807–43.539) | 45.568 / 52.345 µs |
+| Exact-phrase query | 52.990 µs (52.922–53.111) | 55.500 / 61.250 µs | **49.784 µs** (49.709–50.970) | 55.232 / 60.544 µs |
+| Approximate vector query | **1.237 µs** (1.232–1.276) | 1.500 / 1.709 µs | 6.764 µs (6.496–6.787) | 7.208 / 8.790 µs |
+
+The durable-build result favors Go, but cold open is about 12.3 times slower and
+single-document commit about 1.60 times slower. Full-snapshot serialization and
+rebuilding every vector graph on open are therefore major lifecycle costs, not
+offset by a blanket durability win. Mean durable refresh favors Lucene, while Go's
+p95/p99 were lower in this run; only 20 Go lifecycle samples make those tail values
+indicative rather than a strong distribution estimate.
+
+Concurrent readers retained low latency, but the Go writer was about 21 times
+slower than Lucene's in-memory add+refresh path. This is the clearest new workload
+target. Phrase latency slightly favored Lucene in this run and was near parity in
+the fourth-pass mean-only run; there is no demonstrated Go phrase advantage.
+Approximate vector recall remains unequal as documented above, so its latency is
+a recall-curve point, not matched-recall evidence.
+
+External `/usr/bin/time` measured median whole-process peak RSS of 109.062 MiB for
+Go (103.812–112.422) and 855.562 MiB for Lucene/JMH (853.625–862.734). Java used a
+64 MiB initial and 2 GiB maximum heap. These peaks include JMH, corpus setup, all
+workloads, and runtime overhead; they are not steady-state index RSS or an index-
+size comparison. The median final Go heap allocation was 52.091 MiB.
+
+The next performance investigations should profile incremental persisted-index
+loading, commit serialization, and refresh/merge contention before changing hot
+paths. No mmap, matched-recall vector, public-corpus, or blanket Lucene superiority
+claim follows from this fixture.
 
 ## Interpretation
 

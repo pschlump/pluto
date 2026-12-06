@@ -338,6 +338,20 @@ its unequal-recall approximate 34.48. Twelve fixture medians favor Go, with the 
 phrase and broad-filter qualifications. This remains workload-specific evidence, not a
 blanket replacement or performance claim.
 
+The first interleaved lifecycle/latency run adds three alternating fresh-process
+pairs with p95/p99, durable build/commit/refresh, cold open, four-reader/one-writer
+concurrency, and whole-process peak RSS. On the same 10,000-document fixture, Go
+led durable build at 272.3/385.9 ms but trailed cold open at 200.1/16.3 ms and
+single-add commit at 28.4/17.8 ms. Mean durable refresh was 4.87/3.41 ms, while Go
+had lower measured tail values. Concurrent in-memory add+refresh was 6.41/0.309 ms;
+concurrent common-term reads were 0.295/19.61 microseconds. Whole-process peak RSS
+was 109.1/855.6 MiB, including JMH and all setup/workloads rather than measuring
+steady-state index RSS. The harness uses `NIOFSDirectory`, keeps OS caches warm for
+cold-open tests, and does not add mmap or matched-recall evidence. These results
+make incremental persisted-index loading, commit serialization, and refresh/merge
+contention the next profiling targets. Full contracts, ranges, and query tails are
+in `benchmarks/lucene/README.md`.
+
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful
 workloads. The counterevidence is Lucene's mature primitive codecs, block-max
