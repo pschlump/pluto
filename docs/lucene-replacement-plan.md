@@ -322,6 +322,22 @@ Exact recall-1.0 vector paths also remained slightly slower. Seven measured work
 now lead, but common-term, phrase, prefix, wildcard, broad filtered, and exact vector
 work remain open. See `benchmarks/lucene/README.md` for ranges and allocation tradeoffs.
 
+The fourth pass adds bounded top-10 impact ordering for single-term queries, direct
+two-term phrase collection, and a four-accumulator default-Euclidean HNSW path with
+checked numerical fallback. Ranked indexes add at most ten integer indexes per unique
+term and do not replace general collection for larger pages, Boolean queries, or multi-
+term matches. A separate three-run index-build comparison measured about 187 ms versus
+199 ms for the previous commit, with approximately 0.85 MiB additional allocation on the
+10,000-document fixture; construction did not regress in that check.
+
+The fourth full run reduced common-term/prefix/wildcard medians to 0.165/0.238/0.302
+microseconds, fuzzy to 5.955, exact vectors to 98.70, and exact filtered vectors to 66.06,
+all below the corresponding Lucene measurements. Phrase was near parity at 53.32/52.75.
+Broad filtered exact recall took 68.13 microseconds, below Lucene exact's 76.79 but above
+its unequal-recall approximate 34.48. Twelve fixture medians favor Go, with the stated
+phrase and broad-filter qualifications. This remains workload-specific evidence, not a
+blanket replacement or performance claim.
+
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful
 workloads. The counterevidence is Lucene's mature primitive codecs, block-max

@@ -314,3 +314,14 @@ unfiltered vectors at 61.84 µs versus 168.44 µs. Broad filtered vectors remain
 at 92.72 µs versus 34.60 µs and deliberately use exact recall at that setting. Exact
 vector paths also remained slightly slower. See the complete third-pass table and
 unequal-recall qualifications in `benchmarks/lucene/README.md`.
+
+The fourth pass precomputes ten ranked posting indexes per term for direct single-term
+results through k=10, adds a top-level two-term phrase collector, and accelerates default
+Euclidean HNSW distance with an unrolled finite-input loop and checked fallback. Larger
+lexical pages and custom distance functions retain their general implementations.
+The fourth full run measured common-term/prefix/wildcard queries at 0.165/0.238/0.302 µs,
+fuzzy at 5.955 µs, exact vectors at 98.70 µs, and exact filtered vectors at 66.06 µs,
+all below their Lucene counterparts. Phrase measured 53.32 µs versus 52.75 µs (near
+parity with overlapping ranges). Broad filtered exact-recall Go took 68.13 µs, below
+Lucene exact's 76.79 µs but above its lower-recall approximate 34.48 µs. Full evidence
+and qualifications are in `benchmarks/lucene/README.md`.

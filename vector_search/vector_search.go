@@ -106,16 +106,32 @@ func EuclideanDistance(a, b []float64) (float64, error) {
 	if len(a) != len(b) {
 		return 0, ErrDimension
 	}
-	squares := 0.0
+	var sums [4]float64
 	nonzero := false
-	for index := range a {
-		if math.IsNaN(a[index]) || math.IsNaN(b[index]) || math.IsInf(a[index], 0) || math.IsInf(b[index], 0) {
+	position := 0
+	for ; position+4 <= len(a); position += 4 {
+		if invalidVectorValue(a[position]) || invalidVectorValue(b[position]) || invalidVectorValue(a[position+1]) || invalidVectorValue(b[position+1]) || invalidVectorValue(a[position+2]) || invalidVectorValue(b[position+2]) || invalidVectorValue(a[position+3]) || invalidVectorValue(b[position+3]) {
 			return 0, ErrInvalid
 		}
-		difference := a[index] - b[index]
-		nonzero = nonzero || difference != 0
-		squares += difference * difference
+		d0 := a[position] - b[position]
+		d1 := a[position+1] - b[position+1]
+		d2 := a[position+2] - b[position+2]
+		d3 := a[position+3] - b[position+3]
+		sums[0] += d0 * d0
+		sums[1] += d1 * d1
+		sums[2] += d2 * d2
+		sums[3] += d3 * d3
+		nonzero = nonzero || d0 != 0 || d1 != 0 || d2 != 0 || d3 != 0
 	}
+	for ; position < len(a); position++ {
+		if invalidVectorValue(a[position]) || invalidVectorValue(b[position]) {
+			return 0, ErrInvalid
+		}
+		difference := a[position] - b[position]
+		sums[0] += difference * difference
+		nonzero = nonzero || difference != 0
+	}
+	squares := (sums[0] + sums[1]) + (sums[2] + sums[3])
 	distance := math.Sqrt(squares)
 	if math.IsInf(squares, 0) || squares == 0 && nonzero {
 		var norm scaledNorm
@@ -195,6 +211,10 @@ func CosineDistance(a, b []float64) (float64, error) {
 		return 0, ErrInvalid
 	}
 	return max(0, min(2, distance)), nil
+}
+
+func invalidVectorValue(value float64) bool {
+	return math.IsNaN(value) || math.IsInf(value, 0)
 }
 
 func validateVector(vector []float64) error {

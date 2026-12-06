@@ -2,6 +2,7 @@ package hnsw_test
 
 import (
 	"errors"
+	"math"
 	"math/rand/v2"
 	"reflect"
 	"slices"
@@ -88,6 +89,25 @@ func TestDistanceToAndFilteredSearch(t *testing.T) {
 	none, err := index.SearchFiltered([]float64{50}, 10, 10, func(int) bool { return false })
 	if err != nil || len(none) != 0 {
 		t.Fatalf("reject-all hits = %v, %v", none, err)
+	}
+}
+
+func TestDefaultEuclideanExtremeValues(t *testing.T) {
+	index, err := hnsw.New[int](hnsw.Config{Dim: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := index.Add(1, []float64{math.MaxFloat64, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if err := index.Add(2, []float64{1e-300, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := index.DistanceTo(1, []float64{0, 0}); err != nil || got != math.MaxFloat64 {
+		t.Fatalf("maximum distance = %g, %v", got, err)
+	}
+	if got, err := index.DistanceTo(2, []float64{0, 0}); err != nil || got != 1e-300 {
+		t.Fatalf("tiny distance = %g, %v", got, err)
 	}
 }
 

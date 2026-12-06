@@ -218,6 +218,44 @@ wildcard, broad filtered, and exact vector workloads remain slower. Pool memory,
 noninterleaved execution, durable/concurrent workloads, tail latency, and RSS remain
 outside the completed evidence.
 
+## Recorded M6 fourth-pass repeated comparison
+
+Same host, toolchain, corpus, and five-Go-process/three-JMH-fork methodology. These are
+fresh medians from the fourth-pass run.
+
+| Workload | Third-pass Go | Fourth-pass Go | Fourth-pass Lucene |
+|---|---:|---:|---:|
+| Common term | 8.951 µs | **0.165 µs** | 7.179 µs |
+| Prefix | 9.429 µs | **0.238 µs** | 7.098 µs |
+| Wildcard | 9.497 µs | **0.302 µs** | 7.024 µs |
+| One-edit fuzzy | 15.38 µs | **5.955 µs** | 27.459 µs |
+| Exact phrase | 56.88 µs | 53.32 µs | 52.75 µs |
+| Vector, ef/k=10 | 1.652 µs | **1.265 µs** | 7.274 µs |
+| Vector, broad ef/k=1000 | 61.84 µs | **62.96 µs** | 161.74 µs |
+| Filtered vector, ef/k=10 | 4.876 µs | **4.561 µs** | 11.648 µs |
+| Filtered vector, broad ef/k=1000 | 92.72 µs | 68.13 µs | 34.48 µs |
+| Exact vector, recall 1.0 | 150.05 µs | **98.70 µs** | 129.76 µs |
+| Exact filtered vector, recall 1.0 | 90.61 µs | **66.06 µs** | 76.79 µs |
+
+Bounded impact ordering stores ten ranked indexes per unique term and produces the
+common-term/prefix/wildcard gains. Fuzzy gains come from avoiding the general collector
+for its single expansion. Direct two-term phrase collection removes generic iterator
+dispatch; its 53.32/52.75 µs result is near parity with overlapping ranges, not a claimed
+win. Default Euclidean HNSW uses four accumulators and skips redundant finite checks on
+indexed vectors, producing exact recall-1.0 wins over Lucene's exact scorer.
+
+Broad filtered Go deliberately uses exact recall and takes 68.13 µs. That is faster than
+Lucene's exact filtered 76.79 µs but slower than Lucene's lower-recall broad approximate
+34.48 µs. These must not be presented as a matched approximate loss or win. Across the
+fixture, twelve Go medians are lower, phrase is near parity, and broad filtered remains
+slower only against Lucene's unequal-recall approximate mode.
+
+The separate three-run index-build check measured about 187 ms versus 199 ms for the
+previous commit, with approximately 0.85 MiB additional allocation from ranked indexes.
+This is one generated in-memory fixture, not a general indexing-throughput guarantee.
+Tail latency, durable/concurrent workloads, RSS, cold starts, and interleaved trials
+remain outside the evidence.
+
 ## Interpretation
 
 Go output is nanoseconds per operation; Java output is operations per

@@ -31,7 +31,9 @@ filters may still return fewer than k hits and remain approximate. ExactSearch s
 all live vectors with optional acceptance filtering and exact top-k ordering. It
 validates the query once and uses typed primitive candidates. DistanceTo calculates
 one configured distance without copying Float64 storage; compact storage is
-reconstructed for the calculation. Queries sort only the requested k results, not all
+reconstructed for the calculation. The default Euclidean path uses four accumulators
+with public-distance numerical fallback and does not revalidate indexed vectors. Custom
+Distance functions retain normal dispatch. Queries sort only the requested k results, not all
 ef candidates. Generation-stamped visited arrays are pooled per index and safe for
 concurrent readers; retained capacity scales with graph size and is reclaimed with
 the index or by the runtime pool.

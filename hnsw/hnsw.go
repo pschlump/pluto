@@ -89,17 +89,18 @@ type node[ID comparable] struct {
 // Index is an incremental HNSW graph. Its zero value reads as empty but needs
 // New before Add or Search.
 type Index[ID comparable] struct {
-	config      Config
-	distanceFn  vector_search.Distance
-	rng         *rand.Rand
-	nodes       []*node[ID]
-	ids         map[ID]int
-	entry       int
-	maxLevel    int
-	levelMul    float64
-	memoryBytes uint64
-	live        int
-	visitedPool sync.Pool
+	config           Config
+	distanceFn       vector_search.Distance
+	defaultEuclidean bool
+	rng              *rand.Rand
+	nodes            []*node[ID]
+	ids              map[ID]int
+	entry            int
+	maxLevel         int
+	levelMul         float64
+	memoryBytes      uint64
+	live             int
+	visitedPool      sync.Pool
 }
 
 // New validates config and creates an empty index.
@@ -122,11 +123,12 @@ func New[ID comparable](config Config) (*Index[ID], error) {
 	if config.Storage == ProductQuantizedStorage && (config.Quantizer == nil || config.Quantizer.Dim() != config.Dim) {
 		return nil, fmt.Errorf("%w: product quantizer dimension mismatch", ErrInvalidConfig)
 	}
+	defaultEuclidean := config.Distance == nil
 	if config.Distance == nil {
 		config.Distance = EuclideanDistance
 	}
 	return &Index[ID]{
-		config: config, distanceFn: config.Distance,
+		config: config, distanceFn: config.Distance, defaultEuclidean: defaultEuclidean,
 		rng: rand.New(rand.NewPCG(config.Seed, config.Seed^0x9e3779b97f4a7c15)),
 		ids: make(map[ID]int), entry: -1, maxLevel: -1,
 		levelMul: 1 / math.Log(float64(config.M)),
@@ -203,6 +205,9 @@ func (i *Index[ID]) distanceToNode(query []float64, node *node[ID]) (float64, er
 	if vector == nil {
 		vector = i.nodeVector(node)
 	}
+	if i.defaultEuclidean {
+		return euclideanFinite(query, vector)
+	}
 	return i.distance(query, vector)
 }
 
@@ -212,6 +217,33 @@ func (i *Index[ID]) distanceBetweenNodes(a, b *node[ID]) (float64, error) {
 		left = i.nodeVector(a)
 	}
 	return i.distanceToNode(left, b)
+}
+
+func euclideanFinite(a, b []float64) (float64, error) {
+	var sums [4]float64
+	nonzero := false
+	position := 0
+	for ; position+4 <= len(a); position += 4 {
+		d0 := a[position] - b[position]
+		d1 := a[position+1] - b[position+1]
+		d2 := a[position+2] - b[position+2]
+		d3 := a[position+3] - b[position+3]
+		sums[0] += d0 * d0
+		sums[1] += d1 * d1
+		sums[2] += d2 * d2
+		sums[3] += d3 * d3
+		nonzero = nonzero || d0 != 0 || d1 != 0 || d2 != 0 || d3 != 0
+	}
+	for ; position < len(a); position++ {
+		difference := a[position] - b[position]
+		sums[0] += difference * difference
+		nonzero = nonzero || difference != 0
+	}
+	squares := (sums[0] + sums[1]) + (sums[2] + sums[3])
+	if math.IsInf(squares, 0) || squares == 0 && nonzero {
+		return vector_search.EuclideanDistance(a, b)
+	}
+	return math.Sqrt(squares), nil
 }
 
 func (i *Index[ID]) encodeNode(newNode *node[ID], vector []float64) error {

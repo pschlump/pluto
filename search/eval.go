@@ -57,12 +57,17 @@ func (i *Index[ID]) Search(query Query, k int) ([]Hit[ID], error) {
 	if err != nil {
 		return nil, err
 	}
+	if hits, ok := i.precomputedTermHits(query, iterator, k); ok {
+		return hits, nil
+	}
 	queue := make(hitQueue[ID], 0, min(k, len(i.documents)))
 	switch query.kind {
 	case termQuery:
 		i.collectTerm(iterator, &queue, k)
 	case matchQuery, prefixQuery, wildcardQuery, regexpQuery, fuzzyQuery, termRangeQuery:
 		i.collectMatch(iterator, &queue, k)
+	case phraseQuery:
+		i.collectPhrase(iterator, &queue, k)
 	default:
 		for iterator.next() {
 			document := iterator.current
@@ -85,6 +90,61 @@ func (i *Index[ID]) Search(query Query, k int) ([]Hit[ID], error) {
 		hits[position] = candidate.hit
 	}
 	return hits, nil
+}
+
+func (i *Index[ID]) precomputedTermHits(query Query, iterator *queryIterator, k int) ([]Hit[ID], bool) {
+	if k > precomputedTopK || len(iterator.cursors) != 1 || query.kind != termQuery && query.kind != matchQuery && !expandedQuery(query.kind) {
+		return nil, false
+	}
+	field := i.fields[query.field]
+	if field == nil {
+		return nil, false
+	}
+	term := query.text
+	if query.kind != termQuery {
+		if len(iterator.terms) != 1 {
+			return nil, false
+		}
+		term = iterator.terms[0]
+	}
+	ranked, exists := field.topPostings[term]
+	if !exists {
+		return nil, false
+	}
+	count := min(k, len(ranked))
+	hits := make([]Hit[ID], count)
+	for position, postingIndex := range ranked[:count] {
+		entry := field.postings[term][postingIndex]
+		hits[position] = Hit[ID]{ID: i.documents[entry.document].id, Score: entry.score}
+	}
+	return hits, true
+}
+
+func (i *Index[ID]) collectPhrase(iterator *queryIterator, queue *hitQueue[ID], k int) {
+	if iterator.kind != phraseQuery {
+		for iterator.next() {
+			document := iterator.current
+			queue.add(scoredHit[ID]{
+				hit: Hit[ID]{ID: i.documents[document].id, Score: iterator.score}, document: document,
+			}, k)
+		}
+		return
+	}
+	if len(iterator.cursors) == 2 {
+		for iterator.advanceTwoTermPhrase(iterator.current + 1) {
+			document := iterator.current
+			queue.add(scoredHit[ID]{
+				hit: Hit[ID]{ID: i.documents[document].id, Score: iterator.score}, document: document,
+			}, k)
+		}
+		return
+	}
+	for iterator.advancePhrase(iterator.current + 1) {
+		document := iterator.current
+		queue.add(scoredHit[ID]{
+			hit: Hit[ID]{ID: i.documents[document].id, Score: iterator.score}, document: document,
+		}, k)
+	}
 }
 
 func (i *Index[ID]) collectTerm(iterator *queryIterator, queue *hitQueue[ID], k int) {
@@ -881,8 +941,13 @@ func inverseDocumentFrequency(documents, documentFrequency int) float64 {
 	return math.Log1p((float64(documents-documentFrequency) + 0.5) / (float64(documentFrequency) + 0.5))
 }
 
+const precomputedTopK = 10
+
 func (f *fieldData) precomputeScores(k1, b float64) {
-	for _, postings := range f.postings {
+	if f.postings != nil {
+		f.topPostings = make(map[string][]int, len(f.postings))
+	}
+	for term, postings := range f.postings {
 		idf := inverseDocumentFrequency(f.docCount, len(postings))
 		for position := range postings {
 			entry := &postings[position]
@@ -892,7 +957,33 @@ func (f *fieldData) precomputeScores(k1, b float64) {
 			}
 			entry.score = f.boost * idf * float64(entry.frequency) * (k1 + 1) / (float64(entry.frequency) + k1*normalization)
 		}
+		f.topPostings[term] = topPostingIndexes(postings, precomputedTopK)
 	}
+}
+
+func betterPosting(a, b posting) bool {
+	return a.score > b.score || a.score == b.score && a.document < b.document
+}
+
+func topPostingIndexes(postings []posting, limit int) []int {
+	ranked := make([]int, 0, min(limit, len(postings)))
+	for index, entry := range postings {
+		if len(ranked) == limit && !betterPosting(entry, postings[ranked[len(ranked)-1]]) {
+			continue
+		}
+		if len(ranked) < limit {
+			ranked = append(ranked, index)
+		}
+		position := len(ranked) - 1
+		for position > 0 && betterPosting(entry, postings[ranked[position-1]]) {
+			if position < limit {
+				ranked[position] = ranked[position-1]
+			}
+			position--
+		}
+		ranked[position] = index
+	}
+	return ranked
 }
 
 func nonemptyTerms(terms []string) []string {

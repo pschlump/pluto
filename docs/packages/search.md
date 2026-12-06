@@ -133,6 +133,13 @@ generator against edit_distance. Broad filtered vector requests can choose exact
 when ef reaches at least 100 and roughly one fifth of the filtered document count;
 small filters and underfilled approximate pages still use exact fallback.
 
+The fourth pass stores the ten best posting indexes per dictionary term for direct
+single-term/expansion results at k<=10; larger pages use the original heap collector.
+It also specializes top-level two-term phrase collection, dispatching on compiled kind
+so synonym alternatives remain Boolean iterators. Default HNSW Euclidean distance uses
+an unrolled finite-input path with the same accumulation order and numerical fallback
+as vector_search. Custom distances are unchanged.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are

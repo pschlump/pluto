@@ -237,6 +237,7 @@ type fieldData struct {
 	analyzeTokens      TokenAnalyzer
 	boost              float64
 	postings           map[string][]posting
+	topPostings        map[string][]int
 	dictionary         []string
 	dictionaryRunes    []int
 	dictionaryASCII    []bool

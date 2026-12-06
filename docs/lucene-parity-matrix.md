@@ -99,5 +99,8 @@ correctness contracts, and recorded smoke results. These are workload-specific
 baselines. No blanket claim of superiority is made. M6's second pass includes five
 fresh Go processes, three JMH forks on supported JDK 21, approximate recall curves,
 and exact recall-1.0 comparisons. The third-pass table records seven Go workload wins,
-including fuzzy and broad unfiltered vectors, alongside broad filtered and exact losses. Interleaved trials, latency tails, indexing/refresh/commit, RSS,
+including fuzzy and broad unfiltered vectors. The fourth pass adds exact vector wins,
+bounded impact ordering for common single-term queries, and near-parity phrase latency.
+Broad filtered exact recall beats Lucene exact but remains slower than its lower-recall
+approximate mode. Interleaved trials, latency tails, indexing/refresh/commit, RSS,
 durable/concurrent workloads, and regression budgets remain open.

@@ -7,8 +7,10 @@ order, retaining input order for ties. All dimensions must match. NaN, infinity,
 negative/non-finite custom distances, and nil distance functions return errors.
 `k<=0` returns nil without inspecting vectors. Vectors are read but not retained.
 
-`EuclideanDistance` uses a fast sum-of-squares path with scaled accumulation as an
-overflow/underflow fallback and one square root per call. `CosineDistance` returns
+`EuclideanDistance` uses a four-accumulator sum-of-squares loop with scaled accumulation
+as an overflow/underflow fallback and one square root per call. HNSW's default Euclidean
+path uses the identical accumulation order without rechecking vectors already validated
+by the index; custom distance functions retain their existing dispatch. `CosineDistance` returns
 `1-cosine`, clamped to [0,2] for rounding, rejects zero vectors, and uses the same
 fast/fallback norm strategy.
 `DotProductDistance` maps nonnegative dot to `1/(1+dot)` and negative dot to
