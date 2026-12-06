@@ -226,6 +226,7 @@ type posting struct {
 	document  int
 	frequency int
 	positions []int
+	score     float64
 }
 
 type fieldData struct {
@@ -451,6 +452,7 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 		if field.docCount != 0 {
 			field.averageLen = float64(field.totalLength) / float64(field.docCount)
 		}
+		field.precomputeScores(config.K1, config.B)
 		slices.SortStableFunc(field.numbers, func(a, b numberEntry) int {
 			if a.value < b.value {
 				return -1

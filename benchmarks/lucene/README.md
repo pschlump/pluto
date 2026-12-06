@@ -34,11 +34,13 @@ For a short smoke run:
 QUICK=1 ./benchmarks/lucene/run.sh
 ```
 
-`DOCS`, `GO_BENCHTIME`, and `GO_COUNT` are configurable. The script downloads
-version-pinned Maven Central jars into `.cache/`, verifies their published SHA-1
-files, compiles the Java/JMH benchmark, and stores raw output under
-`.cache/results/`. Downloads and compilation are outside the measured regions.
-The cache is ignored by Git.
+`DOCS`, `GO_BENCHTIME`, and `GO_COUNT` are configurable. Full runs default to five Go
+process repetitions and three JMH forks; `JMH_WARMUPS`, `JMH_ITERATIONS`,
+`JMH_WARMUP_TIME`, `JMH_MEASUREMENT_TIME`, and `JMH_FORKS` are configurable. The script
+downloads version-pinned Maven Central jars into `.cache/`, verifies their published
+SHA-1 files, compiles the Java/JMH benchmark, and stores raw output plus revision,
+host, toolchain, and settings metadata under `.cache/results/`. Downloads and
+compilation are outside the measured regions. The cache is ignored by Git.
 
 ## Recorded M0 smoke comparison
 
@@ -77,12 +79,11 @@ Same host and quick-run methodology, after adding analysis and query expansion:
 | Wildcard | 192.3 µs | 7.60 µs |
 | One-edit fuzzy | 552.2 µs | 29.2 µs |
 
-The current wildcard implementation compiles a Go regexp and scans the sorted
-dictionary. Fuzzy additionally runs dynamic-programming edit distance for terms
-passing the length filter, causing about 1.2 MiB and 36,000 allocations per query
-on this corpus. These are intentional correctness-first implementations. M6 should
-evaluate compiled automata, reusable scratch buffers, prefix-restricted expansion,
-and immutable query caches before claiming expanded-query competitiveness.
+Before M6, wildcard compiled a Go regexp and scanned the sorted dictionary. Fuzzy
+additionally ran dynamic-programming edit distance for terms passing the length
+filter, causing about 1.2 MiB and 36,000 allocations per query on this corpus. These
+were intentional correctness-first implementations and are the baseline for the M6
+comparison below.
 
 ## Recorded M4 filtered-vector smoke comparison
 
@@ -90,12 +91,43 @@ and immutable query caches before claiming expanded-query competitiveness.
 |---|---:|---:|
 | Filtered vector, k=10 | 2.026 ms | 12.5 µs |
 
-Both returned ten documents satisfying category `even`. The Go path underfilled its
-approximate filtered candidates and triggered exact fallback, then copied filtered
+Both returned ten documents satisfying category `even`. The pre-M6 Go path underfilled
+its approximate filtered candidates and triggered exact fallback, then copied filtered
 vectors before calling the generic exact-search package. That allocated about
-1.33 MiB and 5,097 objects per query. M6 should evaluate direct no-copy distance
-loops, reusable exact-search buffers, and true accept-filtered graph traversal.
-This result is a correctness baseline, not evidence of competitive filtered ANN.
+1.33 MiB and 5,097 objects per query. This was the correctness baseline for the M6
+no-copy and accept-filtered traversal work below.
+
+## Recorded M6 first-pass smoke comparison
+
+Measured with the same host, versions, corpus, and `QUICK=1` settings after
+precomputed posting scores, prefix-restricted compiled wildcards, bounded fuzzy
+matching, no-copy Float64 distances, typed HNSW heaps, and accept-filtered graph
+traversal. Lucene throughput is converted to mean latency with `1 / score`.
+
+| Workload | Previous Go | M6 Go | Lucene this run |
+|---|---:|---:|---:|
+| Common term | 14.5 µs | 9.32 µs | 7.24 µs |
+| Two-term match | 23.3 µs | **19.4 µs** | 32.8 µs |
+| Boolean/filter | 44.9 µs | **40.5 µs** | 44.7 µs |
+| Exact phrase | 75.0 µs | 69.5 µs | 54.9 µs |
+| Rare term | 0.124 µs | **0.114 µs** | 1.51 µs |
+| Prefix | 14.5 µs | 9.83 µs | 7.53 µs |
+| Wildcard | 192.3 µs | 9.77 µs | 7.60 µs |
+| One-edit fuzzy | 552.2 µs | 81.2 µs | 28.5 µs |
+| Vector | 9.55 µs | 9.15 µs | 7.03 µs |
+| Filtered vector | 2.026 ms | 38.2 µs | 11.8 µs |
+
+Wildcard allocations fell to 1.1 KiB/10 objects. Fuzzy fell from about 1.2 MiB and
+36,000 objects to 1.05 KiB/7 objects. Ordinary vector search uses 3.18 KiB/13 objects;
+filtered vector search uses 15.2 KiB/18 objects instead of about 1.33 MiB/5,097.
+Filtered-vector improvement is approximately 53× against the prior Go baseline, but
+it remains about 3.2× slower than this Lucene run.
+
+This remains a short smoke run on unsupported JDK 27, not a statistically valid M6
+release claim. Vector recall has not been matched, and the table deliberately keeps
+wins and losses separate. Common-term, phrase, fuzzy, vector, and filtered-vector
+performance still need work. A supported JDK, repeated process/fork runs, recall@k,
+and indexing/refresh/commit and resource measurements remain required.
 
 ## Interpretation
 

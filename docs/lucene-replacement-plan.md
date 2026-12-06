@@ -3,8 +3,9 @@
 Date: 2026-12-05
 
 Status: M0 was committed as `c967359`, M1 core as `880ebd7`, M2 as `ff583db`,
-M3 as `127d201`, and M4 as `912d495`. M5 production-hardening core is implemented
-on `feature/lucene-m5`. This is a multi-release search-engine project, not a claim
+M3 as `127d201`, and M4 as `912d495`. M5 hardening core was committed as `e3b95b7`.
+M6's first optimization pass is on `feature/lucene-m6`; statistical and matched-recall
+release gates remain open. This is a multi-release search-engine project, not a claim
 that Lucene has already been replaced. The capability matrix below must be updated
 with every release.
 
@@ -272,8 +273,20 @@ Work items:
    For filtered vectors, remove exact-fallback vector copies, reuse exact-search
    buffers, and evaluate accept-filtered HNSW traversal; the M4 smoke path uses
    about 1.33 MiB and 2.026 ms versus Lucene's 12.5 µs on the fixture.
-7. Add performance regression budgets to CI on a stable runner. GitHub shared
-   runners provide trends, not authoritative cross-language speed claims.
+7. Add performance regression budgets on a stable local runner; CI trends are optional.
+   GitHub shared runners do not provide authoritative cross-language speed claims.
+
+M6 first pass precomputes posting scores, removes per-query IDF arrays, compiles
+wildcards with literal-prefix dictionary restriction, adds bounded zero/one/two-edit
+fuzzy matching, eliminates Float64 distance copies, uses typed HNSW/exact-result heaps,
+and implements accept-filtered HNSW traversal with exact underfill fallback. Wildcard
+and fuzzy fuzzers have independent semantic oracles. On the recorded smoke fixture,
+wildcard fell from 192.3 to 9.77 microseconds, fuzzy from 552.2 to 81.2, and filtered
+vectors from 2.026 milliseconds to 38.2 microseconds. Go led rare-term, two-term, and
+Boolean/filter cases but still trailed on common-term, phrase, fuzzy, vector, and
+filtered-vector workloads. These are not release-level claims: JDK 27 is unsupported
+by Lucene's vectorization provider, vector recall was not matched, and repeated-process
+statistics and resource budgets remain open. See `benchmarks/lucene/README.md`.
 
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful

@@ -159,9 +159,10 @@ Boolean clause slices but should otherwise be treated as immutable.
 == Advanced vector and spatial retrieval
 
 * `FilteredVectorSearch` applies a lexical/structured filter. Filters with at most
-  k documents use exact search immediately; approximate results that cannot fill k
-  trigger exact fallback. This preserves a complete page, but remains approximate
-  ranking when the filtered HNSW path fills k.
+  k documents use exact search immediately. Accept-filtered HNSW traversal can walk
+  rejected vertices but retains only accepted candidates; underfilled approximate
+  results trigger exact fallback. Exact fallback evaluates stored vectors directly
+  with bounded top-k selection rather than copying and sorting all candidates.
 * `VectorRecall` measures mean recall@k against exact search. `DotProductDistance`
   in `vector_search` supplies a monotone nonnegative mapping for dot-product indexes.
 * `LateInteractionSearch` sums each query vector's nearest document-vector distance
@@ -218,8 +219,9 @@ advancement is `O(1)` and skips use galloping plus binary search. Match-all scan
 `N` documents. Number ranges binary-search values, then sort and deduplicate only
 matching document IDs. Each primitive term filter/exclusion can use an `N/8`-byte
 bitset. Other per-query memory is proportional to query terms, clauses, and `k`.
-Top-k uses a typed bounded heap. Filters, exclusions, and `Count` do not compute
-unused BM25 scores.
+Top-k uses a typed bounded heap. BM25 contributions are precomputed per posting when
+an immutable snapshot is built or merged. Filters, exclusions, and `Count` do not
+compute unused BM25 scores.
 
 Phrase evaluation intersects term streams from the rarest term and performs a
 coordinated linear position scan. Common top-level term and disjunction queries
@@ -255,9 +257,10 @@ complete Lucene replacement.
 * `WriterConfig.OnEvent` reports commit, refresh, and compact operations after locks
   are released. Events include time, duration, sequence, document count, and error;
   callbacks may safely call `Stats`.
-* Parser, analysis, wildcard, and snapshot decoding have Go fuzz targets. Short real
-  fuzz runs have passed, and affected packages cross-compile for 32-bit Linux and
-  big-endian s390x.
+* Parser, analysis, wildcard, fuzzy, and snapshot decoding have Go fuzz targets.
+  Wildcard and fuzzy fuzzing compare against independent regexp/edit-distance oracles.
+  Short real fuzz runs have passed, and affected packages cross-compile for 32-bit
+  Linux and big-endian s390x.
 * `docs/lucene-parity-matrix.md` records implemented, partial, and absent Lucene
   capabilities with semantic differences.
 
@@ -276,15 +279,16 @@ slower. Typical lexical allocations fell from about 92 KiB to under 1 KiB, and
 Boolean/filter allocations from about 277 KiB to 2.7 KiB. These short Apple M4 Max
 measurements are a baseline for M6, not release-level benchmark evidence.
 
-The M1 expanded-query smoke run measured prefix at 14.5 µs versus 7.58 µs,
+The pre-M6 expanded-query smoke run measured prefix at 14.5 µs versus 7.58 µs,
 wildcard at 192.3 µs versus 7.60 µs, and one-edit fuzzy at 552.2 µs versus
-29.2 µs for Lucene. Wildcard and fuzzy currently scan the dictionary; fuzzy's
-correctness-first dynamic programming allocated about 1.2 MiB per query on the
-benchmark corpus. Compiled automata, reusable scratch, and query caching are M6
-optimization candidates.
+29.2 µs for Lucene. The M4 filtered-vector baseline measured 2.026 ms versus
+Lucene's 12.5 µs and allocated about 1.33 MiB per query.
 
-
-The M4 filtered-vector smoke run measured 2.026 ms versus Lucene's 12.5 µs. Exact
-fallback copied filtered vectors, allocating about 1.33 MiB per query. Both paths
-returned ten correctly filtered hits. Direct no-copy distance evaluation, reusable
-buffers, and accept-filtered HNSW traversal are explicit M6 optimization targets.
+The first M6 pass uses precomputed posting scores, prefix-restricted compiled
+wildcards, bounded fuzzy matching, direct Float64 distances, typed HNSW heaps, and
+accept-filtered traversal. In the final short run, wildcard measured 9.77 µs, fuzzy
+81.2 µs, and filtered vectors 38.2 µs; two-term (19.4 µs), Boolean/filter (40.5 µs),
+and rare-term (0.114 µs) queries led their Lucene counterparts. Common-term, phrase,
+fuzzy, vector, and filtered-vector queries still trailed. Fuzzy uses about 1.05 KiB/7
+allocations and filtered vectors 15.2 KiB/18. These unsupported-JDK smoke results are
+not matched-recall or statistical release claims; see `benchmarks/lucene/README.md`.

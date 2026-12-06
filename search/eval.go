@@ -92,7 +92,7 @@ func (i *Index[ID]) collectTerm(iterator *queryIterator, queue *hitQueue[ID], k 
 		queue.add(scoredHit[ID]{
 			hit: Hit[ID]{
 				ID:    i.documents[posting.document].id,
-				Score: iterator.termScore(iterator.field, posting, iterator.idfs[0]),
+				Score: posting.score,
 			},
 			document: posting.document,
 		}, k)
@@ -119,9 +119,9 @@ func (i *Index[ID]) collectMatch(iterator *queryIterator, queue *hitQueue[ID], k
 			posting := cursor.current()
 			if posting.document < nearest {
 				nearest = posting.document
-				score = iterator.termScore(iterator.field, posting, iterator.idfs[position])
+				score = posting.score
 			} else if posting.document == nearest {
-				score += iterator.termScore(iterator.field, posting, iterator.idfs[position])
+				score += posting.score
 			}
 		}
 		if nearest == iterator.documents {
@@ -154,11 +154,11 @@ func (i *Index[ID]) collectTwoTerms(iterator *queryIterator, queue *hitQueue[ID]
 		document := min(leftDocument, rightDocument)
 		score := 0.0
 		if leftDocument == document {
-			score += iterator.termScore(iterator.field, left[leftPosition], iterator.idfs[0])
+			score += left[leftPosition].score
 			leftPosition++
 		}
 		if rightDocument == document {
-			score += iterator.termScore(iterator.field, right[rightPosition], iterator.idfs[1])
+			score += right[rightPosition].score
 			rightPosition++
 		}
 		queue.add(scoredHit[ID]{
@@ -264,10 +264,8 @@ type booleanChild struct {
 type queryIterator struct {
 	kind            queryKind
 	documents       int
-	field           *fieldData
 	terms           []string
 	cursors         []postingCursor
-	idfs            []float64
 	docs            []int
 	position        int
 	children        []booleanChild
@@ -282,14 +280,12 @@ type queryIterator struct {
 	phraseOffsets   []int
 	phraseBase      int
 	phrasePositions []int
-	k1              float64
-	b               float64
 	factor          float64
 	tieBreak        float64
 }
 
-func newQueryIterator(documents int, kind queryKind, k1, b float64) *queryIterator {
-	return &queryIterator{kind: kind, documents: documents, current: -1, scoreNeeded: true, k1: k1, b: b}
+func newQueryIterator(documents int, kind queryKind) *queryIterator {
+	return &queryIterator{kind: kind, documents: documents, current: -1, scoreNeeded: true}
 }
 
 func (q *queryIterator) setScoreNeeded(needed bool) {
@@ -303,19 +299,15 @@ func (q *queryIterator) setScoreNeeded(needed bool) {
 
 func (q *queryIterator) setDisjunction(field *fieldData, terms []string) {
 	q.kind = matchQuery
-	q.field = field
 	q.terms = terms
 	q.cursors = make([]postingCursor, len(terms))
-	q.idfs = make([]float64, len(terms))
 	for position, term := range terms {
-		postings := field.postings[term]
-		q.cursors[position].postings = postings
-		q.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
+		q.cursors[position].postings = field.postings[term]
 	}
 }
 
 func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
-	result := newQueryIterator(len(i.documents), query.kind, i.k1, i.b)
+	result := newQueryIterator(len(i.documents), query.kind)
 	switch query.kind {
 	case termQuery:
 		field := i.fields[query.field]
@@ -326,10 +318,8 @@ func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
 		if field.kind != TextKind && field.kind != KeywordKind {
 			return nil, fmt.Errorf("%w: Term requires text or keyword field %q", ErrInvalidQuery, query.field)
 		}
-		result.field = field
 		postings := field.postings[query.text]
 		result.cursors = []postingCursor{{postings: postings}}
-		result.idfs = []float64{inverseDocumentFrequency(field.docCount, len(postings))}
 	case matchQuery:
 		field := i.fields[query.field]
 		if field == nil {
@@ -579,7 +569,7 @@ func (q *queryIterator) advanceTerm(target int) bool {
 	q.current = posting.document
 	q.score = 0
 	if q.scoreNeeded {
-		q.score = q.termScore(q.field, posting, q.idfs[0])
+		q.score = posting.score
 	}
 	return true
 }
@@ -597,10 +587,10 @@ func (q *queryIterator) advanceMatch(target int) bool {
 			nearest = posting.document
 			score = 0
 			if q.scoreNeeded {
-				score = q.termScore(q.field, posting, q.idfs[position])
+				score = posting.score
 			}
 		} else if posting.document == nearest && q.scoreNeeded {
-			score += q.termScore(q.field, posting, q.idfs[position])
+			score += posting.score
 		}
 	}
 	if nearest == q.documents {
@@ -643,7 +633,7 @@ func (q *queryIterator) advancePhrase(target int) bool {
 			q.score = 0
 			if q.scoreNeeded {
 				for position := range q.terms {
-					q.score += q.termScore(q.field, q.phrasePostings[position], q.idfs[position])
+					q.score += q.phrasePostings[position].score
 				}
 			}
 			return true
@@ -841,12 +831,18 @@ func inverseDocumentFrequency(documents, documentFrequency int) float64 {
 	return math.Log1p((float64(documents-documentFrequency) + 0.5) / (float64(documentFrequency) + 0.5))
 }
 
-func (q *queryIterator) termScore(field *fieldData, posting posting, idf float64) float64 {
-	normalization := 1 - q.b
-	if field.averageLen != 0 {
-		normalization += q.b * float64(field.lengths[posting.document]) / field.averageLen
+func (f *fieldData) precomputeScores(k1, b float64) {
+	for _, postings := range f.postings {
+		idf := inverseDocumentFrequency(f.docCount, len(postings))
+		for position := range postings {
+			entry := &postings[position]
+			normalization := 1 - b
+			if f.averageLen != 0 {
+				normalization += b * float64(f.lengths[entry.document]) / f.averageLen
+			}
+			entry.score = f.boost * idf * float64(entry.frequency) * (k1 + 1) / (float64(entry.frequency) + k1*normalization)
+		}
 	}
-	return field.boost * idf * float64(posting.frequency) * (q.k1 + 1) / (float64(posting.frequency) + q.k1*normalization)
 }
 
 func nonemptyTerms(terms []string) []string {
@@ -916,7 +912,7 @@ func (i *Index[ID]) explain(document int, query Query) (Explanation[ID], error) 
 			entry.TermFrequency = posting.frequency
 			if posting.frequency != 0 {
 				entry.InverseDocumentFrequency = inverseDocumentFrequency(field.docCount, len(postings))
-				entry.Score = iterator.termScore(field, posting, entry.InverseDocumentFrequency)
+				entry.Score = posting.score
 			}
 			result.Terms = append(result.Terms, entry)
 		}

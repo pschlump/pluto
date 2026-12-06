@@ -25,6 +25,12 @@ recall at additional cost. Results are not guaranteed exact: use
 `vector_search.Search` as a brute-force oracle and measure recall@k for the
 actual metric, distribution, dimensions, M, EfConstruction, efSearch, and seed.
 
+SearchFiltered retains only accepted IDs in the result and efSearch candidate set,
+while allowing traversal through rejected vertices to preserve connectivity. Sparse
+filters may still return fewer than k hits and remain approximate. DistanceTo
+calculates one configured distance without copying Float64 storage; compact storage
+is reconstructed for the calculation.
+
 The implementation uses layered greedy descent, bounded best-first candidate
 lists, diversified neighbor selection, and degree M (2M at layer zero). Custom
 Distance functions must be deterministic and total for valid vectors; an error
@@ -41,6 +47,8 @@ estimated graph/vector size; zero is unlimited.
 Delete removes an ID, removes its links, reconnects and prunes former neighbors,
 and retains a tombstone until rebuild. All and Search skip deleted entries; Vector
 returns ErrUnknownID. The index is mutable and not safe for concurrent use.
-Persistence, filtering, embedding models, and distributed behavior are deferred.
-Tests include defensive copies, compact modes, quantization, memory limits,
-deletion/repair, determinism, validation, and seeded exact-recall comparisons.
+Persistence, embedding models, and distributed behavior are deferred. Typed candidate
+heaps avoid `container/heap` boxing, and Float64 search avoids per-distance vector
+copies. Tests include defensive copies, filtered traversal, compact modes,
+quantization, memory limits, deletion/repair, determinism, validation, and seeded
+exact-recall comparisons.

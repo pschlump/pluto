@@ -8,8 +8,10 @@ package search
 
 import (
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pschlump/pluto/analysis"
+	"github.com/pschlump/pluto/edit_distance"
 )
 
 func FuzzParseQuery(f *testing.F) {
@@ -44,7 +46,35 @@ func FuzzWildcard(f *testing.F) {
 		f.Add(input)
 	}
 	f.Fuzz(func(t *testing.T, input string) {
-		_, _ = wildcardRegexp(input)
+		matcher := compileWildcard(input)
+		reference, err := wildcardRegexp(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, term := range []string{"", "car", "café", "a*b?c\\d", "\xff"} {
+			if got, want := matcher.match(term), reference.MatchString(term); got != want {
+				t.Fatalf("pattern %q term %q: got %t, want %t", input, term, got, want)
+			}
+		}
+	})
+}
+
+func FuzzFuzzyMatcher(f *testing.F) {
+	for _, seed := range [][2]string{{"serch", "search"}, {"café", "cafe"}, {"", ""}, {"a😀", "😀a"}, {"\xff", "\xfe"}} {
+		f.Add(seed[0], seed[1])
+	}
+	f.Fuzz(func(t *testing.T, query, term string) {
+		if len(query) > 2048 || len(term) > 2048 || utf8.RuneCountInString(query) > 70 || utf8.RuneCountInString(term) > 70 {
+			t.Skip()
+		}
+		matcher := newFuzzyMatcher(query)
+		termLength := utf8.RuneCountInString(term)
+		for limit := 0; limit <= 2; limit++ {
+			want := edit_distance.Runes(query, term) <= limit
+			if got := matcher.within(term, termLength, limit); got != want {
+				t.Fatalf("query %q term %q limit %d: got %t, want %t", query, term, limit, got, want)
+			}
+		}
 	})
 }
 

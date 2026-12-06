@@ -112,6 +112,15 @@ and linux/s390x; these builds are not runtime claims. `docs/lucene-parity-matrix
 records semantic differences. `docs/search-hardening-evidence.md` lists the remaining
 M5 evidence, including the resumable battery-aware soak design and optional QEMU runs.
 
+M6's first measured pass precomputes immutable posting scores, compiles wildcard
+patterns with literal-prefix dictionary restriction, uses bounded zero/one/two-edit
+fuzzy matchers with independent differential tests, evaluates Float64 vector distances
+without copies, selects exact results with a bounded typed heap, and traverses HNSW
+through rejected vertices while retaining accepted results. HNSW candidate heaps are
+typed rather than container/heap interfaces. Wildcard and fuzzy fuzzers compare against
+regexp and edit_distance oracles. `benchmarks/lucene/README.md` records the new smoke
+results and remaining losses; M6 statistical and matched-recall gates remain open.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are

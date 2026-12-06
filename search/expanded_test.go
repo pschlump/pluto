@@ -9,9 +9,12 @@ package search
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pschlump/pluto/analysis"
+	"github.com/pschlump/pluto/edit_distance"
 )
 
 func expandedFixture(t *testing.T, maxExpansions int) *Index[int] {
@@ -123,6 +126,66 @@ func TestMultiPhraseAndSynonymPhrase(t *testing.T) {
 		}
 		if got, want := hitIDs(hits), []int{1}; !slices.Equal(got, want) {
 			t.Fatalf("Phrase(%q) = %v, want %v", phrase, got, want)
+		}
+	}
+}
+
+func TestWildcardMatcherAgainstRegexp(t *testing.T) {
+	inputs := []string{"", "a", "b", "é", "aa", "ab", "aé", "éa", "a*", "a?", `a\`, "😀", "a😀", "\xff"}
+	alphabet := []string{"a", "é", "*", "?", `\`}
+	patterns := []string{""}
+	for length := 1; length <= 4; length++ {
+		start := len(patterns)
+		var extend func(string, int)
+		extend = func(prefix string, remaining int) {
+			if remaining == 0 {
+				patterns = append(patterns, prefix)
+				return
+			}
+			for _, element := range alphabet {
+				extend(prefix+element, remaining-1)
+			}
+		}
+		extend("", length)
+		for _, pattern := range patterns[start:] {
+			reference, err := wildcardRegexp(pattern)
+			if err != nil {
+				t.Fatalf("wildcardRegexp(%q): %v", pattern, err)
+			}
+			matcher := compileWildcard(pattern)
+			for _, input := range inputs {
+				if got, want := matcher.match(input), reference.MatchString(input); got != want {
+					t.Fatalf("pattern %q input %q: got %t, want %t", pattern, input, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestBoundedFuzzyAgainstEditDistance(t *testing.T) {
+	values := []string{"", "a", "b", "ab", "ba", "aa", "é", "éa", "aé", "😀", "a😀", "\xff"}
+	for _, query := range values {
+		matcher := newFuzzyMatcher(query)
+		for _, term := range values {
+			for limit := 0; limit <= 2; limit++ {
+				queryRunes := []rune(query)
+				got := fuzzyWithin(queryRunes, term, limit, make([]int, len(queryRunes)+1), make([]int, len(queryRunes)+1))
+				want := edit_distance.Runes(query, term) <= limit
+				if got != want || matcher.within(term, utf8.RuneCountInString(term), limit) != want {
+					t.Fatalf("query %q term %q limit %d: generic %t, bit-parallel %t, want %t", query, term, limit, got, matcher.within(term, utf8.RuneCountInString(term), limit), want)
+				}
+			}
+		}
+	}
+	longQuery := strings.Repeat("ab", 35)
+	for _, term := range []string{longQuery, longQuery + "a", strings.Repeat("ba", 35), ""} {
+		matcher := newFuzzyMatcher(longQuery)
+		for limit := 0; limit <= 2; limit++ {
+			got := matcher.within(term, utf8.RuneCountInString(term), limit)
+			want := edit_distance.Runes(longQuery, term) <= limit
+			if got != want {
+				t.Fatalf("long query term length %d limit %d: got %t, want %t", len([]rune(term)), limit, got, want)
+			}
 		}
 	}
 }

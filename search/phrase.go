@@ -18,7 +18,7 @@ func (i *Index[ID]) compilePhraseLevels(fieldName string, levels []PhrasePositio
 	}
 	field := i.fields[fieldName]
 	if field == nil {
-		result := newQueryIterator(len(i.documents), phraseQuery, i.k1, i.b)
+		result := newQueryIterator(len(i.documents), phraseQuery)
 		result.cursors = []postingCursor{{}}
 		return result, nil
 	}
@@ -38,7 +38,7 @@ func (i *Index[ID]) compilePhraseLevels(fieldName string, levels []PhrasePositio
 		}
 		return i.compileExactPhrase(field, terms, positions), nil
 	}
-	result := newQueryIterator(len(i.documents), booleanQuery, i.k1, i.b)
+	result := newQueryIterator(len(i.documents), booleanQuery)
 	result.minimumShould = 1
 	terms := make([]string, len(levels))
 	positions := make([]int, len(levels))
@@ -65,16 +65,13 @@ func (i *Index[ID]) compilePhraseLevels(fieldName string, levels []PhrasePositio
 }
 
 func (i *Index[ID]) compileExactPhrase(field *fieldData, terms []string, positions []int) *queryIterator {
-	result := newQueryIterator(len(i.documents), phraseQuery, i.k1, i.b)
-	result.field = field
+	result := newQueryIterator(len(i.documents), phraseQuery)
 	result.terms = append([]string(nil), terms...)
 	result.phrasePositions = append([]int(nil), positions...)
 	result.cursors = make([]postingCursor, len(terms))
-	result.idfs = make([]float64, len(terms))
 	for position, term := range terms {
 		postings := field.postings[term]
 		result.cursors[position].postings = postings
-		result.idfs[position] = inverseDocumentFrequency(field.docCount, len(postings))
 		if len(postings) < len(result.cursors[result.phraseBase].postings) {
 			result.phraseBase = position
 		}

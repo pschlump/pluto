@@ -51,14 +51,29 @@ download "org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar"
   "$SCRIPT_DIR/src/main/java/search/bench/LuceneBenchmark.java"
 
 export SEARCH_BENCH_DOCS=$DOCS
-JMH_ARGS=(-wi 3 -i 5 -w 1s -r 1s -f 1)
 if [[ ${QUICK:-0} == 1 ]]; then
   GO_BENCHTIME=${GO_BENCHTIME:-200ms}
-  JMH_ARGS=(-wi 1 -i 2 -w 500ms -r 500ms -f 1)
+  GO_COUNT=${GO_COUNT:-1}
+  JMH_ARGS=(-wi "${JMH_WARMUPS:-1}" -i "${JMH_ITERATIONS:-2}" -w "${JMH_WARMUP_TIME:-500ms}" -r "${JMH_MEASUREMENT_TIME:-500ms}" -f "${JMH_FORKS:-1}")
 else
   GO_BENCHTIME=${GO_BENCHTIME:-1s}
+  GO_COUNT=${GO_COUNT:-5}
+  JMH_ARGS=(-wi "${JMH_WARMUPS:-3}" -i "${JMH_ITERATIONS:-5}" -w "${JMH_WARMUP_TIME:-1s}" -r "${JMH_MEASUREMENT_TIME:-1s}" -f "${JMH_FORKS:-3}")
 fi
-GO_COUNT=${GO_COUNT:-1}
+
+{
+  date -u '+UTC %Y-%m-%dT%H:%M:%SZ'
+  git -C "$ROOT" rev-parse HEAD
+  git -C "$ROOT" status --short
+  go version
+  go env GOOS GOARCH
+  "$JAVA" -version
+  uname -a
+  if command -v sysctl >/dev/null 2>&1; then
+    sysctl -n machdep.cpu.brand_string 2>/dev/null || true
+  fi
+  printf 'DOCS=%s GO_BENCHTIME=%s GO_COUNT=%s JMH_ARGS=%q\n' "$DOCS" "$GO_BENCHTIME" "$GO_COUNT" "${JMH_ARGS[*]}"
+} > "$RESULTS/environment.txt" 2>&1
 
 (
   cd "$ROOT"

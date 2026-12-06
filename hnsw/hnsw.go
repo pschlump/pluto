@@ -11,13 +11,12 @@ BSD 3 Clause Licensed.
 // evaluate recall against vector_search.Search for the target workload.
 //
 // An Index is mutable and not safe for concurrent use. Delete removes live entries,
-// removes links, and reconnects/prunes former neighbors. Persistence, filtering,
-// embedding generation, and distributed operation remain outside this focused
-// algorithm package. Vectors are encoded on Add and reconstructed by Vector.
+// removes links, and reconnects/prunes former neighbors. Persistence, embedding
+// generation, and distributed operation remain outside this focused algorithm
+// package. Vectors are encoded on Add and reconstructed by Vector.
 package hnsw
 
 import (
-	"container/heap"
 	"errors"
 	"fmt"
 	"iter"
@@ -169,6 +168,44 @@ func (i *Index[ID]) Vector(id ID) ([]float64, error) {
 	return i.nodeVector(i.nodes[position]), nil
 }
 
+// DistanceTo computes the configured distance from query to one live indexed
+// vector without copying Float64 storage. Compact storage is reconstructed for
+// the calculation. The query must have the configured dimension and finite values.
+func (i *Index[ID]) DistanceTo(id ID, query []float64) (float64, error) {
+	if i == nil || i.ids == nil {
+		return 0, ErrNilIndex
+	}
+	if len(query) != i.config.Dim {
+		return 0, ErrDimension
+	}
+	for _, value := range query {
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return 0, ErrInvalidVector
+		}
+	}
+	position, found := i.ids[id]
+	if !found || i.nodes[position].deleted {
+		return 0, ErrUnknownID
+	}
+	return i.distanceToNode(query, i.nodes[position])
+}
+
+func (i *Index[ID]) distanceToNode(query []float64, node *node[ID]) (float64, error) {
+	vector := node.vector
+	if vector == nil {
+		vector = i.nodeVector(node)
+	}
+	return i.distance(query, vector)
+}
+
+func (i *Index[ID]) distanceBetweenNodes(a, b *node[ID]) (float64, error) {
+	left := a.vector
+	if left == nil {
+		left = i.nodeVector(a)
+	}
+	return i.distanceToNode(left, b)
+}
+
 func (i *Index[ID]) encodeNode(newNode *node[ID], vector []float64) error {
 	switch i.config.Storage {
 	case Float64Storage:
@@ -315,7 +352,7 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 			if len(neighbor.links[level]) > maxLinks {
 				connected := make([]candidate, 0, len(neighbor.links[level]))
 				for _, linked := range neighbor.links[level] {
-					distance, err := i.distance(i.nodeVector(neighbor), i.nodeVector(i.nodes[linked]))
+					distance, err := i.distanceBetweenNodes(neighbor, i.nodes[linked])
 					if err != nil {
 						return err
 					}
@@ -347,6 +384,19 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 // max(k,EfConstruction). Equal distances use insertion order. Search does not
 // mutate the index.
 func (i *Index[ID]) Search(query []float64, k, efSearch int) ([]Hit[ID], error) {
+	return i.search(query, k, efSearch, nil)
+}
+
+// SearchFiltered returns approximate top-k hits whose IDs are accepted by
+// accept. Rejected vertices remain traversable, preserving graph connectivity;
+// only accepted vertices count toward efSearch and the returned result set. A nil
+// accept function accepts every ID. Filtering does not make approximate results
+// exact, and a sparse filter may return fewer than k hits.
+func (i *Index[ID]) SearchFiltered(query []float64, k, efSearch int, accept func(ID) bool) ([]Hit[ID], error) {
+	return i.search(query, k, efSearch, accept)
+}
+
+func (i *Index[ID]) search(query []float64, k, efSearch int, accept func(ID) bool) ([]Hit[ID], error) {
 	if i == nil || i.ids == nil {
 		return nil, ErrNilIndex
 	}
@@ -373,7 +423,7 @@ func (i *Index[ID]) Search(query []float64, k, efSearch int) ([]Hit[ID], error) 
 		}
 		entrypoint = closest
 	}
-	candidates, err := i.searchLayer(query, []int{entrypoint}, efSearch, 0)
+	candidates, err := i.searchLayerFiltered(query, []int{entrypoint}, efSearch, 0, accept)
 	if err != nil {
 		return nil, err
 	}
@@ -446,7 +496,7 @@ func (i *Index[ID]) pruneLinks(position, level, maximum int) error {
 	current := i.nodes[position]
 	connected := make([]candidate, 0, len(current.links[level]))
 	for _, linked := range current.links[level] {
-		distance, err := i.distance(i.nodeVector(current), i.nodeVector(i.nodes[linked]))
+		distance, err := i.distanceBetweenNodes(current, i.nodes[linked])
 		if err != nil {
 			return err
 		}
@@ -486,7 +536,7 @@ func (i *Index[ID]) randomLevel() int {
 
 func (i *Index[ID]) greedy(query []float64, entrypoint, level int) (int, error) {
 	current := entrypoint
-	best, err := i.distance(query, i.nodeVector(i.nodes[current]))
+	best, err := i.distanceToNode(query, i.nodes[current])
 	if err != nil {
 		return 0, err
 	}
@@ -496,7 +546,7 @@ func (i *Index[ID]) greedy(query []float64, entrypoint, level int) (int, error) 
 			if i.nodes[neighbor].deleted {
 				continue
 			}
-			distance, err := i.distance(query, i.nodeVector(i.nodes[neighbor]))
+			distance, err := i.distanceToNode(query, i.nodes[neighbor])
 			if err != nil {
 				return 0, err
 			}
@@ -543,13 +593,43 @@ func (q minCandidates) Len() int { return len(q) }
 func (q minCandidates) Less(a, b int) bool {
 	return q[a].distance < q[b].distance || q[a].distance == q[b].distance && q[a].order < q[b].order
 }
-func (q minCandidates) Swap(a, b int)   { q[a], q[b] = q[b], q[a] }
-func (q *minCandidates) Push(value any) { *q = append(*q, value.(candidate)) }
-func (q *minCandidates) Pop() any {
-	old := *q
-	value := old[len(old)-1]
-	*q = old[:len(old)-1]
-	return value
+func (q minCandidates) Swap(a, b int) { q[a], q[b] = q[b], q[a] }
+func (q *minCandidates) push(value candidate) {
+	*q = append(*q, value)
+	position := len(*q) - 1
+	for position > 0 {
+		parent := (position - 1) / 2
+		if !q.Less(position, parent) {
+			break
+		}
+		q.Swap(position, parent)
+		position = parent
+	}
+}
+
+func (q *minCandidates) pop() candidate {
+	values := *q
+	result := values[0]
+	last := len(values) - 1
+	values[0] = values[last]
+	*q = values[:last]
+	position := 0
+	for {
+		left := position*2 + 1
+		if left >= last {
+			break
+		}
+		best := left
+		if right := left + 1; right < last && q.Less(right, left) {
+			best = right
+		}
+		if !q.Less(best, position) {
+			break
+		}
+		q.Swap(position, best)
+		position = best
+	}
+	return result
 }
 
 type maxCandidates []candidate
@@ -558,36 +638,71 @@ func (q maxCandidates) Len() int { return len(q) }
 func (q maxCandidates) Less(a, b int) bool {
 	return q[a].distance > q[b].distance || q[a].distance == q[b].distance && q[a].order > q[b].order
 }
-func (q maxCandidates) Swap(a, b int)   { q[a], q[b] = q[b], q[a] }
-func (q *maxCandidates) Push(value any) { *q = append(*q, value.(candidate)) }
-func (q *maxCandidates) Pop() any {
-	old := *q
-	value := old[len(old)-1]
-	*q = old[:len(old)-1]
-	return value
+func (q maxCandidates) Swap(a, b int) { q[a], q[b] = q[b], q[a] }
+func (q *maxCandidates) push(value candidate) {
+	*q = append(*q, value)
+	position := len(*q) - 1
+	for position > 0 {
+		parent := (position - 1) / 2
+		if !q.Less(position, parent) {
+			break
+		}
+		q.Swap(position, parent)
+		position = parent
+	}
+}
+
+func (q *maxCandidates) pop() candidate {
+	values := *q
+	result := values[0]
+	last := len(values) - 1
+	values[0] = values[last]
+	*q = values[:last]
+	position := 0
+	for {
+		left := position*2 + 1
+		if left >= last {
+			break
+		}
+		best := left
+		if right := left + 1; right < last && q.Less(right, left) {
+			best = right
+		}
+		if !q.Less(best, position) {
+			break
+		}
+		q.Swap(position, best)
+		position = best
+	}
+	return result
 }
 
 func (i *Index[ID]) searchLayer(query []float64, entrypoints []int, ef, level int) ([]candidate, error) {
+	return i.searchLayerFiltered(query, entrypoints, ef, level, nil)
+}
+
+func (i *Index[ID]) searchLayerFiltered(query []float64, entrypoints []int, ef, level int, accept func(ID) bool) ([]candidate, error) {
 	visited := make(map[int]struct{}, ef*2)
-	candidates := minCandidates{}
-	nearest := maxCandidates{}
+	candidates := make(minCandidates, 0, ef)
+	nearest := make(maxCandidates, 0, ef)
 	for _, entrypoint := range entrypoints {
 		if _, exists := visited[entrypoint]; exists {
 			continue
 		}
 		visited[entrypoint] = struct{}{}
-		distance, err := i.distance(query, i.nodeVector(i.nodes[entrypoint]))
+		distance, err := i.distanceToNode(query, i.nodes[entrypoint])
 		if err != nil {
 			return nil, err
 		}
 		value := candidate{node: entrypoint, distance: distance, order: entrypoint}
-		heap.Push(&candidates, value)
-		heap.Push(&nearest, value)
+		candidates.push(value)
+		if accept == nil || accept(i.nodes[entrypoint].id) {
+			nearest.push(value)
+		}
 	}
 	for candidates.Len() != 0 {
-		closest := heap.Pop(&candidates).(candidate)
-		furthest := nearest[0]
-		if nearest.Len() >= ef && closest.distance > furthest.distance {
+		closest := candidates.pop()
+		if nearest.Len() >= ef && closest.distance > nearest[0].distance {
 			break
 		}
 		for _, neighbor := range i.nodes[closest.node].links[level] {
@@ -598,17 +713,18 @@ func (i *Index[ID]) searchLayer(query []float64, entrypoints []int, ef, level in
 				continue
 			}
 			visited[neighbor] = struct{}{}
-			distance, err := i.distance(query, i.nodeVector(i.nodes[neighbor]))
+			distance, err := i.distanceToNode(query, i.nodes[neighbor])
 			if err != nil {
 				return nil, err
 			}
 			value := candidate{node: neighbor, distance: distance, order: neighbor}
-			furthest = nearest[0]
-			if nearest.Len() < ef || value.distance < furthest.distance || value.distance == furthest.distance && value.order < furthest.order {
-				heap.Push(&candidates, value)
-				heap.Push(&nearest, value)
-				if nearest.Len() > ef {
-					heap.Pop(&nearest)
+			if nearest.Len() < ef || value.distance < nearest[0].distance || value.distance == nearest[0].distance && value.order < nearest[0].order {
+				candidates.push(value)
+				if accept == nil || accept(i.nodes[neighbor].id) {
+					nearest.push(value)
+					if nearest.Len() > ef {
+						nearest.pop()
+					}
 				}
 			}
 		}
@@ -623,7 +739,7 @@ func (i *Index[ID]) selectNeighbors(query []float64, candidates []candidate, max
 	for _, candidate := range candidates {
 		accept := true
 		for _, existing := range selected {
-			distance, err := i.distance(i.nodeVector(i.nodes[candidate.node]), i.nodeVector(i.nodes[existing.node]))
+			distance, err := i.distanceBetweenNodes(i.nodes[candidate.node], i.nodes[existing.node])
 			if err != nil {
 				return nil, err
 			}

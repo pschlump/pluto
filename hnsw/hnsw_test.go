@@ -41,6 +41,49 @@ func TestAddSearchAndDefensiveCopies(t *testing.T) {
 	}
 }
 
+func TestDistanceToAndFilteredSearch(t *testing.T) {
+	index, err := hnsw.New[int](hnsw.Config{Dim: 1, M: 8, EfConstruction: 50, Seed: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := range 100 {
+		if err := index.Add(id, []float64{float64(id)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	distance, err := index.DistanceTo(7, []float64{5})
+	if err != nil || distance != 2 {
+		t.Fatalf("DistanceTo = %g, %v", distance, err)
+	}
+	if _, err := index.DistanceTo(7, []float64{5, 6}); !errors.Is(err, hnsw.ErrDimension) {
+		t.Fatalf("DistanceTo dimension error = %v", err)
+	}
+	if _, err := index.DistanceTo(1000, []float64{5}); !errors.Is(err, hnsw.ErrUnknownID) {
+		t.Fatalf("DistanceTo unknown error = %v", err)
+	}
+	unfiltered, err := index.Search([]float64{50}, 10, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := index.SearchFiltered([]float64{50}, 10, 100, nil)
+	if err != nil || !reflect.DeepEqual(all, unfiltered) {
+		t.Fatalf("nil filter = %v, %v; unfiltered %v", all, err, unfiltered)
+	}
+	even, err := index.SearchFiltered([]float64{50}, 10, 100, func(id int) bool { return id%2 == 0 })
+	if err != nil || len(even) != 10 {
+		t.Fatalf("filtered hits = %v, %v", even, err)
+	}
+	for _, hit := range even {
+		if hit.ID%2 != 0 {
+			t.Fatalf("filtered hit = %v", hit)
+		}
+	}
+	none, err := index.SearchFiltered([]float64{50}, 10, 10, func(int) bool { return false })
+	if err != nil || len(none) != 0 {
+		t.Fatalf("reject-all hits = %v, %v", none, err)
+	}
+}
+
 func TestValidationDeterminism(t *testing.T) {
 	if _, err := hnsw.New[int](hnsw.Config{Dim: 0}); !errors.Is(err, hnsw.ErrInvalidConfig) {
 		t.Fatal("invalid config")

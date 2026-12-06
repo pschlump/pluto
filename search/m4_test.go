@@ -52,6 +52,44 @@ func TestFilteredVectorSearchUsesExactFallback(t *testing.T) {
 	}
 }
 
+func TestFilteredVectorTraversalAvoidsExactFallback(t *testing.T) {
+	const count = 1000
+	documents := make([]Document[int], count)
+	for number := range documents {
+		category := "odd"
+		if number%2 == 0 {
+			category = "even"
+		}
+		documents[number] = Document[int]{ID: number, Fields: []Field{
+			Vector("v", []float64{float64(number)}, false), Keyword("category", category, false),
+		}}
+	}
+	distanceCalls := 0
+	index, err := New(documents, Config{K1: 1.2, B: 0.75, Fields: map[string]FieldConfig{
+		"v": {Seed: 42, Distance: func(a, b []float64) (float64, error) {
+			distanceCalls++
+			return vector_search.EuclideanDistance(a, b)
+		}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	distanceCalls = 0
+	hits, err := index.FilteredVectorSearch(context.Background(), "v", []float64{501}, Term("category", "even"), 5, 10)
+	if err != nil || len(hits) != 5 {
+		t.Fatalf("filtered hits = %v, %v", hits, err)
+	}
+	want := []int{500, 502, 498, 504, 496}
+	for position, hit := range hits {
+		if hit.ID != want[position] {
+			t.Fatalf("filtered hits = %v, want %v", hits, want)
+		}
+	}
+	if distanceCalls >= count {
+		t.Fatalf("filtered traversal used exact fallback: %d distance calls", distanceCalls)
+	}
+}
+
 func TestVectorRecallAndDotProduct(t *testing.T) {
 	index, err := New(benchmarkDocuments(200))
 	if err != nil {

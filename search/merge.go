@@ -162,6 +162,7 @@ func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*
 		if field.docCount != 0 {
 			field.averageLen = float64(field.totalLength) / float64(field.docCount)
 		}
+		field.precomputeScores(config.K1, config.B)
 		slices.SortStableFunc(field.numbers, func(a, b numberEntry) int {
 			if a.value < b.value {
 				return -1

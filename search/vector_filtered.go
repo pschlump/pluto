@@ -8,7 +8,9 @@ package search
 
 import (
 	"context"
+	"slices"
 
+	"github.com/pschlump/pluto/hnsw"
 	"github.com/pschlump/pluto/vector_search"
 )
 
@@ -43,15 +45,9 @@ func (i *Index[ID]) FilteredVectorSearch(ctx context.Context, fieldName string, 
 	if count <= k {
 		return i.exactVectorSearch(field, query, k, allowed)
 	}
-	hits, err := i.VectorSearch(fieldName, query, k, efSearch)
+	filtered, err := i.approximateFilteredVectorSearch(field, query, k, efSearch, allowed)
 	if err != nil {
 		return nil, err
-	}
-	filtered := hits[:0]
-	for _, hit := range hits {
-		if allowed[i.ids[hit.ID]] {
-			filtered = append(filtered, hit)
-		}
 	}
 	if len(filtered) == k {
 		return filtered, nil
@@ -62,18 +58,67 @@ func (i *Index[ID]) FilteredVectorSearch(ctx context.Context, fieldName string, 
 	return i.exactVectorSearch(field, query, k, allowed)
 }
 
+func (i *Index[ID]) approximateFilteredVectorSearch(field *fieldData, query []float64, k, efSearch int, allowed []bool) ([]VectorHit[ID], error) {
+	var internal []hnsw.Hit[int]
+	if field.vectors != nil {
+		var err error
+		internal, err = field.vectors.SearchFiltered(query, k, efSearch, func(document int) bool {
+			return allowed[document]
+		})
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		for _, segment := range field.vectorSegments {
+			candidates, err := segment.index.SearchFiltered(query, k, efSearch, func(oldDocument int) bool {
+				document := segment.documents[oldDocument]
+				return document >= 0 && allowed[document]
+			})
+			if err != nil {
+				return nil, err
+			}
+			for _, hit := range candidates {
+				internal = append(internal, hnsw.Hit[int]{ID: segment.documents[hit.ID], Distance: hit.Distance})
+			}
+		}
+		slices.SortStableFunc(internal, func(a, b hnsw.Hit[int]) int {
+			if a.Distance < b.Distance {
+				return -1
+			}
+			if a.Distance > b.Distance {
+				return 1
+			}
+			return a.ID - b.ID
+		})
+		internal = internal[:min(k, len(internal))]
+	}
+	hits := make([]VectorHit[ID], len(internal))
+	for position, hit := range internal {
+		hits[position] = VectorHit[ID]{ID: i.documents[hit.ID].id, Distance: hit.Distance}
+	}
+	return hits, nil
+}
+
 func (i *Index[ID]) exactVectorSearch(field *fieldData, query []float64, k int, allowed []bool) ([]VectorHit[ID], error) {
-	documents := make([]vector_search.Document[int], 0)
+	distance := field.config.Distance
+	if distance == nil {
+		distance = vector_search.EuclideanDistance
+	}
+	if field.vectors == nil && len(field.vectorSegments) == 0 {
+		_, err := vector_search.Search([]vector_search.Document[int]{}, query, k, distance)
+		return nil, err
+	}
+	queue := make(exactVectorQueue, 0, k)
 	if field.vectors != nil {
 		for document := range field.vectors.All() {
 			if allowed != nil && !allowed[document] {
 				continue
 			}
-			vector, err := field.vectors.Vector(document)
+			value, err := field.vectors.DistanceTo(document, query)
 			if err != nil {
 				return nil, err
 			}
-			documents = append(documents, vector_search.Document[int]{ID: document, Vector: vector})
+			queue.add(exactVectorCandidate{document: document, distance: value}, k)
 		}
 	}
 	for _, segment := range field.vectorSegments {
@@ -82,26 +127,79 @@ func (i *Index[ID]) exactVectorSearch(field *fieldData, query []float64, k int, 
 			if document < 0 || allowed != nil && !allowed[document] {
 				continue
 			}
-			vector, err := segment.index.Vector(oldDocument)
+			value, err := segment.index.DistanceTo(oldDocument, query)
 			if err != nil {
 				return nil, err
 			}
-			documents = append(documents, vector_search.Document[int]{ID: document, Vector: vector})
+			queue.add(exactVectorCandidate{document: document, distance: value}, k)
 		}
 	}
-	distance := field.config.Distance
-	if distance == nil {
-		distance = vector_search.EuclideanDistance
-	}
-	hits, err := vector_search.Search(documents, query, k, distance)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]VectorHit[ID], len(hits))
-	for position, hit := range hits {
-		result[position] = VectorHit[ID]{ID: i.documents[hit.ID].id, Distance: hit.Distance}
+	slices.SortStableFunc(queue, func(a, b exactVectorCandidate) int {
+		if a.distance < b.distance {
+			return -1
+		}
+		if a.distance > b.distance {
+			return 1
+		}
+		return a.document - b.document
+	})
+	result := make([]VectorHit[ID], len(queue))
+	for position, hit := range queue {
+		result[position] = VectorHit[ID]{ID: i.documents[hit.document].id, Distance: hit.distance}
 	}
 	return result, nil
+}
+
+type exactVectorCandidate struct {
+	document int
+	distance float64
+}
+
+// exactVectorQueue keeps the best candidates with the worst candidate at root.
+type exactVectorQueue []exactVectorCandidate
+
+func worseExactVector(a, b exactVectorCandidate) bool {
+	if a.distance != b.distance {
+		return a.distance > b.distance
+	}
+	return a.document > b.document
+}
+
+func (q *exactVectorQueue) add(candidate exactVectorCandidate, limit int) {
+	if len(*q) < limit {
+		*q = append(*q, candidate)
+		position := len(*q) - 1
+		for position > 0 {
+			parent := (position - 1) / 2
+			if !worseExactVector((*q)[position], (*q)[parent]) {
+				break
+			}
+			(*q)[position], (*q)[parent] = (*q)[parent], (*q)[position]
+			position = parent
+		}
+		return
+	}
+	if !worseExactVector((*q)[0], candidate) {
+		return
+	}
+	(*q)[0] = candidate
+	position := 0
+	for {
+		left := position*2 + 1
+		if left >= len(*q) {
+			return
+		}
+		worst := left
+		right := left + 1
+		if right < len(*q) && worseExactVector((*q)[right], (*q)[left]) {
+			worst = right
+		}
+		if !worseExactVector((*q)[worst], (*q)[position]) {
+			return
+		}
+		(*q)[position], (*q)[worst] = (*q)[worst], (*q)[position]
+		position = worst
+	}
 }
 
 // VectorRecall returns mean recall@k over queries, using exact search as the
