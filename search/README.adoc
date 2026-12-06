@@ -161,8 +161,9 @@ Boolean clause slices but should otherwise be treated as immutable.
 * `FilteredVectorSearch` applies a lexical/structured filter. Filters with at most
   k documents use exact search immediately. Accept-filtered HNSW traversal can walk
   rejected vertices but retains only accepted candidates; underfilled approximate
-  results trigger exact fallback. Exact fallback evaluates stored vectors directly
-  with bounded top-k selection rather than copying and sorting all candidates.
+  results trigger exact fallback. High-breadth requests may select exact search when
+  graph exploration is unlikely to be cheaper. Exact paths evaluate stored vectors
+  directly with bounded top-k selection rather than copying and sorting all candidates.
 * `VectorRecall` measures mean recall@k against exact search. `DotProductDistance`
   in `vector_search` supplies a monotone nonnegative mapping for dot-product indexes.
 * `LateInteractionSearch` sums each query vector's nearest document-vector distance
@@ -302,3 +303,14 @@ at 151.44 µs versus 129.65 µs, fuzzy at 66.21 µs versus 27.20 µs, and broad 
 vectors at 310.30 µs versus 34.60 µs. Approximate Go recall was 1.0 while Lucene's was
 lower, so those are explicitly unequal-recall results. The full table and limitations
 are in `benchmarks/lucene/README.md`.
+
+The third pass limits HNSW sorting to returned hits, uses generic sorting and pooled
+generation-stamped visited arrays, generates short ASCII one-edit neighborhoods when
+cheaper than dictionary scans, and selects exact filtered scans for sufficiently broad
+requests. Fuzzy generation and wildcard/matcher fuzzers retain independent oracles.
+The third full run measured fuzzy at 15.38 µs versus Lucene's 27.39 µs, ordinary vectors
+at 1.652 µs versus 7.094 µs, filtered vectors at 4.876 µs versus 12.393 µs, and broad
+unfiltered vectors at 61.84 µs versus 168.44 µs. Broad filtered vectors remained slower
+at 92.72 µs versus 34.60 µs and deliberately use exact recall at that setting. Exact
+vector paths also remained slightly slower. See the complete third-pass table and
+unequal-recall qualifications in `benchmarks/lucene/README.md`.

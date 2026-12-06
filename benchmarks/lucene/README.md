@@ -182,6 +182,42 @@ The comparison was not interleaved A/B and does not cover p95/p99, durable stora
 indexing/refresh/commit, RSS, cold start, or concurrent read/write workloads. It is
 stronger repeated evidence, not a general replacement or blanket performance claim.
 
+## Recorded M6 third-pass repeated comparison
+
+Same host, toolchain, corpus, and five-Go-process/three-JMH-fork methodology as the
+second pass. This table focuses on changed paths; all values are fresh medians from
+this run, not reuse of the earlier Java measurements.
+
+| Workload | Second-pass Go | Third-pass Go | Third-pass Lucene |
+|---|---:|---:|---:|
+| One-edit fuzzy | 66.21 µs | **15.38 µs** | 27.39 µs |
+| Vector, ef/k=10 | 2.889 µs | **1.652 µs** | 7.094 µs |
+| Filtered vector, ef/k=10 | 6.442 µs | **4.876 µs** | 12.393 µs |
+| Vector, broad ef/k=1000 | 232.23 µs | **61.84 µs** | 168.44 µs |
+| Filtered vector, broad ef/k=1000 | 310.30 µs | 92.72 µs | 34.60 µs |
+| Exact vector, recall 1.0 | 151.44 µs | 150.05 µs | 128.86 µs |
+| Exact filtered vector, recall 1.0 | 91.27 µs | 90.61 µs | 78.73 µs |
+
+Result limiting, generic sorting, and pooled generation-stamped visited arrays produced
+the HNSW gains. Ordinary vector allocation fell to 1.28 KiB; filtered vector uses 13.0 KiB.
+Broad filtered requests now select exact scanning when `ef>=100` and `ef` reaches roughly
+one fifth of the filtered population, trading approximate traversal for exact recall and
+lower measured cost. Its 92.72 µs result is therefore recall 1.0, while Lucene's broad
+filtered approximate result remained 0.9875. This is not a matched-recall win; the exact
+Lucene comparison is the separate 78.73 µs row.
+
+One-edit ASCII candidate generation reduced fuzzy latency below Lucene on this corpus.
+It uses 3.43 KiB/360 allocations instead of the scan path's 1.05 KiB/7, an explicit
+allocation-versus-latency tradeoff. Non-ASCII, longer, two-edit, and cost-unfavorable
+queries retain the general matcher/scan. Generation is covered by exhaustive differential
+tests and fuzzing against `edit_distance`.
+
+Go now leads seven measured paths: rare term, two-term, Boolean/filter, fuzzy, ordinary
+vector, broad unfiltered vector, and filtered vector. Common-term, phrase, prefix,
+wildcard, broad filtered, and exact vector workloads remain slower. Pool memory,
+noninterleaved execution, durable/concurrent workloads, tail latency, and RSS remain
+outside the completed evidence.
+
 ## Interpretation
 
 Go output is nanoseconds per operation; Java output is operations per

@@ -126,6 +126,13 @@ curves and exact recall-1.0 comparisons, using fresh Go processes and independen
 forks with median/min/max summaries. `benchmarks/lucene/README.md` records measurements
 and remaining losses.
 
+The third pass limits HNSW sorting to k results, uses generic candidate sorting and
+pooled generation-stamped visited arrays, and generates deduplicated sorted one-edit
+ASCII neighborhoods when cheaper than a dictionary scan. The fuzzy fuzzer checks that
+generator against edit_distance. Broad filtered vector requests can choose exact scans
+when ef reaches at least 100 and roughly one fifth of the filtered document count;
+small filters and underfilled approximate pages still use exact fallback.
+
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid
 configuration. Config field maps are copied. Analyzers and distance functions are

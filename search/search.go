@@ -231,34 +231,36 @@ type posting struct {
 }
 
 type fieldData struct {
-	name             string
-	kind             FieldKind
-	analyze          Analyzer
-	analyzeTokens    TokenAnalyzer
-	boost            float64
-	postings         map[string][]posting
-	dictionary       []string
-	dictionaryRunes  []int
-	dictionaryASCII  []bool
-	present          []bool
-	lengths          []int
-	nextPosition     []int
-	totalLength      int
-	docCount         int
-	averageLen       float64
-	numbers          []numberEntry
-	vectors          *hnsw.Index[int]
-	vectorSegments   []vectorSegment
-	multiVectors     map[int][][]float64
-	multiANN         *hnsw.Index[int]
-	multiANNDocs     []int
-	multiANNSegments []multiANNSegment
-	spatial          *r_tree.Tree[int]
-	spatialShapes    map[int][]Field
-	spatialSegments  []spatialSegment
-	vectorDim        int
-	config           FieldConfig
-	defaultAnalysis  bool
+	name               string
+	kind               FieldKind
+	analyze            Analyzer
+	analyzeTokens      TokenAnalyzer
+	boost              float64
+	postings           map[string][]posting
+	dictionary         []string
+	dictionaryRunes    []int
+	dictionaryASCII    []bool
+	dictionaryAllASCII bool
+	dictionaryAlphabet []byte
+	present            []bool
+	lengths            []int
+	nextPosition       []int
+	totalLength        int
+	docCount           int
+	averageLen         float64
+	numbers            []numberEntry
+	vectors            *hnsw.Index[int]
+	vectorSegments     []vectorSegment
+	multiVectors       map[int][][]float64
+	multiANN           *hnsw.Index[int]
+	multiANNDocs       []int
+	multiANNSegments   []multiANNSegment
+	spatial            *r_tree.Tree[int]
+	spatialShapes      map[int][]Field
+	spatialSegments    []spatialSegment
+	vectorDim          int
+	config             FieldConfig
+	defaultAnalysis    bool
 }
 
 type vectorSegment struct {
@@ -624,9 +626,24 @@ func (f *fieldData) buildDictionary() {
 	slices.Sort(f.dictionary)
 	f.dictionaryRunes = make([]int, len(f.dictionary))
 	f.dictionaryASCII = make([]bool, len(f.dictionary))
+	f.dictionaryAllASCII = true
 	for index, term := range f.dictionary {
 		f.dictionaryRunes[index] = utf8.RuneCountInString(term)
 		f.dictionaryASCII[index] = asciiString(term)
+		f.dictionaryAllASCII = f.dictionaryAllASCII && f.dictionaryASCII[index]
+	}
+	if f.dictionaryAllASCII {
+		alphabet := make(map[byte]struct{})
+		for _, term := range f.dictionary {
+			for index := range len(term) {
+				alphabet[term[index]] = struct{}{}
+			}
+		}
+		f.dictionaryAlphabet = make([]byte, 0, len(alphabet))
+		for value := range alphabet {
+			f.dictionaryAlphabet = append(f.dictionaryAlphabet, value)
+		}
+		slices.Sort(f.dictionaryAlphabet)
 	}
 }
 

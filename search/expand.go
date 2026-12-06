@@ -9,6 +9,7 @@ package search
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -57,6 +58,10 @@ func (i *Index[ID]) compileExpanded(query Query) (*queryIterator, error) {
 	case fuzzyQuery:
 		matcher := newFuzzyMatcher(query.text)
 		queryLength := len(matcher.query)
+		if query.maxEdits == 1 && len(query.text) <= 1024 && matcher.ascii && field.dictionaryAllASCII && (2*len(query.text)+1)*(len(field.dictionaryAlphabet)+1) < len(field.dictionary) {
+			terms = expandOneEditASCII(field, query.text)
+			break
+		}
 		for index, term := range field.dictionary {
 			length := field.dictionaryRunes[index]
 			if length-queryLength > query.maxEdits || queryLength-length > query.maxEdits {
@@ -299,6 +304,49 @@ func (m *fuzzyMatcher) withinKnown(term string, termLength, limit int, termASCII
 		negatives = ph & xv
 	}
 	return score <= limit
+}
+
+func expandOneEditASCII(field *fieldData, query string) []string {
+	var terms []string
+	seen := make(map[string]struct{})
+	add := func(candidate []byte) {
+		key := string(candidate)
+		if _, exists := field.postings[key]; !exists {
+			return
+		}
+		if _, exists := seen[key]; exists {
+			return
+		}
+		seen[key] = struct{}{}
+		terms = append(terms, key)
+	}
+	add([]byte(query))
+	buffer := make([]byte, 0, len(query)+1)
+	for position := range len(query) {
+		buffer = append(buffer[:0], query[:position]...)
+		buffer = append(buffer, query[position+1:]...)
+		add(buffer)
+	}
+	for position := range len(query) {
+		for _, replacement := range field.dictionaryAlphabet {
+			if replacement == query[position] {
+				continue
+			}
+			buffer = append(buffer[:0], query...)
+			buffer[position] = replacement
+			add(buffer)
+		}
+	}
+	for position := 0; position <= len(query); position++ {
+		for _, inserted := range field.dictionaryAlphabet {
+			buffer = append(buffer[:0], query[:position]...)
+			buffer = append(buffer, inserted)
+			buffer = append(buffer, query[position:]...)
+			add(buffer)
+		}
+	}
+	slices.Sort(terms)
+	return terms
 }
 
 func oneEditASCII(query, term string) bool {

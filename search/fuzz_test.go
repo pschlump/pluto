@@ -7,6 +7,7 @@ BSD 3 Clause Licensed.
 package search
 
 import (
+	"slices"
 	"testing"
 	"unicode/utf8"
 
@@ -63,6 +64,11 @@ func FuzzFuzzyMatcher(f *testing.F) {
 	for _, seed := range [][2]string{{"serch", "search"}, {"café", "cafe"}, {"", ""}, {"a😀", "😀a"}, {"\xff", "\xfe"}} {
 		f.Add(seed[0], seed[1])
 	}
+	field := &fieldData{postings: make(map[string][]posting)}
+	for _, value := range []string{"", "a", "ab", "ba", "abc", "car", "care", "search", "serch"} {
+		field.postings[value] = []posting{{}}
+	}
+	field.buildDictionary()
 	f.Fuzz(func(t *testing.T, query, term string) {
 		if len(query) > 2048 || len(term) > 2048 || utf8.RuneCountInString(query) > 70 || utf8.RuneCountInString(term) > 70 {
 			t.Skip()
@@ -73,6 +79,18 @@ func FuzzFuzzyMatcher(f *testing.F) {
 			want := edit_distance.Runes(query, term) <= limit
 			if got := matcher.within(term, termLength, limit); got != want {
 				t.Fatalf("query %q term %q limit %d: got %t, want %t", query, term, limit, got, want)
+			}
+		}
+		if asciiString(query) {
+			got := expandOneEditASCII(field, query)
+			var want []string
+			for _, candidate := range field.dictionary {
+				if edit_distance.Runes(query, candidate) <= 1 {
+					want = append(want, candidate)
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("generated query %q: got %q, want %q", query, got, want)
 			}
 		}
 	})

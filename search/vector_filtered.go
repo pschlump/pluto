@@ -15,9 +15,10 @@ import (
 )
 
 // FilteredVectorSearch performs k-NN subject to filter. Filters with at most k
-// documents use exact search immediately. Approximate results that cannot fill k
-// trigger exact fallback, preserving result completeness rather than returning a
-// short approximate page. Context is checked before exact fallback.
+// documents use exact search immediately. High-breadth requests may select exact
+// search when graph exploration is unlikely to be cheaper. Approximate results that
+// cannot fill k trigger exact fallback, preserving result completeness rather than
+// returning a short approximate page. Context is checked before exact fallback.
 func (i *Index[ID]) FilteredVectorSearch(ctx context.Context, fieldName string, query []float64, filter Query, k, efSearch int) ([]VectorHit[ID], error) {
 	if k <= 0 || i == nil {
 		return nil, nil
@@ -60,7 +61,7 @@ func (i *Index[ID]) FilteredVectorSearch(ctx context.Context, fieldName string, 
 			count++
 		}
 	}
-	if count <= k {
+	if count <= k || efSearch >= 100 && efSearch >= (count+4)/5 {
 		return i.exactVectorSearch(field, query, k, allowed)
 	}
 	filtered, err := i.approximateFilteredVectorSearch(field, query, k, efSearch, allowed)

@@ -307,6 +307,21 @@ Common-term, phrase, prefix, wildcard, fuzzy, broad, and exact workloads remain 
 The run was not interleaved and lacks durable/concurrent/latency-tail/RSS coverage. Full
 ranges and environment details are in `benchmarks/lucene/README.md`.
 
+The third pass limits HNSW sorting to k results, replaces reflection-based sorting with
+generic slices, replaces visited maps with pooled generation-stamped arrays, generates
+short ASCII one-edit neighborhoods when cheaper than scans, and chooses exact filtered
+searches for broad high-ef requests. These changes preserve the existing model,
+differential, exact-oracle, recall, race, and fuzz gates. Pooled buffer memory is an
+explicit tradeoff for lower allocation and hashing costs.
+
+The third full run measured Go/Lucene medians of 15.38/27.39 microseconds for fuzzy,
+1.652/7.094 for ordinary vectors, 4.876/12.393 for filtered vectors, and 61.84/168.44
+for broad unfiltered vectors. Broad filtered improved to 92.72 microseconds but remained
+slower than Lucene's 34.60 approximate result; Go deliberately uses exact recall there.
+Exact recall-1.0 vector paths also remained slightly slower. Seven measured workloads
+now lead, but common-term, phrase, prefix, wildcard, broad filtered, and exact vector
+work remain open. See `benchmarks/lucene/README.md` for ranges and allocation tradeoffs.
+
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful
 workloads. The counterevidence is Lucene's mature primitive codecs, block-max

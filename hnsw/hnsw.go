@@ -23,7 +23,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
-	"sort"
+	"sync"
 
 	"github.com/pschlump/pluto/vector_search"
 )
@@ -99,6 +99,7 @@ type Index[ID comparable] struct {
 	levelMul    float64
 	memoryBytes uint64
 	live        int
+	visitedPool sync.Pool
 }
 
 // New validates config and creates an empty index.
@@ -389,7 +390,7 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 // Search returns approximate top-k hits in increasing distance order. efSearch
 // controls layer-zero candidate breadth and is raised to at least k. Zero uses
 // max(k,EfConstruction). Equal distances use insertion order. Search does not
-// mutate the index.
+// mutate vectors or graph links; it may reuse internal scratch buffers.
 func (i *Index[ID]) Search(query []float64, k, efSearch int) ([]Hit[ID], error) {
 	return i.search(query, k, efSearch, nil)
 }
@@ -422,7 +423,7 @@ func (i *Index[ID]) search(query []float64, k, efSearch int, accept func(ID) boo
 		}
 		entrypoint = closest
 	}
-	candidates, err := i.searchLayerFiltered(query, []int{entrypoint}, efSearch, 0, accept)
+	candidates, err := i.searchLayerFiltered(query, []int{entrypoint}, efSearch, 0, accept, k)
 	if err != nil {
 		return nil, err
 	}
@@ -717,18 +718,46 @@ func (q *maxCandidates) pop() candidate {
 }
 
 func (i *Index[ID]) searchLayer(query []float64, entrypoints []int, ef, level int) ([]candidate, error) {
-	return i.searchLayerFiltered(query, entrypoints, ef, level, nil)
+	return i.searchLayerFiltered(query, entrypoints, ef, level, nil, 0)
 }
 
-func (i *Index[ID]) searchLayerFiltered(query []float64, entrypoints []int, ef, level int, accept func(ID) bool) ([]candidate, error) {
-	visited := make(map[int]struct{}, ef*2)
+type visitedBuffer struct {
+	marks      []uint32
+	generation uint32
+}
+
+func (i *Index[ID]) acquireVisited() (*visitedBuffer, uint32) {
+	buffer, _ := i.visitedPool.Get().(*visitedBuffer)
+	if buffer == nil {
+		buffer = &visitedBuffer{}
+	}
+	if cap(buffer.marks) < len(i.nodes) {
+		buffer.marks = make([]uint32, len(i.nodes))
+	} else {
+		buffer.marks = buffer.marks[:len(i.nodes)]
+	}
+	if buffer.generation == ^uint32(0) {
+		clear(buffer.marks)
+		buffer.generation = 0
+	}
+	buffer.generation++
+	return buffer, buffer.generation
+}
+
+func (i *Index[ID]) releaseVisited(buffer *visitedBuffer) {
+	i.visitedPool.Put(buffer)
+}
+
+func (i *Index[ID]) searchLayerFiltered(query []float64, entrypoints []int, ef, level int, accept func(ID) bool, resultLimit int) ([]candidate, error) {
+	visited, stamp := i.acquireVisited()
+	defer i.releaseVisited(visited)
 	candidates := make(minCandidates, 0, ef)
 	nearest := make(maxCandidates, 0, ef)
 	for _, entrypoint := range entrypoints {
-		if _, exists := visited[entrypoint]; exists {
+		if visited.marks[entrypoint] == stamp {
 			continue
 		}
-		visited[entrypoint] = struct{}{}
+		visited.marks[entrypoint] = stamp
 		distance, err := i.distanceToNode(query, i.nodes[entrypoint])
 		if err != nil {
 			return nil, err
@@ -748,10 +777,10 @@ func (i *Index[ID]) searchLayerFiltered(query []float64, entrypoints []int, ef, 
 			if i.nodes[neighbor].deleted {
 				continue
 			}
-			if _, exists := visited[neighbor]; exists {
+			if visited.marks[neighbor] == stamp {
 				continue
 			}
-			visited[neighbor] = struct{}{}
+			visited.marks[neighbor] = stamp
 			distance, err := i.distanceToNode(query, i.nodes[neighbor])
 			if err != nil {
 				return nil, err
@@ -769,6 +798,19 @@ func (i *Index[ID]) searchLayerFiltered(query []float64, entrypoints []int, ef, 
 		}
 	}
 	result := []candidate(nearest)
+	if resultLimit > 0 && len(result) > resultLimit {
+		selected := make(maxCandidates, 0, resultLimit)
+		for _, value := range result {
+			if selected.Len() == resultLimit && (selected[0].distance < value.distance || selected[0].distance == value.distance && selected[0].order < value.order) {
+				continue
+			}
+			selected.push(value)
+			if selected.Len() > resultLimit {
+				selected.pop()
+			}
+		}
+		result = selected
+	}
 	sortCandidates(result)
 	return result, nil
 }
@@ -798,10 +840,13 @@ func (i *Index[ID]) selectNeighbors(query []float64, candidates []candidate, max
 }
 
 func sortCandidates(candidates []candidate) {
-	sort.SliceStable(candidates, func(a, b int) bool {
-		if candidates[a].distance != candidates[b].distance {
-			return candidates[a].distance < candidates[b].distance
+	slices.SortStableFunc(candidates, func(a, b candidate) int {
+		if a.distance < b.distance {
+			return -1
 		}
-		return candidates[a].order < candidates[b].order
+		if a.distance > b.distance {
+			return 1
+		}
+		return a.order - b.order
 	})
 }

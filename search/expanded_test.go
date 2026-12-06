@@ -190,6 +190,40 @@ func TestBoundedFuzzyAgainstEditDistance(t *testing.T) {
 	}
 }
 
+func TestOneEditExpansionAgainstDictionaryScan(t *testing.T) {
+	values := []string{""}
+	for length := 1; length <= 3; length++ {
+		var extend func(string, int)
+		extend = func(prefix string, remaining int) {
+			if remaining == 0 {
+				values = append(values, prefix)
+				return
+			}
+			for _, r := range "abc" {
+				extend(prefix+string(r), remaining-1)
+			}
+		}
+		extend("", length)
+	}
+	field := &fieldData{postings: make(map[string][]posting)}
+	for _, term := range values {
+		field.postings[term] = []posting{{}}
+	}
+	field.buildDictionary()
+	for _, query := range append(slices.Clone(values), "aaaa", "cab", "acbb") {
+		got := expandOneEditASCII(field, query)
+		var want []string
+		for _, term := range field.dictionary {
+			if oneEditASCII(query, term) {
+				want = append(want, term)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("query %q: generated %q, scanned %q", query, got, want)
+		}
+	}
+}
+
 func TestScoreWrappersAndDisMax(t *testing.T) {
 	index := expandedFixture(t, 0)
 	car := Term("body", "car")

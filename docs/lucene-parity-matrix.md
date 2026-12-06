@@ -98,6 +98,6 @@ file formats, scoring, or performance.
 correctness contracts, and recorded smoke results. These are workload-specific
 baselines. No blanket claim of superiority is made. M6's second pass includes five
 fresh Go processes, three JMH forks on supported JDK 21, approximate recall curves,
-and exact recall-1.0 comparisons. Its table records five Go workload wins and the
-remaining losses. Interleaved trials, latency tails, indexing/refresh/commit, RSS,
+and exact recall-1.0 comparisons. The third-pass table records seven Go workload wins,
+including fuzzy and broad unfiltered vectors, alongside broad filtered and exact losses. Interleaved trials, latency tails, indexing/refresh/commit, RSS,
 durable/concurrent workloads, and regression budgets remain open.

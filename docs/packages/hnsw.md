@@ -13,5 +13,8 @@ reports that estimate. Compact vectors reconstruct for Distance, trading speed f
 memory. SearchFiltered traverses rejected vertices but retains only accepted IDs in
 its bounded result candidate set. ExactSearch scans all accepted live vectors with
 one query validation and exact typed top-k selection. DistanceTo and ordinary Float64
-search avoid vector copies; typed candidate heaps avoid container/heap's any conversions. No locking,
+search avoid vector copies; typed candidate heaps avoid container/heap's any conversions.
+Queries limit sorting to k returned results, and pooled generation-stamped visited arrays
+replace per-query maps without clearing on ordinary reuse. Pool capacity scales with graph
+size and is not an additional hard memory limit. No locking,
 persistence, or embedding generation. Custom distances must be deterministic and total.
