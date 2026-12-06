@@ -172,13 +172,7 @@ func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*
 			}
 			return a.document - b.document
 		})
-		if field.postings != nil {
-			field.dictionary = make([]string, 0, len(field.postings))
-			for term := range field.postings {
-				field.dictionary = append(field.dictionary, term)
-			}
-			slices.Sort(field.dictionary)
-		}
+		field.buildDictionary()
 	}
 	return result, nil
 }

@@ -292,3 +292,13 @@ and rare-term (0.114 µs) queries led their Lucene counterparts. Common-term, ph
 fuzzy, vector, and filtered-vector queries still trailed. Fuzzy uses about 1.05 KiB/7
 allocations and filtered vectors 15.2 KiB/18. These unsupported-JDK smoke results are
 not matched-recall or statistical release claims; see `benchmarks/lucene/README.md`.
+
+The M6 second pass adds direct term filters, exact HNSW scans, dictionary rune/ASCII
+metadata, a two-term phrase path, and fast vector norms with scaled fallback. A full
+five-Go-process/three-JMH-fork run on supported JDK 21 measured ordinary vectors at
+2.889 µs versus 7.447 µs and filtered vectors at 6.442 µs versus 11.862 µs. Rare-term,
+two-term, and Boolean/filter queries also led. Exact recall-1.0 vector searches trailed
+at 151.44 µs versus 129.65 µs, fuzzy at 66.21 µs versus 27.20 µs, and broad filtered
+vectors at 310.30 µs versus 34.60 µs. Approximate Go recall was 1.0 while Lucene's was
+lower, so those are explicitly unequal-recall results. The full table and limitations
+are in `benchmarks/lucene/README.md`.

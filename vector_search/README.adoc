@@ -7,8 +7,10 @@ order, retaining input order for ties. All dimensions must match. NaN, infinity,
 negative/non-finite custom distances, and nil distance functions return errors.
 `k<=0` returns nil without inspecting vectors. Vectors are read but not retained.
 
-`EuclideanDistance` uses hypot accumulation. `CosineDistance` returns
-`1-cosine`, clamped to [0,2] for rounding, and rejects zero vectors.
+`EuclideanDistance` uses a fast sum-of-squares path with scaled accumulation as an
+overflow/underflow fallback and one square root per call. `CosineDistance` returns
+`1-cosine`, clamped to [0,2] for rounding, rejects zero vectors, and uses the same
+fast/fallback norm strategy.
 `DotProductDistance` maps nonnegative dot to `1/(1+dot)` and negative dot to
 `1-dot`, providing a monotone nonnegative distance and accepting zero vectors. Custom
 `Distance` functions support other metrics and must not modify or retain inputs.

@@ -73,7 +73,7 @@ var (
 	benchmarkVecs  []VectorHit[int]
 )
 
-func getBenchmarkIndex(b *testing.B) *Index[int] {
+func getBenchmarkIndex(b testing.TB) *Index[int] {
 	b.Helper()
 	benchmarkOnce.Do(func() {
 		benchmarkIndex, benchmarkErr = New(benchmarkDocuments(benchmarkDocumentCount()), Config{
@@ -124,6 +124,80 @@ func TestBenchmarkCorpusContract(t *testing.T) {
 			t.Fatalf("filtered vector returned odd document %d", hit.ID)
 		}
 	}
+}
+
+func benchmarkRecallQueries(documentCount int) [][]float64 {
+	queries := make([][]float64, 16)
+	for position := range queries {
+		queries[position] = benchmarkVector((17 + position*997) % documentCount)
+	}
+	return queries
+}
+
+func benchmarkFilteredRecall(t *testing.T, index *Index[int], queries [][]float64, k, ef int) float64 {
+	t.Helper()
+	field := index.fields["embedding"]
+	iterator, err := index.compile(Term("category", "even"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := make([]bool, index.Len())
+	for iterator.next() {
+		allowed[iterator.current] = true
+	}
+	total := 0.0
+	for _, query := range queries {
+		exact, err := index.exactVectorSearch(field, query, k, allowed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		approximate, err := index.FilteredVectorSearch(context.Background(), "embedding", query, Term("category", "even"), k, ef)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := make(map[int]struct{}, len(approximate))
+		for _, hit := range approximate {
+			found[hit.ID] = struct{}{}
+		}
+		matched := 0
+		for _, hit := range exact {
+			if _, exists := found[hit.ID]; exists {
+				matched++
+			}
+		}
+		if len(exact) != 0 {
+			total += float64(matched) / float64(len(exact))
+		}
+	}
+	return total / float64(len(queries))
+}
+
+func TestBenchmarkVectorRecall(t *testing.T) {
+	index := getBenchmarkIndex(t)
+	queries := benchmarkRecallQueries(index.Len())
+	vectorRecall, err := index.VectorRecall("embedding", queries, 10, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filteredRecall := benchmarkFilteredRecall(t, index, queries, 10, 10)
+	matchedVectorRecall, err := index.VectorRecall("embedding", queries, 10, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matchedFilteredRecall := benchmarkFilteredRecall(t, index, queries, 10, 100)
+	highVectorRecall, err := index.VectorRecall("embedding", queries, 10, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	highFilteredRecall := benchmarkFilteredRecall(t, index, queries, 10, 1000)
+	for name, recall := range map[string]float64{"vector": vectorRecall, "filtered": filteredRecall, "matched vector": matchedVectorRecall, "matched filtered": matchedFilteredRecall, "high vector": highVectorRecall, "high filtered": highFilteredRecall} {
+		if recall < 0 || recall > 1 {
+			t.Fatalf("invalid %s recall: %g", name, recall)
+		}
+	}
+	t.Logf("Go recall@10: vector=%.4f filtered=%.4f queries=%d ef=10", vectorRecall, filteredRecall, len(queries))
+	t.Logf("Go recall@10: vector=%.4f filtered=%.4f queries=%d ef=100", matchedVectorRecall, matchedFilteredRecall, len(queries))
+	t.Logf("Go broad recall@10: vector=%.4f filtered=%.4f queries=%d ef=1000", highVectorRecall, highFilteredRecall, len(queries))
 }
 
 func BenchmarkLuceneTerm(b *testing.B) {
@@ -243,6 +317,19 @@ func BenchmarkLuceneVector(b *testing.B) {
 	}
 }
 
+func BenchmarkLuceneVectorBroad(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := benchmarkVector(17)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkVecs, benchmarkErr = index.VectorSearch("embedding", query, 10, 1000)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
 func BenchmarkLuceneFilteredVector(b *testing.B) {
 	index := getBenchmarkIndex(b)
 	query := benchmarkVector(17)
@@ -251,6 +338,56 @@ func BenchmarkLuceneFilteredVector(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		benchmarkVecs, benchmarkErr = index.FilteredVectorSearch(context.Background(), "embedding", query, filter, 10, 10)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneFilteredVectorBroad(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := benchmarkVector(17)
+	filter := Term("category", "even")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkVecs, benchmarkErr = index.FilteredVectorSearch(context.Background(), "embedding", query, filter, 10, 1000)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneVectorExact(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := benchmarkVector(17)
+	field := index.fields["embedding"]
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkVecs, benchmarkErr = index.exactVectorSearch(field, query, 10, nil)
+	}
+	if benchmarkErr != nil {
+		b.Fatal(benchmarkErr)
+	}
+}
+
+func BenchmarkLuceneFilteredVectorExact(b *testing.B) {
+	index := getBenchmarkIndex(b)
+	query := benchmarkVector(17)
+	field := index.fields["embedding"]
+	allowed := make([]bool, index.Len())
+	iterator, err := index.compile(Term("category", "even"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	for iterator.next() {
+		allowed[iterator.current] = true
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		benchmarkVecs, benchmarkErr = index.exactVectorSearch(field, query, 10, allowed)
 	}
 	if benchmarkErr != nil {
 		b.Fatal(benchmarkErr)

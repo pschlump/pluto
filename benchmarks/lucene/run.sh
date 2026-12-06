@@ -45,7 +45,7 @@ download "org/openjdk/jmh/jmh-generator-annprocess/$JMH_VERSION/jmh-generator-an
 download "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar"
 download "org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar"
 
-"$JAVAC" -proc:full -cp "$LIB/*" \
+"$JAVAC" --release 21 -proc:full -cp "$LIB/*" \
   -processorpath "$LIB/jmh-generator-annprocess-$JMH_VERSION.jar:$LIB/jmh-core-$JMH_VERSION.jar" \
   -processor org.openjdk.jmh.generators.BenchmarkProcessor -s "$CLASSES" -d "$CLASSES" \
   "$SCRIPT_DIR/src/main/java/search/bench/LuceneBenchmark.java"
@@ -77,15 +77,27 @@ fi
 
 (
   cd "$ROOT"
-  go test ./search -run '^TestBenchmarkCorpusContract$' -count=1
-  go test ./search -run '^$' -bench '^BenchmarkLucene(Term|RareTerm|Prefix|Wildcard|Fuzzy|Match|Boolean|Phrase|Vector|FilteredVector)$' \
-    -benchmem -benchtime="$GO_BENCHTIME" -count="$GO_COUNT"
+  go test ./search -run '^TestBenchmark(CorpusContract|VectorRecall)$' -count=1 -v
+  for ((run = 1; run <= GO_COUNT; run++)); do
+    echo "Go process run: $run/$GO_COUNT"
+    go test ./search -run '^$' -bench '^BenchmarkLucene(Term|RareTerm|Prefix|Wildcard|Fuzzy|Match|Boolean|Phrase|Vector|VectorBroad|VectorExact|FilteredVector|FilteredVectorBroad|FilteredVectorExact)$' \
+      -benchmem -benchtime="$GO_BENCHTIME" -count=1
+  done
 ) | tee "$RESULTS/go.txt"
 
-"$JAVA" -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneBenchmark verify
+"$JAVA" --add-modules jdk.incubator.vector -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneBenchmark verify
+if [[ ${VERIFY_ONLY:-0} == 1 ]]; then
+  echo "Verification results: $RESULTS"
+  exit 0
+fi
 "$JAVA" -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneBenchmark \
-  '.*LuceneBenchmark.(term|rareTerm|prefix|wildcard|fuzzy|match|bool|phrase|vector|filteredVector).*' "${JMH_ARGS[@]}" \
+  '.*LuceneBenchmark.(term|rareTerm|prefix|wildcard|fuzzy|match|bool|phrase|vector|vectorBroad|vectorExact|filteredVector|filteredVectorBroad|filteredVectorExact).*' "${JMH_ARGS[@]}" \
   | tee "$RESULTS/jmh.txt"
+
+(
+  cd "$ROOT"
+  go run ./benchmarks/lucene/summarize.go "$RESULTS/go.txt" "$RESULTS/jmh.txt"
+) | tee "$RESULTS/summary.md"
 
 echo "Raw results: $RESULTS"
 echo "These are workload-specific measurements, not a blanket performance claim."

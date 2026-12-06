@@ -604,6 +604,9 @@ func (q *queryIterator) advancePhrase(target int) bool {
 	if len(q.terms) == 0 {
 		return q.finish()
 	}
+	if len(q.cursors) == 2 {
+		return q.advanceTwoTermPhrase(target)
+	}
 	for {
 		base := &q.cursors[q.phraseBase]
 		if !base.advance(target) {
@@ -640,6 +643,53 @@ func (q *queryIterator) advancePhrase(target int) bool {
 		}
 		target = document + 1
 	}
+}
+
+func (q *queryIterator) advanceTwoTermPhrase(target int) bool {
+	otherIndex := 1 - q.phraseBase
+	for {
+		base := &q.cursors[q.phraseBase]
+		if !base.advance(target) {
+			return q.finish()
+		}
+		document := base.current().document
+		other := &q.cursors[otherIndex]
+		if !other.advance(document) {
+			return q.finish()
+		}
+		if other.current().document > document {
+			target = other.current().document
+			continue
+		}
+		basePosting := base.current()
+		otherPosting := other.current()
+		if twoTermPhraseMatch(basePosting, otherPosting, q.phrasePositions[otherIndex]-q.phrasePositions[q.phraseBase]) {
+			q.current = document
+			q.score = 0
+			if q.scoreNeeded {
+				q.score = basePosting.score + otherPosting.score
+			}
+			return true
+		}
+		target = document + 1
+	}
+}
+
+func twoTermPhraseMatch(base, other posting, offset int) bool {
+	position := 0
+	for _, basePosition := range base.positions {
+		target := basePosition + offset
+		for position < len(other.positions) && other.positions[position] < target {
+			position++
+		}
+		if position == len(other.positions) {
+			return false
+		}
+		if other.positions[position] == target {
+			return true
+		}
+	}
+	return false
 }
 
 func (q *queryIterator) phraseDocument() bool {

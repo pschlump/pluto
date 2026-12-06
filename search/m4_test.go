@@ -8,6 +8,7 @@ package search
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -49,6 +50,9 @@ func TestFilteredVectorSearchUsesExactFallback(t *testing.T) {
 	hits, err = index.FilteredVectorSearch(context.Background(), "v", []float64{5}, Term("category", "odd"), 3, 0)
 	if err != nil || len(hits) != 3 {
 		t.Fatalf("exact small filter = %v, %v", hits, err)
+	}
+	if _, err := index.FilteredVectorSearch(context.Background(), "v", []float64{1, 2}, Term("category", "missing"), 2, 0); !errors.Is(err, hnsw.ErrDimension) {
+		t.Fatalf("empty filtered dimension error = %v", err)
 	}
 }
 

@@ -11,6 +11,7 @@ storage supports float32, signed scalar int8, unsigned byte, and product codes.
 MaxMemoryBytes prechecks an estimated graph/vector size before mutation; MemoryBytes
 reports that estimate. Compact vectors reconstruct for Distance, trading speed for
 memory. SearchFiltered traverses rejected vertices but retains only accepted IDs in
-its bounded result candidate set. DistanceTo and ordinary Float64 search avoid vector
-copies; typed candidate heaps avoid container/heap's any conversions. No locking,
+its bounded result candidate set. ExactSearch scans all accepted live vectors with
+one query validation and exact typed top-k selection. DistanceTo and ordinary Float64
+search avoid vector copies; typed candidate heaps avoid container/heap's any conversions. No locking,
 persistence, or embedding generation. Custom distances must be deterministic and total.

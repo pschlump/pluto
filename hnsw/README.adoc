@@ -27,9 +27,11 @@ actual metric, distribution, dimensions, M, EfConstruction, efSearch, and seed.
 
 SearchFiltered retains only accepted IDs in the result and efSearch candidate set,
 while allowing traversal through rejected vertices to preserve connectivity. Sparse
-filters may still return fewer than k hits and remain approximate. DistanceTo
-calculates one configured distance without copying Float64 storage; compact storage
-is reconstructed for the calculation.
+filters may still return fewer than k hits and remain approximate. ExactSearch scans
+all live vectors with optional acceptance filtering and exact top-k ordering. It
+validates the query once and uses typed primitive candidates. DistanceTo calculates
+one configured distance without copying Float64 storage; compact storage is
+reconstructed for the calculation.
 
 The implementation uses layered greedy descent, bounded best-first candidate
 lists, diversified neighbor selection, and degree M (2M at layer zero). Custom

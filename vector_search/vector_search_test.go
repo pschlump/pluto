@@ -58,4 +58,13 @@ func TestDistanceValues(t *testing.T) {
 	if got, err := vector_search.CosineDistance([]float64{1, 0}, []float64{-1, 0}); err != nil || got != 2 {
 		t.Fatal(got, err)
 	}
+	if got, err := vector_search.EuclideanDistance([]float64{math.MaxFloat64, 0}, []float64{0, 0}); err != nil || got != math.MaxFloat64 {
+		t.Fatal("overflow-resistant distance", got, err)
+	}
+	if got, err := vector_search.EuclideanDistance([]float64{1e-300, 0}, []float64{0, 0}); err != nil || got != 1e-300 {
+		t.Fatal("underflow-resistant distance", got, err)
+	}
+	if _, err := vector_search.EuclideanDistance([]float64{math.MaxFloat64, 0}, []float64{0, math.MaxFloat64}); !errors.Is(err, vector_search.ErrInvalid) {
+		t.Fatal("unrepresentable distance should fail", err)
+	}
 }

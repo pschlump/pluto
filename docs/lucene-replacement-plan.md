@@ -288,6 +288,25 @@ filtered-vector workloads. These are not release-level claims: JDK 27 is unsuppo
 by Lucene's vectorization provider, vector recall was not matched, and repeated-process
 statistics and resource budgets remain open. See `benchmarks/lucene/README.md`.
 
+The second pass adds direct term filters for vectors, exact HNSW scans, precomputed
+fuzzy dictionary metadata, a specialized two-term phrase scan, and fast vector norms
+with scaled numerical fallback. The harness now runs native supported JDK 21 with
+Lucene's vector module, reports approximate recall at ef/candidate settings 10, 100,
+and 1000, checks exact vector results against an independent oracle, launches fresh Go
+processes for repetitions, and summarizes independent JMH forks with median/min/max.
+Approximate runs with unequal recall are called recall-curve points, not matched-recall
+comparisons; exact scans provide the recall-1.0 comparison.
+
+The recorded second-pass full run used five fresh Go processes and three JMH forks on
+native JDK 21 with Lucene vectorization enabled. Median Go/Lucene latencies were 2.889/
+7.447 microseconds for ordinary vectors and 6.442/11.862 for filtered vectors; rare-term,
+two-term, and Boolean/filter queries also led. Exact recall-1.0 vector search trailed at
+151.44/129.65 microseconds, fuzzy at 66.21/27.20, and broad filtered vectors at 310.30/
+34.60. Approximate recall was higher for Go but unequal, so it is not called matched.
+Common-term, phrase, prefix, wildcard, fuzzy, broad, and exact workloads remain targets.
+The run was not interleaved and lacks durable/concurrent/latency-tail/RSS coverage. Full
+ranges and environment details are in `benchmarks/lucene/README.md`.
+
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful
 workloads. The counterevidence is Lucene's mature primitive codecs, block-max

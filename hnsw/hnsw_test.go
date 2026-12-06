@@ -78,6 +78,13 @@ func TestDistanceToAndFilteredSearch(t *testing.T) {
 			t.Fatalf("filtered hit = %v", hit)
 		}
 	}
+	exactEven, err := index.ExactSearch([]float64{50}, 10, func(id int) bool { return id%2 == 0 })
+	if err != nil || !reflect.DeepEqual(exactEven, even) {
+		t.Fatalf("exact even hits = %v, %v; approximate %v", exactEven, err, even)
+	}
+	if _, err := index.ExactSearch([]float64{50, 1}, 10, nil); !errors.Is(err, hnsw.ErrDimension) {
+		t.Fatalf("exact dimension error = %v", err)
+	}
 	none, err := index.SearchFiltered([]float64{50}, 10, 10, func(int) bool { return false })
 	if err != nil || len(none) != 0 {
 		t.Fatalf("reject-all hits = %v, %v", none, err)
@@ -125,6 +132,18 @@ func TestValidationDeterminism(t *testing.T) {
 	}
 }
 
+func sameVectorHits[ID comparable](left []hnsw.Hit[ID], right []vector_search.Hit[ID]) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for position := range left {
+		if left[position].ID != right[position].ID || left[position].Distance != right[position].Distance {
+			return false
+		}
+	}
+	return true
+}
+
 func TestRecallAgainstExactOracle(t *testing.T) {
 	const (
 		count      = 600
@@ -151,6 +170,12 @@ func TestRecallAgainstExactOracle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	evenDocuments := make([]vector_search.Document[int], 0, count/2)
+	for _, document := range documents {
+		if document.ID%2 == 0 {
+			evenDocuments = append(evenDocuments, document)
+		}
+	}
 	recall := 0.0
 	for range queries {
 		vector := vectors[rng.IntN(count)]
@@ -161,6 +186,21 @@ func TestRecallAgainstExactOracle(t *testing.T) {
 		exact, err := vector_search.Search(documents, vector, k, vector_search.EuclideanDistance)
 		if err != nil {
 			t.Fatal(err)
+		}
+		scan, err := index.ExactSearch(vector, k, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		filteredScan, err := index.ExactSearch(vector, k, func(id int) bool { return id%2 == 0 })
+		if err != nil {
+			t.Fatal(err)
+		}
+		filteredExact, err := vector_search.Search(evenDocuments, vector, k, vector_search.EuclideanDistance)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sameVectorHits(scan, exact) || !sameVectorHits(filteredScan, filteredExact) {
+			t.Fatal("exact HNSW scan disagrees with vector_search oracle")
 		}
 		matches := 0
 		for _, hit := range approximate {

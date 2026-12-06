@@ -32,15 +32,33 @@ func (i *Index[ID]) FilteredVectorSearch(ctx context.Context, fieldName string, 
 	if field.kind != VectorKind {
 		return nil, ErrInvalidQuery
 	}
-	iterator, err := i.compile(filter)
-	if err != nil {
+	if err := validateQuery(filter); err != nil {
 		return nil, err
 	}
 	allowed := make([]bool, len(i.documents))
 	count := 0
-	for iterator.next() {
-		allowed[iterator.current] = true
-		count++
+	if filter.kind == termQuery {
+		filterField := i.fields[filter.field]
+		if filterField != nil {
+			if filterField.kind != TextKind && filterField.kind != KeywordKind {
+				return nil, ErrInvalidQuery
+			}
+			postings := filterField.postings[filter.text]
+			for _, entry := range postings {
+				allowed[entry.document] = true
+			}
+			count = len(postings)
+		}
+	} else {
+		iterator, err := i.compile(filter)
+		if err != nil {
+			return nil, err
+		}
+		iterator.setScoreNeeded(false)
+		for iterator.next() {
+			allowed[iterator.current] = true
+			count++
+		}
 	}
 	if count <= k {
 		return i.exactVectorSearch(field, query, k, allowed)
@@ -100,38 +118,40 @@ func (i *Index[ID]) approximateFilteredVectorSearch(field *fieldData, query []fl
 }
 
 func (i *Index[ID]) exactVectorSearch(field *fieldData, query []float64, k int, allowed []bool) ([]VectorHit[ID], error) {
-	distance := field.config.Distance
-	if distance == nil {
-		distance = vector_search.EuclideanDistance
-	}
 	if field.vectors == nil && len(field.vectorSegments) == 0 {
+		distance := field.config.Distance
+		if distance == nil {
+			distance = vector_search.EuclideanDistance
+		}
 		_, err := vector_search.Search([]vector_search.Document[int]{}, query, k, distance)
 		return nil, err
 	}
-	queue := make(exactVectorQueue, 0, k)
 	if field.vectors != nil {
-		for document := range field.vectors.All() {
-			if allowed != nil && !allowed[document] {
-				continue
-			}
-			value, err := field.vectors.DistanceTo(document, query)
-			if err != nil {
-				return nil, err
-			}
-			queue.add(exactVectorCandidate{document: document, distance: value}, k)
+		var accept func(int) bool
+		if allowed != nil {
+			accept = func(document int) bool { return allowed[document] }
 		}
+		internal, err := field.vectors.ExactSearch(query, k, accept)
+		if err != nil {
+			return nil, err
+		}
+		result := make([]VectorHit[ID], len(internal))
+		for position, hit := range internal {
+			result[position] = VectorHit[ID]{ID: i.documents[hit.ID].id, Distance: hit.Distance}
+		}
+		return result, nil
 	}
+	queue := make(exactVectorQueue, 0, k)
 	for _, segment := range field.vectorSegments {
-		for oldDocument := range segment.index.All() {
+		internal, err := segment.index.ExactSearch(query, k, func(oldDocument int) bool {
 			document := segment.documents[oldDocument]
-			if document < 0 || allowed != nil && !allowed[document] {
-				continue
-			}
-			value, err := segment.index.DistanceTo(oldDocument, query)
-			if err != nil {
-				return nil, err
-			}
-			queue.add(exactVectorCandidate{document: document, distance: value}, k)
+			return document >= 0 && (allowed == nil || allowed[document])
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, hit := range internal {
+			queue.add(exactVectorCandidate{document: segment.documents[hit.ID], distance: hit.Distance}, k)
 		}
 	}
 	slices.SortStableFunc(queue, func(a, b exactVectorCandidate) int {

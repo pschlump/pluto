@@ -15,14 +15,21 @@ corpus. Go fuzzy uses Unicode Levenshtein distance; Lucene uses its automaton an
 Damerau-Levenshtein behavior, so only the shared corpus match set is asserted.
 Go uses HNSW M=16 and
 EfConstruction=100; Lucene uses its corresponding defaults. Different graph
-implementations can have different recall, so throughput alone is not a valid
-vector-quality comparison. The M6 performance phase adds recall-at-k curves.
+implementations have different recall, so throughput alone is not a valid vector-quality
+comparison. Sixteen deterministic queries measure recall@10 at Go ef=10/100/1000 and
+Lucene k=10/100/1000. Separate exact benchmarks use Go's exhaustive HNSW scan and
+Lucene's direct `VectorScorer`, returning ten results with primitive top-k storage.
+The Java exact path is checked against an independent brute-force oracle. Approximate
+recall-curve results are not called matched unless their measured recall actually agrees.
 
 ## Run
 
 Requirements: Go 1.27+, JDK 21+ (Lucene 10 requires Java 21), `curl`, and
 `shasum`. On this macOS checkout the script automatically selects Homebrew's
-current JDK when `JAVA_HOME` is unset.
+current JDK when `JAVA_HOME` is unset. Prefer a supported JDK LTS release and set
+`JAVA_HOME` explicitly. The recorded second-pass run uses native Temurin 21.0.13.1+2;
+Java is compiled with `--release 21`, and the harness enables `jdk.incubator.vector`.
+The JDK archive used for that run is in ignored `.cache/` storage, not a project dependency.
 
 ```sh
 ./benchmarks/lucene/run.sh
@@ -34,13 +41,20 @@ For a short smoke run:
 QUICK=1 ./benchmarks/lucene/run.sh
 ```
 
+To check contracts and recall without JMH timing (Go benchmark timing still runs):
+
+```sh
+QUICK=1 VERIFY_ONLY=1 ./benchmarks/lucene/run.sh
+```
+
 `DOCS`, `GO_BENCHTIME`, and `GO_COUNT` are configurable. Full runs default to five Go
 process repetitions and three JMH forks; `JMH_WARMUPS`, `JMH_ITERATIONS`,
 `JMH_WARMUP_TIME`, `JMH_MEASUREMENT_TIME`, and `JMH_FORKS` are configurable. The script
 downloads version-pinned Maven Central jars into `.cache/`, verifies their published
 SHA-1 files, compiles the Java/JMH benchmark, and stores raw output plus revision,
-host, toolchain, and settings metadata under `.cache/results/`. Downloads and
-compilation are outside the measured regions. The cache is ignored by Git.
+host, toolchain, and settings metadata under `.cache/results/`. `summary.md` reports
+median/min/max latency across the independent Go processes and JMH forks. Downloads
+and compilation are outside the measured regions. The cache is ignored by Git.
 
 ## Recorded M0 smoke comparison
 
@@ -128,6 +142,45 @@ release claim. Vector recall has not been matched, and the table deliberately ke
 wins and losses separate. Common-term, phrase, fuzzy, vector, and filtered-vector
 performance still need work. A supported JDK, repeated process/fork runs, recall@k,
 and indexing/refresh/commit and resource measurements remain required.
+
+## Recorded M6 second-pass repeated comparison
+
+Measured on 2026-12-05 local time on the same Apple M4 Max with Go 1.27.4,
+Lucene 10.5.1, JMH 1.37, and native Temurin 21.0.13.1+2. Lucene's supported vector
+module was enabled (`preferredBitSize=128`). Go values are medians over five fresh
+processes. Lucene values are medians of three per-fork measurement means. Ranges are
+minimum–maximum across those process/fork samples, not confidence intervals.
+
+| Workload | Go median (range) | Lucene median (range) |
+|---|---:|---:|
+| Common term | 8.86 µs (8.86–9.00) | 7.16 µs (6.61–7.51) |
+| Two-term match | **19.22 µs** (18.68–19.54) | 31.01 µs (30.80–31.24) |
+| Boolean/filter | **40.17 µs** (39.87–40.47) | 42.78 µs (42.54–43.33) |
+| Exact phrase | 56.64 µs (56.51–56.73) | 53.39 µs (51.71–56.56) |
+| Rare term | **0.114 µs** (0.110–0.115) | 1.603 µs (1.598–1.615) |
+| Prefix | 9.30 µs (9.25–9.35) | 7.03 µs (6.93–7.22) |
+| Wildcard | 9.33 µs (9.26–9.38) | 7.09 µs (7.05–7.22) |
+| One-edit fuzzy | 66.21 µs (64.66–67.09) | 27.20 µs (26.88–27.23) |
+| Vector, ef/k=10 | **2.889 µs** (2.823–2.909) | 7.447 µs (7.057–7.540) |
+| Filtered vector, ef/k=10 | **6.442 µs** (6.317–6.495) | 11.862 µs (11.695–12.205) |
+| Vector, broad ef/k=1000 | 232.23 µs (230.82–232.87) | 159.71 µs (148.10–162.60) |
+| Filtered vector, broad ef/k=1000 | 310.30 µs (307.58–312.03) | 34.60 µs (34.56–35.37) |
+| Exact vector, recall 1.0 | 151.44 µs (151.23–152.10) | 129.65 µs (127.85–129.93) |
+| Exact filtered vector, recall 1.0 | 91.27 µs (91.05–91.65) | 76.57 µs (75.87–81.04) |
+
+At ef/k=10, Go recall@10 was 1.0000 for both vector modes; Lucene was 0.9188
+unfiltered and 0.9563 filtered. At 100, Lucene reached 0.9500/0.9875, unchanged at
+1000; Go remained 1.0000. These approximate speed comparisons therefore have unequal
+recall and are labeled as such even where Go is both faster and higher-recall on this
+fixture. Exact modes are the recall-1.0 comparison.
+
+The second pass's fast norm, exact-scan, direct-filter, dictionary-metadata, and
+specialized phrase work improved all these Go baselines. Five paths lead Lucene, but
+common-term, phrase, prefix, wildcard, fuzzy, broad vector, and exact vector cases still
+lose. Broad filtered vector performance is particularly poor and remains a priority.
+The comparison was not interleaved A/B and does not cover p95/p99, durable storage,
+indexing/refresh/commit, RSS, cold start, or concurrent read/write workloads. It is
+stronger repeated evidence, not a general replacement or blanket performance claim.
 
 ## Interpretation
 

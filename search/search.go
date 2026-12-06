@@ -31,6 +31,7 @@ import (
 	"math"
 	"slices"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/pschlump/pluto/analysis"
 	"github.com/pschlump/pluto/bm25"
@@ -237,6 +238,8 @@ type fieldData struct {
 	boost            float64
 	postings         map[string][]posting
 	dictionary       []string
+	dictionaryRunes  []int
+	dictionaryASCII  []bool
 	present          []bool
 	lengths          []int
 	nextPosition     []int
@@ -442,13 +445,7 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 		}
 	}
 	for _, field := range index.fields {
-		if field.postings != nil {
-			field.dictionary = make([]string, 0, len(field.postings))
-			for term := range field.postings {
-				field.dictionary = append(field.dictionary, term)
-			}
-			slices.Sort(field.dictionary)
-		}
+		field.buildDictionary()
 		if field.docCount != 0 {
 			field.averageLen = float64(field.totalLength) / float64(field.docCount)
 		}
@@ -614,6 +611,23 @@ func compatibleFieldKinds(a, b FieldKind) bool {
 func cloneField(field Field) Field {
 	field.Vector = slices.Clone(field.Vector)
 	return field
+}
+
+func (f *fieldData) buildDictionary() {
+	if f.postings == nil {
+		return
+	}
+	f.dictionary = make([]string, 0, len(f.postings))
+	for term := range f.postings {
+		f.dictionary = append(f.dictionary, term)
+	}
+	slices.Sort(f.dictionary)
+	f.dictionaryRunes = make([]int, len(f.dictionary))
+	f.dictionaryASCII = make([]bool, len(f.dictionary))
+	for index, term := range f.dictionary {
+		f.dictionaryRunes[index] = utf8.RuneCountInString(term)
+		f.dictionaryASCII[index] = asciiString(term)
+	}
 }
 
 func (f *fieldData) terms(text string) []string {

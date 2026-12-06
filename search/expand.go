@@ -57,12 +57,12 @@ func (i *Index[ID]) compileExpanded(query Query) (*queryIterator, error) {
 	case fuzzyQuery:
 		matcher := newFuzzyMatcher(query.text)
 		queryLength := len(matcher.query)
-		for _, term := range field.dictionary {
-			length := utf8.RuneCountInString(term)
+		for index, term := range field.dictionary {
+			length := field.dictionaryRunes[index]
 			if length-queryLength > query.maxEdits || queryLength-length > query.maxEdits {
 				continue
 			}
-			if matcher.within(term, length, query.maxEdits) {
+			if matcher.withinKnown(term, length, query.maxEdits, field.dictionaryASCII[index]) {
 				terms = append(terms, term)
 			}
 		}
@@ -257,10 +257,14 @@ func newFuzzyMatcher(query string) fuzzyMatcher {
 }
 
 func (m *fuzzyMatcher) within(term string, termLength, limit int) bool {
+	return m.withinKnown(term, termLength, limit, asciiString(term))
+}
+
+func (m *fuzzyMatcher) withinKnown(term string, termLength, limit int, termASCII bool) bool {
 	if limit == 0 && utf8.ValidString(m.text) && utf8.ValidString(term) {
 		return m.text == term
 	}
-	if limit == 1 && m.ascii && asciiString(term) {
+	if limit == 1 && m.ascii && termASCII {
 		return oneEditASCII(m.text, term)
 	}
 	if limit == 1 && utf8.ValidString(m.text) && utf8.ValidString(term) {

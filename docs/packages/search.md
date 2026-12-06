@@ -118,8 +118,13 @@ fuzzy matchers with independent differential tests, evaluates Float64 vector dis
 without copies, selects exact results with a bounded typed heap, and traverses HNSW
 through rejected vertices while retaining accepted results. HNSW candidate heaps are
 typed rather than container/heap interfaces. Wildcard and fuzzy fuzzers compare against
-regexp and edit_distance oracles. `benchmarks/lucene/README.md` records the new smoke
-results and remaining losses; M6 statistical and matched-recall gates remain open.
+regexp and edit_distance oracles. The second pass adds direct term-filter collection,
+exact HNSW scans with one outer query validation, precomputed dictionary rune/ASCII
+metadata, a specialized two-term phrase scan, and fast sum-of-squares vector norms with
+scaled overflow/underflow fallback. The benchmark harness reports approximate recall
+curves and exact recall-1.0 comparisons, using fresh Go processes and independent JMH
+forks with median/min/max summaries. `benchmarks/lucene/README.md` records measurements
+and remaining losses.
 
 A nil index reads as empty. New rejects duplicate IDs, mixed field kinds, empty
 names, repeated per-document vectors, non-finite numbers/vectors, and invalid

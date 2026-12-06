@@ -172,22 +172,29 @@ func (i *Index[ID]) Vector(id ID) ([]float64, error) {
 // vector without copying Float64 storage. Compact storage is reconstructed for
 // the calculation. The query must have the configured dimension and finite values.
 func (i *Index[ID]) DistanceTo(id ID, query []float64) (float64, error) {
-	if i == nil || i.ids == nil {
-		return 0, ErrNilIndex
-	}
-	if len(query) != i.config.Dim {
-		return 0, ErrDimension
-	}
-	for _, value := range query {
-		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return 0, ErrInvalidVector
-		}
+	if err := i.validateQuery(query); err != nil {
+		return 0, err
 	}
 	position, found := i.ids[id]
 	if !found || i.nodes[position].deleted {
 		return 0, ErrUnknownID
 	}
 	return i.distanceToNode(query, i.nodes[position])
+}
+
+func (i *Index[ID]) validateQuery(query []float64) error {
+	if i == nil || i.ids == nil {
+		return ErrNilIndex
+	}
+	if len(query) != i.config.Dim {
+		return ErrDimension
+	}
+	for _, value := range query {
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return ErrInvalidVector
+		}
+	}
+	return nil
 }
 
 func (i *Index[ID]) distanceToNode(query []float64, node *node[ID]) (float64, error) {
@@ -397,16 +404,8 @@ func (i *Index[ID]) SearchFiltered(query []float64, k, efSearch int, accept func
 }
 
 func (i *Index[ID]) search(query []float64, k, efSearch int, accept func(ID) bool) ([]Hit[ID], error) {
-	if i == nil || i.ids == nil {
-		return nil, ErrNilIndex
-	}
-	if len(query) != i.config.Dim {
-		return nil, ErrDimension
-	}
-	for _, value := range query {
-		if math.IsNaN(value) || math.IsInf(value, 0) {
-			return nil, ErrInvalidVector
-		}
+	if err := i.validateQuery(query); err != nil {
+		return nil, err
 	}
 	if k <= 0 || i.live == 0 {
 		return nil, nil
@@ -432,6 +431,46 @@ func (i *Index[ID]) search(query []float64, k, efSearch int, accept func(ID) boo
 	for index := 0; index < count; index++ {
 		candidate := candidates[index]
 		hits[index] = Hit[ID]{ID: i.nodes[candidate.node].id, Distance: candidate.distance}
+	}
+	return hits, nil
+}
+
+// ExactSearch scans every live vector and returns the exact top-k hits. A nil
+// accept function includes every ID; rejected IDs are omitted without affecting
+// any graph traversal because no graph traversal is used. Equal distances use
+// insertion order. The outer scan checks the query once and does not copy Float64
+// vectors; the configured Distance function still runs for every accepted document.
+func (i *Index[ID]) ExactSearch(query []float64, k int, accept func(ID) bool) ([]Hit[ID], error) {
+	if err := i.validateQuery(query); err != nil {
+		return nil, err
+	}
+	if k <= 0 || i.live == 0 {
+		return nil, nil
+	}
+	nearest := make(maxCandidates, 0, k)
+	for position, node := range i.nodes {
+		if node.deleted || accept != nil && !accept(node.id) {
+			continue
+		}
+		distance, err := i.distanceToNode(query, node)
+		if err != nil {
+			return nil, err
+		}
+		value := candidate{node: position, distance: distance, order: position}
+		if nearest.Len() == k && (nearest[0].distance < value.distance || nearest[0].distance == value.distance && nearest[0].order < value.order) {
+			continue
+		}
+		nearest.push(value)
+		if nearest.Len() > k {
+			nearest.pop()
+		}
+	}
+	count := min(k, nearest.Len())
+	candidates := nearest[:count]
+	sortCandidates(candidates)
+	hits := make([]Hit[ID], count)
+	for position, candidate := range candidates {
+		hits[position] = Hit[ID]{ID: i.nodes[candidate.node].id, Distance: candidate.distance}
 	}
 	return hits, nil
 }
