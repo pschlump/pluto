@@ -70,7 +70,7 @@ func (i *Index[ID]) compileExactPhrase(field *fieldData, terms []string, positio
 	result.phrasePositions = append([]int(nil), positions...)
 	result.cursors = make([]postingCursor, len(terms))
 	for position, term := range terms {
-		postings := field.postings[term]
+		postings := field.scoredPostings(term)
 		result.cursors[position].postings = postings
 		if len(postings) < len(result.cursors[result.phraseBase].postings) {
 			result.phraseBase = position

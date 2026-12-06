@@ -53,8 +53,10 @@ estimated graph/vector size; zero is unlimited.
 
 Delete removes an ID, removes its links, reconnects and prunes former neighbors,
 and retains a tombstone until rebuild. All and Search skip deleted entries; Vector
-returns ErrUnknownID. The index is mutable and not safe for concurrent use.
-Persistence, embedding models, and distributed behavior are deferred. Typed candidate
+returns ErrUnknownID. The index is mutable and not safe for concurrent writes.
+Snapshot deep-copies encoded vectors and topology; Restore validates and copies a
+snapshot with caller-supplied distance/storage configuration. Embedding models and
+distributed behavior are deferred. Typed candidate
 heaps avoid `container/heap` boxing, and Float64 search avoids per-distance vector
 copies. Tests include defensive copies, filtered traversal, compact modes,
 quantization, memory limits, deletion/repair, determinism, validation, and seeded

@@ -35,6 +35,7 @@ type report struct {
 	Implementation string            `json:"implementation"`
 	Documents      int               `json:"documents"`
 	HeapAllocBytes uint64            `json:"heap_alloc_bytes"`
+	SteadyRSSBytes uint64            `json:"steady_rss_bytes"`
 	Metrics        map[string]metric `json:"metrics"`
 }
 
@@ -95,12 +96,16 @@ func summarize(directory string) error {
 	}
 	fmt.Println("\nMean ranges across trials are shown in parentheses. Percentiles are within-trial operation percentiles, then medianed across trials; single-shot workloads have no meaningful tail statistic. Go concurrent-reader tails use bounded per-reader reservoirs; means and operation counts include every read.")
 	fmt.Println("\n## Process resources")
-	fmt.Println("| Implementation | Trials | Peak RSS MiB, median (range) | Final Go heap MiB |")
-	fmt.Println("|---|---:|---:|---:|")
-	if err := printResourceRow("Go", directory, "go", len(goReports), finalHeap(goReports)); err != nil {
+	fmt.Println("| Implementation | Trials | Peak RSS MiB, median (range) | Query-workload RSS MiB | Final Go heap MiB |")
+	fmt.Println("|---|---:|---:|---:|---:|")
+	if err := printResourceRow("Go", directory, "go", len(goReports), finalHeap(goReports), steadyGoRSS(goReports)); err != nil {
 		return err
 	}
-	if err := printResourceRow("Lucene", directory, "java", len(javaReports), nil); err != nil {
+	javaSteady, err := steadyJavaRSS(directory, len(javaReports))
+	if err != nil {
+		return err
+	}
+	if err := printResourceRow("Lucene", directory, "java", len(javaReports), nil, javaSteady); err != nil {
 		return err
 	}
 	fmt.Println("\nPeak RSS covers each complete benchmark process, including corpus setup and all selected workloads. It is not a steady-state index-size measurement.")
@@ -181,6 +186,7 @@ func canonicalName(name string) string {
 	names := map[string]string{
 		"queryCommon": "query.common", "queryBoolean": "query.boolean",
 		"queryPhrase": "query.phrase", "queryVector": "query.vector",
+		"queryVectorExact":  "query.vector_exact",
 		"durableIndexBuild": "index.durable.build", "durableCommit": "index.durable.commit",
 		"durableRefresh": "index.durable.refresh", "coldOpen": "index.durable.cold_open",
 		"concurrentReader": "concurrent.reader", "concurrentWriter": "concurrent.writer",
@@ -330,7 +336,7 @@ func peakRSS(path string) (float64, error) {
 	return 0, fmt.Errorf("peak RSS not found in %s", path)
 }
 
-func printResourceRow(implementation, directory, prefix string, trials int, heap []float64) error {
+func printResourceRow(implementation, directory, prefix string, trials int, heap, steady []float64) error {
 	values := make([]float64, 0, trials)
 	for trial := 1; trial <= trials; trial++ {
 		value, err := peakRSS(filepath.Join(directory, fmt.Sprintf("%s-%d.time", prefix, trial)))
@@ -343,7 +349,11 @@ func printResourceRow(implementation, directory, prefix string, trials int, heap
 	if len(heap) != 0 {
 		heapText = fmt.Sprintf("%.3f", median(heap))
 	}
-	fmt.Printf("| %s | %d | %.3f (%.3f–%.3f) | %s |\n", implementation, len(values), median(values), slices.Min(values), slices.Max(values), heapText)
+	steadyText := "—"
+	if len(steady) != 0 {
+		steadyText = fmt.Sprintf("%.3f", median(steady))
+	}
+	fmt.Printf("| %s | %d | %.3f (%.3f–%.3f) | %s | %s |\n", implementation, len(values), median(values), slices.Min(values), slices.Max(values), steadyText, heapText)
 	return nil
 }
 
@@ -353,4 +363,30 @@ func finalHeap(reports []report) []float64 {
 		values[position] = float64(report.HeapAllocBytes) / (1024 * 1024)
 	}
 	return values
+}
+
+func steadyGoRSS(reports []report) []float64 {
+	values := make([]float64, 0, len(reports))
+	for _, report := range reports {
+		if report.SteadyRSSBytes != 0 {
+			values = append(values, float64(report.SteadyRSSBytes)/(1024*1024))
+		}
+	}
+	return values
+}
+
+func steadyJavaRSS(directory string, trials int) ([]float64, error) {
+	values := make([]float64, 0, trials)
+	for trial := 1; trial <= trials; trial++ {
+		contents, err := os.ReadFile(filepath.Join(directory, fmt.Sprintf("java-%d.rss", trial)))
+		if err != nil {
+			return nil, err
+		}
+		bytes, err := strconv.ParseFloat(strings.TrimSpace(string(contents)), 64)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, bytes/(1024*1024))
+	}
+	return values, nil
 }

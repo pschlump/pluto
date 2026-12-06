@@ -95,6 +95,78 @@ func TestWriterRefreshAndSnapshotIsolation(t *testing.T) {
 	}
 }
 
+func TestAppendRefreshMatchesRebuildAndPreservesSnapshot(t *testing.T) {
+	writer, err := NewWriter(WriterConfig[string]{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	documents := []Document[string]{
+		liveDocument("one", "embedded search first"), liveDocument("two", "embedded retrieval second"),
+		liveDocument("three", "search storage third"),
+	}
+	for _, document := range documents {
+		if _, err := writer.Add(document); err != nil {
+			t.Fatal(err)
+		}
+	}
+	searcher, err := NewSearcher(writer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := searcher.Index()
+	oldHits, err := old.Search(Term("body", "search"), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Add(liveDocument("four", "embedded search fourth")); err != nil {
+		t.Fatal(err)
+	}
+	if err := searcher.Refresh(); err != nil {
+		t.Fatal(err)
+	}
+	current := searcher.Index()
+	if current.fields["body"].scoreCache == nil {
+		t.Fatal("append refresh did not retain lazy score state")
+	}
+	rebuilt, err := New(writer.documentsInOrder(), writer.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []Query{
+		Term("body", "search"), Match("body", "embedded search"), Phrase("body", "embedded search"),
+		Boolean(MustClause(Term("body", "search")), FilterClause(Term("category", "test"))),
+	} {
+		got, err := current.Search(query, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := rebuilt.Search(query, 10)
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("query %#v: append hits = %#v, rebuilt = %#v, %v", query, got, want, err)
+		}
+	}
+	gotOld, err := old.Search(Term("body", "search"), 10)
+	if err != nil || !slices.Equal(gotOld, oldHits) {
+		t.Fatalf("old snapshot changed: got %#v, want %#v, %v", gotOld, oldHits, err)
+	}
+	if _, err := writer.Update(liveDocument("two", "updated search second")); err != nil {
+		t.Fatal(err)
+	}
+	if err := searcher.Refresh(); err != nil {
+		t.Fatal(err)
+	}
+	rebuilt, err = New(writer.documentsInOrder(), writer.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := searcher.Search(Match("body", "updated search"), 10)
+	want, wantErr := rebuilt.Search(Match("body", "updated search"), 10)
+	if err != nil || wantErr != nil || !slices.Equal(got, want) {
+		t.Fatalf("general merge after append = %#v, want %#v; %v, %v", got, want, err, wantErr)
+	}
+}
+
 func TestDurableCommitReopenAndUncommittedDiscard(t *testing.T) {
 	directory := t.TempDir()
 	config := WriterConfig[string]{Directory: directory, IDs: StringIDCodec()}
@@ -115,6 +187,9 @@ func TestDurableCommitReopenAndUncommittedDiscard(t *testing.T) {
 	writer, err = NewWriter(config)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if writer.base.fields["body"].scoreCache == nil {
+		t.Fatal("reopen did not use the indexed snapshot")
 	}
 	searcher, err := NewSearcher(writer)
 	if err != nil {
@@ -232,6 +307,85 @@ func TestCommitDoesNotRecoverAbandonedPriorSession(t *testing.T) {
 	hits, _ := searcher.Search(MatchAll(), 10)
 	if got, want := sortedStringHits(hits), []string{"current"}; !slices.Equal(got, want) {
 		t.Fatalf("recovery = %v, want %v", got, want)
+	}
+}
+
+func TestIndexedSnapshotMatchesCommittedIndex(t *testing.T) {
+	directory := t.TempDir()
+	config := WriterConfig[string]{Directory: directory, IDs: StringIDCodec()}
+	writer, err := NewWriter(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for number := range 12 {
+		document := Document[string]{ID: fmt.Sprintf("doc-%d", number), Fields: []Field{
+			Text("body", fmt.Sprintf("embedded search document %d", number), true),
+			Keyword("category", fmt.Sprintf("cat-%d", number%2), true),
+			Float64("number", float64(number), true),
+			Vector("embedding", []float64{float64(number), float64(number % 3)}, true),
+		}}
+		if _, err := writer.Add(document); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := encodeSearchIndex(writer.base, len(writer.documents))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeSearchIndex(writer.documentsInOrder(), writer.config, encoded); err != nil {
+		t.Fatalf("direct indexed snapshot round trip: %v", err)
+	}
+	queries := []Query{
+		Term("body", "search"), Phrase("body", "embedded search"), NumberRange("number", 3, 8, true, true),
+		Boolean(MustClause(Term("body", "search")), FilterClause(Term("category", "cat-0"))),
+	}
+	type queryResult struct {
+		hits []Hit[string]
+	}
+	expected := make([]queryResult, len(queries))
+	for position, query := range queries {
+		expected[position].hits, err = writer.base.Search(query, 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	expectedVectors, err := writer.base.VectorSearch("embedding", []float64{5, 2}, 5, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writer, err = NewWriter(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	if writer.base.fields["body"].scoreCache == nil {
+		t.Fatal("reopen rebuilt rather than restored the indexed snapshot")
+	}
+	for position, query := range queries {
+		got, err := writer.base.Search(query, 20)
+		if err != nil || !slices.Equal(got, expected[position].hits) {
+			t.Fatalf("restored query %#v = %#v, %v; want %#v", query, got, err, expected[position].hits)
+		}
+	}
+	vectors, err := writer.base.VectorSearch("embedding", []float64{5, 2}, 5, 12)
+	if err != nil || !slices.Equal(vectors, expectedVectors) {
+		t.Fatalf("restored vectors = %#v, %v; want %#v", vectors, err, expectedVectors)
+	}
+	if _, err := writer.Add(liveDocument("new", "new searchable document")); err != nil {
+		t.Fatal(err)
+	}
+	searcher, err := NewSearcher(writer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := searcher.Search(Term("body", "searchable"), 10); err != nil || len(hits) != 1 || hits[0].ID != "new" {
+		t.Fatalf("add after indexed restore = %#v, %v", hits, err)
 	}
 }
 

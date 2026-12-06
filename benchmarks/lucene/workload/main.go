@@ -15,10 +15,12 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,6 +52,7 @@ type report struct {
 	Architecture   string            `json:"architecture"`
 	HeapAllocBytes uint64            `json:"heap_alloc_bytes"`
 	HeapSysBytes   uint64            `json:"heap_sys_bytes"`
+	SteadyRSSBytes uint64            `json:"steady_rss_bytes,omitempty"`
 	DurableBytes   int64             `json:"durable_bytes,omitempty"`
 	Metrics        map[string]metric `json:"metrics"`
 }
@@ -307,6 +310,7 @@ func measureQueries(result *report, documents []search.Document[int], samples, w
 	if err != nil {
 		return err
 	}
+	result.SteadyRSSBytes = currentRSS()
 	vector := benchmarkVector(17)
 	queries := []struct {
 		name string
@@ -339,6 +343,13 @@ func measureQueries(result *report, documents []search.Document[int], samples, w
 			hits, err := index.VectorSearch("embedding", vector, 10, 10)
 			if err == nil && (len(hits) != 10 || hits[0].ID != 17) {
 				return fmt.Errorf("vector query contract failed: %#v", hits)
+			}
+			return err
+		}},
+		{name: "query.vector_exact", call: func() error {
+			hits, err := index.ExactVectorSearch("embedding", vector, 10)
+			if err == nil && (len(hits) != 10 || hits[0].ID != 17) {
+				return fmt.Errorf("exact vector query contract failed: %#v", hits)
 			}
 			return err
 		}},
@@ -525,6 +536,22 @@ func percentile(ordered []float64, percentile float64) float64 {
 	}
 	position := max(0, int(math.Ceil(percentile/100*float64(len(ordered))))-1)
 	return ordered[position]
+}
+
+func currentRSS() uint64 {
+	output, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(os.Getpid())).Output()
+	if err != nil {
+		return 0
+	}
+	fields := strings.Fields(string(output))
+	if len(fields) == 0 {
+		return 0
+	}
+	kib, err := strconv.ParseUint(fields[0], 10, 64)
+	if err != nil {
+		return 0
+	}
+	return kib * 1024
 }
 
 func directorySize(directory string) (int64, error) {

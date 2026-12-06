@@ -11,9 +11,9 @@ BSD 3 Clause Licensed.
 // evaluate recall against vector_search.Search for the target workload.
 //
 // An Index is mutable and not safe for concurrent use. Delete removes live entries,
-// removes links, and reconnects/prunes former neighbors. Persistence, embedding
-// generation, and distributed operation remain outside this focused algorithm
-// package. Vectors are encoded on Add and reconstructed by Vector.
+// removes links, and reconnects/prunes former neighbors. Snapshot and Restore
+// persist encoded vectors and graph topology. Embedding generation and distributed
+// operation remain outside this focused algorithm package. Vectors are encoded on Add and reconstructed by Vector.
 package hnsw
 
 import (

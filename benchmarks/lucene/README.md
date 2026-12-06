@@ -71,6 +71,25 @@ external peak-RSS measurements, and `summary.md`. JMH failures are fatal rather
 than silently omitting a workload. Lucene durable tests use `NIOFSDirectory`;
 neither implementation claims mmap coverage here.
 
+For the pinned public relevance contract:
+
+```sh
+go run ./benchmarks/lucene/relevance
+```
+
+For an opt-in resumable soak campaign (stop with `touch benchmarks/lucene/.cache/soak/stop`):
+
+```sh
+./benchmarks/lucene/run-soak.sh
+```
+
+The watchdog pauses below 50% battery, resumes at 60%, polls every 30 seconds, and
+fails closed when macOS battery status is unavailable unless `BATTERY_ALLOW_UNKNOWN=1`.
+`SOAK_STATE`, `SOAK_CASES`, `SOAK_CAMPAIGN_HOURS`, and `SOAK_BATTERY_HELPER` are
+configurable. No multi-night result is implied by the runner's tests. To enforce the
+named laptop's generous local budgets, set
+`BUDGETS=benchmarks/lucene/laptop-budgets.json` when running workloads.
+
 ## Recorded M0 smoke comparison
 
 Measured on 2026-12-05 on an Apple M4 Max (darwin/arm64), Go 1.27.4,
@@ -333,6 +352,35 @@ The next performance investigations should profile incremental persisted-index
 loading, commit serialization, and refresh/merge contention before changing hot
 paths. No mmap, matched-recall vector, public-corpus, or blanket Lucene superiority
 claim follows from this fixture.
+
+## Recorded lifecycle optimization comparison
+
+Same host, toolchain, corpus, and three-interleaved-trial methodology as the previous
+section. Append-only refresh reuses immutable data and lazily rescores queried terms;
+format-2 durable snapshots restore lexical/numeric/HNSW structures. Spatial fields
+still use source rebuilds.
+
+| Workload | Go mean | Go p95 / p99 | Lucene mean | Lucene p95 / p99 |
+|---|---:|---:|---:|---:|
+| Concurrent writer add+refresh | 462.5 µs | 1,244.5 / 1,398.9 µs | **309.0 µs** | 797.2 / 1,740.4 µs |
+| Durable add+refresh | **0.306 ms** | 0.862 / 1.025 ms | 3.379 ms | 7.413 / 8.464 ms |
+| Durable cold open | **12.427 ms** | single shot | 16.176 ms | single shot |
+| Durable add+commit | 30.895 ms | 32.989 / 33.124 ms | **18.165 ms** | 25.081 / 26.595 ms |
+| Exact vector, recall 1.0 | **99.033 µs** | 104.375 / 112.417 µs | 139.675 µs | 150.528 / 166.400 µs |
+
+Concurrent Go refresh was 6.410 ms before this pass; cold open was 200.054 ms.
+Focused sequential refresh fell from 4.63 ms/22 MiB to 0.40 ms/4.66 MiB. Focused
+commit allocations fell from 49.7 MiB/50,900 objects to 13.9 MiB/20,200 objects.
+Commit remains a measured loss and full-snapshot design cost. Post-construction
+query-workload RSS was 120.516 MiB Go and 153.828 MiB Lucene; whole-process peaks
+were 121.062 and 851.016 MiB. These process samples are not serialized index sizes.
+
+The pinned NFCorpus run oracle-checked all 323 judged queries: nDCG@10 0.3081,
+MRR 0.5187, recall@10 0.1491, recall@100 0.2369, indexing 0.130 seconds, and
+engine-only query latency 34.8 microseconds. This is one small public corpus, not a
+broad relevance claim. `relevance.json` contains the pinned source/digest. Exact
+vector rows are matched recall 1.0; approximate vector rows elsewhere remain unequal-
+recall curve points.
 
 ## Interpretation
 

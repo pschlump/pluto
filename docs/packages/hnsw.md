@@ -16,5 +16,6 @@ one query validation and exact typed top-k selection. DistanceTo and ordinary Fl
 search avoid vector copies; typed candidate heaps avoid container/heap's any conversions.
 Queries limit sorting to k returned results, and pooled generation-stamped visited arrays
 replace per-query maps without clearing on ordinary reuse. Pool capacity scales with graph
-size and is not an additional hard memory limit. No locking,
-persistence, or embedding generation. Custom distances must be deterministic and total.
+size and is not an additional hard memory limit. Snapshot and Restore provide
+validated deep-copy graph persistence with caller-supplied configuration. No locking
+or embedding generation. Custom distances must be deterministic and total.

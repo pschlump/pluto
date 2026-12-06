@@ -1,6 +1,6 @@
 # Search hardening evidence and remaining M5 work
 
-Date: 2026-12-05
+Date: 2026-12-06
 
 M5 delivers inspection/repair, observability, a manually curated parity matrix,
 fuzz targets with short real runs, and cross-compilation checks. It does not yet
@@ -11,12 +11,12 @@ follow-up work, not hidden completion claims.
 
 | Item | Current evidence | Planned approach and acceptance evidence | Priority |
 |---|---|---|---|
-| Public relevance corpora and query logs | The 10,000-document generated corpus checks exact match contracts, not real-world relevance | Add an opt-in, standard-library downloader/runner for a small pinned public corpus with qrels, such as a BEIR/MSMARCO-derived fixture. Record source URL, license, digest, analyzer configuration, and query subset. Compare naive and engine results, then report nDCG@10, MRR, recall@k, indexing time, and query latency. Keep downloaded data out of Git. Do not compare scores with Lucene unless analysis and scoring semantics match. | High after M6 hot paths |
+| Public relevance corpora and query logs | Pinned BEIR NFCorpus: 3,633 documents and 323 judged test queries, all rankings checked against brute-force BM25. nDCG@10 0.3081, MRR 0.5187, recall@10 0.1491, recall@100 0.2369 | `go run ./benchmarks/lucene/relevance` downloads and verifies the URL/SHA-256, records licensing, and writes ignored JSON. Add larger corpora and real query logs before broad relevance claims. Do not compare Lucene scores unless analysis/scoring semantics match. | Medium; initial contract complete |
 | Generated parity matrix | `docs/lucene-parity-matrix.md` is reviewed manually | Make a machine-readable capability inventory the source of truth and generate the Markdown table with a checked `go generate` or explicit standard-library generator. Test that regeneration is clean. Keep prose semantic differences reviewed; do not infer support from Java method names. | Medium |
-| Interruption-safe soak | Short fuzz runs passed; no long campaign has run | Build the deterministic, checkpointed runner specified below. Acceptance requires clean stop/restart, kill/replay, duplicate-prevention, low-battery pause/recharge/resume, sleep/wake, and finding-preservation tests before starting a multi-night run. Report active work time and completed cases, not laptop uptime. | High, but not a blocker to M6 development |
-| Allocation and RSS budgets | `-benchmem` baselines exist; `run-workloads.sh` archives three-trial whole-process peak RSS and Go final heap for the generated fixture, but no steady-state index RSS or enforced budget exists | Add opt-in local benchmark assertions only on a named stable host/configuration. Archive `testing.B` allocation measurements and process peak RSS with OS/architecture, Go version, corpus, and revision. Add steady-state index measurements separately from whole-process/JMH overhead. Use generous regression budgets and repeated runs. CI trends may be added later, but CI is not required or planned as a release gate now. | High during M6 |
+| Interruption-safe soak | `run-soak.sh` and the deterministic Go runner are implemented. Tests pass for stop/restart, torn replay, duplicate prevention, locking, fixed deadline, finding preservation, and battery pause/recharge/resume. No long campaign has run | Start `benchmarks/lucene/run-soak.sh` only for a supervised campaign. Report active work time and completed cases, not laptop uptime. Add race-enabled chunks and sleep/wake field evidence during actual use. | Ready for an opt-in campaign |
+| Allocation and RSS budgets | Three-trial peak RSS, post-construction query-workload RSS, and final Go heap are archived. `laptop-budgets.json` supplies opt-in host/arm64 latency, tail, and RSS budgets; the checker passes | Run with `BUDGETS=benchmarks/lucene/laptop-budgets.json ./benchmarks/lucene/run-workloads.sh`. Keep generous local budgets and archived `testing.B` allocations. CI is not required; RSS is process-level, not a serialized index-size claim. | Complete for the named laptop; broaden with use |
 | 32-bit and big-endian runtime checks | `linux/386` and `linux/s390x` cross-build; no runtime claim | Provide an optional Podman/QEMU script when the host supports it, with pinned images and package-scoped tests. Treat emulation as supplementary portability evidence. Do not block ordinary development or claim runtime correctness from cross-compilation alone. Native 64-bit systems remain the supported performance target. | Low |
-| Versioning and migration policy | Snapshot format has version 1 and rejects unsupported versions; no release compatibility policy | Before a stable search release, document semantic versioning for public Go APIs, snapshot/WAL compatibility, configuration/analyzer responsibilities, and migration/rollback behavior. A format change must use a new version, fixtures, explicit migration, and downgrade limits. Repair must never silently discard committed data. | Required before stable release |
+| Versioning and migration policy | Snapshot versions 1 and 2 are supported; WAL remains version 1. Version 2 adds indexed lexical/numeric/HNSW data with source fallback; spatial snapshots remain version 1. No stable-release semantic-version policy exists | Before a stable search release, document semantic versioning for public Go APIs, snapshot/WAL compatibility, configuration/analyzer responsibilities, and migration/rollback behavior. Repair must never silently discard committed data. | Required before stable release |
 | Formal correctness handoff | Model, differential, race, persistence fault-injection, and fuzz tests exist | Give the formal-verification work a stable API/commit inventory, state-machine properties, snapshot/WAL invariants, iterator ordering contracts, and reproduction commands. Proof work should extend these oracles rather than substitute for runtime evidence. | Ongoing; expected downstream work |
 
 ## Laptop-safe, resumable soak design
@@ -65,7 +65,7 @@ single seven-day `go test -fuzz` process:
     fail or exit within seconds, preserving state for diagnosis instead of
     spinning for days.
 
-Planned state layout (not yet implemented):
+Implemented state layout:
 
 ```text
 benchmarks/lucene/.cache/soak/
@@ -86,9 +86,7 @@ performance measurement.
 
 ## Execution order
 
-M6 performance work can proceed without waiting for a multi-night campaign. Add
-resource measurements alongside each optimization and preserve all correctness
-oracles. In parallel with later use of the library, implement and test the soak
-runner, then collect public relevance evidence. Complete the compatibility policy
-before declaring a stable release. Podman/QEMU and CI remain optional evidence
-multipliers, not promises that infrastructure exists.
+The runner and initial relevance/resource contracts are implemented. A supervised
+multi-night campaign can use the runner without blocking development. Complete the
+compatibility policy before a stable release. Podman/QEMU and CI remain optional
+evidence multipliers, not promises that infrastructure exists.

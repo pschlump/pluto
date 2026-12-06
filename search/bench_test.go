@@ -394,6 +394,68 @@ func BenchmarkLuceneFilteredVectorExact(b *testing.B) {
 	}
 }
 
+func BenchmarkWriterRefresh(b *testing.B) {
+	documents := benchmarkDocuments(benchmarkDocumentCount())
+	writer, err := NewWriter(WriterConfig[int]{Config: Config{K1: 1.2, B: 0.75, Fields: map[string]FieldConfig{"embedding": {M: 16, EfConstruction: 100, Seed: 42}}}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer writer.Close()
+	for _, document := range documents {
+		if _, err := writer.Add(document); err != nil {
+			b.Fatal(err)
+		}
+	}
+	searcher, err := NewSearcher(writer)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for position := range b.N {
+		if _, err := writer.Add(benchmarkDocument(len(documents) + position)); err != nil {
+			b.Fatal(err)
+		}
+		if err := searcher.Refresh(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkWriterCommit(b *testing.B) {
+	documents := benchmarkDocuments(benchmarkDocumentCount())
+	writer, err := NewWriter(WriterConfig[int]{
+		Directory: b.TempDir(), SyncMode: SyncCommit,
+		IDs: IDCodec[int]{
+			Encode: func(id int) ([]byte, error) { return []byte(strconv.Itoa(id)), nil },
+			Decode: func(encoded []byte) (int, error) { return strconv.Atoi(string(encoded)) },
+		},
+		Config: Config{K1: 1.2, B: 0.75, Fields: map[string]FieldConfig{"embedding": {M: 16, EfConstruction: 100, Seed: 42}}},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer writer.Close()
+	for _, document := range documents {
+		if _, err := writer.Add(document); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if err := writer.Commit(); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for position := range b.N {
+		if _, err := writer.Add(benchmarkDocument(len(documents) + position)); err != nil {
+			b.Fatal(err)
+		}
+		if err := writer.Commit(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkLuceneIndexBuild(b *testing.B) {
 	documents := benchmarkDocuments(benchmarkDocumentCount())
 	config := Config{K1: 1.2, B: 0.75, Fields: map[string]FieldConfig{"embedding": {M: 16, EfConstruction: 100, Seed: 42}}}

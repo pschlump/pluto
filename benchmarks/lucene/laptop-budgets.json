@@ -1,0 +1,17 @@
+{
+  "host": "bellacoula",
+  "architecture": "arm64",
+  "documents": 10000,
+  "max_steady_rss_mib": 160,
+  "metrics": {
+    "concurrent.writer": {"max_mean_us": 700, "max_p95_us": 2000, "max_p99_us": 2200},
+    "index.durable.cold_open": {"max_mean_us": 20000},
+    "index.durable.commit": {"max_mean_us": 40000, "max_p95_us": 45000, "max_p99_us": 45000},
+    "index.durable.refresh": {"max_mean_us": 700, "max_p95_us": 1500, "max_p99_us": 1800},
+    "query.boolean": {"max_mean_us": 50, "max_p95_us": 55, "max_p99_us": 65},
+    "query.common": {"max_mean_us": 0.5, "max_p95_us": 0.6, "max_p99_us": 4},
+    "query.phrase": {"max_mean_us": 60, "max_p95_us": 65, "max_p99_us": 75},
+    "query.vector": {"max_mean_us": 2, "max_p95_us": 2.5, "max_p99_us": 3},
+    "query.vector_exact": {"max_mean_us": 120, "max_p95_us": 130, "max_p99_us": 140}
+  }
+}

@@ -20,6 +20,9 @@ type indexSegment[ID comparable] struct {
 // Lexical postings and stored fields are reused; vector hits use composed document
 // maps so deletions remain correct across repeated merges.
 func mergeIndexes[ID comparable](config Config, segments ...indexSegment[ID]) (*Index[ID], error) {
+	if result, ok := tryAppendIndexes(config, segments); ok {
+		return result, nil
+	}
 	result := &Index[ID]{
 		generation: indexGeneration.Add(1),
 		ids:        make(map[ID]int), fields: make(map[string]*fieldData),

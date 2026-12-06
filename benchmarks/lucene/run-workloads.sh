@@ -75,6 +75,8 @@ else
   JMH_ARGS=(-f 1 -foe true)
 fi
 
+rm -f "$RESULTS"/go-*.json "$RESULTS"/go-*.time "$RESULTS"/java-*.json "$RESULTS"/java-*.time "$RESULTS"/java-*.txt "$RESULTS"/java-*.rss
+
 run_with_time() {
   local output=$1
   shift
@@ -98,7 +100,7 @@ run_java() {
   local trial=$1
   echo "Workload trial $trial/$TRIALS: Lucene"
   run_with_time "$RESULTS/java-$trial.time" \
-    "$JAVA" -Dpluto.docs="$DOCS" -cp "$CLASSES:$LIB/*" search.bench.LuceneWorkloadBenchmark \
+    "$JAVA" -Dpluto.docs="$DOCS" -Dpluto.workload.rss="$RESULTS/java-$trial.rss" -cp "$CLASSES:$LIB/*" search.bench.LuceneWorkloadBenchmark \
     '.*LuceneWorkloadBenchmark.*' "${JMH_ARGS[@]}" -rf json -rff "$RESULTS/java-$trial.json" \
     > "$RESULTS/java-$trial.txt" 2>&1
 }
@@ -134,6 +136,13 @@ done
   cd "$ROOT"
   go run ./benchmarks/lucene/workloadsummary -results "$RESULTS"
 ) | tee "$RESULTS/summary.md"
+
+if [[ -n ${BUDGETS:-} ]]; then
+  (
+    cd "$ROOT"
+    go run ./benchmarks/lucene/workloadbudget -results "$RESULTS" -config "$BUDGETS"
+  )
+fi
 
 echo "Raw workload results: $RESULTS"
 echo "These are workload-specific measurements, not a blanket performance claim."

@@ -37,7 +37,9 @@ hits, err := index.Search(query, 10)
 document, found := index.Document(hits[0].ID)
 ----
 
-`VectorSearch(field, vector, k, efSearch)` returns IDs and distances. `Hybrid`
+`VectorSearch(field, vector, k, efSearch)` returns approximate IDs and distances.
+`ExactVectorSearch(field, vector, k)` exhaustively scores all live vectors for
+recall 1.0. `Hybrid`
 runs independent lexical and vector candidate searches and combines their ranks
 with weighted reciprocal rank fusion; it does not add incompatible score scales.
 
@@ -112,7 +114,9 @@ they are not asserted to equal Lucene phrase scores.
 `NewSearcher` creates an immutable snapshot; `Searcher.Refresh` atomically replaces
 it. Searches already in progress and callers holding `Searcher.Index()` retain the
 old snapshot. Updates receive new indexing-order positions. `SequenceNumber`
-identifies the latest mutation. Input documents and vectors are copied.
+identifies the latest mutation. Input documents and vectors are copied. Append-only
+refresh reuses unchanged postings and graph mappings and computes changed-statistic
+BM25 scores lazily per queried term; updates/deletes retain the general merge path.
 
 [source,go]
 ----
@@ -136,7 +140,10 @@ after confirming that no writer is active.
 Each mutation writes a CRC-checksummed WAL record. `Commit` writes and fsyncs a
 commit marker containing the sequence and session base, fsyncs the directory, then
 writes a versioned, checksummed full snapshot to a temporary file, fsyncs it,
-atomically renames it, and fsyncs the directory again. Recovery applies only
+atomically renames it, and fsyncs the directory again. Format version 2 also stores
+lexical postings, numeric values, and HNSW graph segments, allowing direct indexed
+reopen; spatial fields use the version-1 source-document representation and rebuild.
+Invalid or incompatible indexed data falls back to checked source recovery. Recovery applies only
 committed records from the current session beyond the snapshot. Partial trailing
 WAL records are treated as uncommitted; checksum mismatches and malformed complete
 records return `ErrCorruptIndex`. Uncommitted operations are discarded without

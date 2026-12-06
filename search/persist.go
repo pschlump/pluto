@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	snapshotMagic = "PLUTOSNAP1\n"
-	walMagic      = "PLUTOWAL1\n"
-	maxWALRecord  = 1 << 30
+	snapshotMagic   = "PLUTOSNAP2\n"
+	snapshotMagicV1 = "PLUTOSNAP1\n"
+	walMagic        = "PLUTOWAL1\n"
+	maxWALRecord    = 1 << 30
 )
 
 const (
@@ -187,7 +188,10 @@ func (w *Writer[ID]) decodeDocumentBody(decoder *binaryDecoder) (Document[ID], e
 		field.Text = decoder.string()
 		field.Number = decoder.float64()
 		vectorLength := decoder.uvarint()
-		if decoder.err == nil && vectorLength > uint64(len(decoder.data)-decoder.offset)/8 {
+		if decoder.err != nil {
+			return document, decoder.err
+		}
+		if vectorLength > uint64(len(decoder.data)-decoder.offset)/8 {
 			return document, fmt.Errorf("%w: impossible vector length", ErrCorruptIndex)
 		}
 		field.Vector = make([]float64, vectorLength)
@@ -263,6 +267,9 @@ func writeWALFrame(file *os.File, payload []byte) error {
 }
 
 func (w *Writer[ID]) commitLocked() error {
+	if _, err := w.compactLocked(); err != nil {
+		return err
+	}
 	var encoder binaryEncoder
 	encoder.WriteByte(walCommit)
 	encoder.uvarint(w.sequence)
@@ -290,6 +297,7 @@ func (w *Writer[ID]) commitLocked() error {
 func (w *Writer[ID]) writeSnapshot() error {
 	documents := w.documentsInOrder()
 	var payload binaryEncoder
+	payload.Grow(w.snapshotBytes)
 	payload.uvarint(w.sequence)
 	payload.uvarint(uint64(len(documents)))
 	for _, document := range documents {
@@ -299,12 +307,13 @@ func (w *Writer[ID]) writeSnapshot() error {
 	if payload.err != nil {
 		return payload.err
 	}
-	contents := make([]byte, 0, len(snapshotMagic)+len(payload.Bytes())+4)
-	contents = append(contents, snapshotMagic...)
-	contents = append(contents, payload.Bytes()...)
+	magic := snapshotMagicV1
+	if indexErr := encodeSearchIndexInto(&payload, w.base, len(documents), w.snapshotGraphs); indexErr == nil {
+		magic = snapshotMagic
+	}
 	var checksum [4]byte
 	binary.BigEndian.PutUint32(checksum[:], crc32.ChecksumIEEE(payload.Bytes()))
-	contents = append(contents, checksum[:]...)
+	snapshotBytes := len(magic) + len(payload.Bytes()) + len(checksum)
 	path := filepath.Join(w.directory, "snapshot.bin")
 	temporary := filepath.Join(w.directory, "snapshot.bin.tmp")
 	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
@@ -317,8 +326,10 @@ func (w *Writer[ID]) writeSnapshot() error {
 			file.Close()
 		}
 	}()
-	if _, err := file.Write(contents); err != nil {
-		return err
+	for _, contents := range [][]byte{[]byte(magic), payload.Bytes(), checksum[:]} {
+		if err := writeSnapshotContents(file, contents); err != nil {
+			return err
+		}
 	}
 	if w.syncMode != SyncNone {
 		if err := file.Sync(); err != nil {
@@ -337,6 +348,21 @@ func (w *Writer[ID]) writeSnapshot() error {
 		}
 	}
 	ok = true
+	w.snapshotBytes = snapshotBytes
+	return nil
+}
+
+func writeSnapshotContents(file *os.File, contents []byte) error {
+	for len(contents) != 0 {
+		written, err := file.Write(contents)
+		if err != nil {
+			return err
+		}
+		if written <= 0 {
+			return fmt.Errorf("search: short snapshot write")
+		}
+		contents = contents[written:]
+	}
 	return nil
 }
 
@@ -389,7 +415,16 @@ func (w *Writer[ID]) loadSnapshot(path string) error {
 	if err != nil {
 		return err
 	}
-	if len(contents) < len(snapshotMagic)+4 || string(contents[:len(snapshotMagic)]) != snapshotMagic {
+	if len(contents) < len(snapshotMagic)+4 {
+		return fmt.Errorf("%w: invalid snapshot header", ErrCorruptIndex)
+	}
+	magic := string(contents[:len(snapshotMagic)])
+	version := 2
+	switch magic {
+	case snapshotMagic:
+	case snapshotMagicV1:
+		version = 1
+	default:
 		return fmt.Errorf("%w: invalid snapshot header", ErrCorruptIndex)
 	}
 	payload := contents[len(snapshotMagic) : len(contents)-4]
@@ -417,6 +452,10 @@ func (w *Writer[ID]) loadSnapshot(path string) error {
 		}
 		w.applyDocument(document, order)
 		w.order = max(w.order, order)
+	}
+	if version == 2 {
+		w.snapshotIndex = decoder.data[decoder.offset:]
+		decoder.offset = len(decoder.data)
 	}
 	if err := decoder.done(); err != nil {
 		return err
@@ -492,6 +531,9 @@ func (w *Writer[ID]) replayWAL() error {
 		offset += 8 + int(length)
 	}
 	snapshotSequence := w.sequence
+	if lastCommit > snapshotSequence {
+		w.snapshotIndex = nil
+	}
 	recoveryBase := max(snapshotSequence, lastCommitBase)
 	for _, operation := range operations {
 		if operation.sequence <= recoveryBase || operation.sequence > lastCommit {

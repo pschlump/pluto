@@ -54,9 +54,11 @@ into the same iterator tree. ParseQuery has bounded depth/clauses and supports
 fielded text/keywords, phrases, Booleans, wildcards, fuzzy suffixes, boosts, and
 signed numeric or lexical ranges.
 
-M2 Writer serializes add/update/delete-by-ID and commit under an RWMutex. Searcher
-Refresh RLocks the writer, rebuilds an immutable index in indexing order, and
-atomically publishes it; captured snapshots never change. Inputs are defensively
+M2 Writer serializes add/update/delete-by-ID and commit under a mutex. Searcher
+Refresh builds an immutable index in indexing order and atomically publishes it;
+captured snapshots never change. Append-only refreshes reuse unchanged postings and
+vector mappings, extend sorted dictionaries incrementally, and lazily rescore queried
+terms under new collection statistics. Updates/deletes use the general merge. Inputs are defensively
 copied. Durable IDs use caller codecs. WAL commit records include a session base so
 abandoned operations from earlier sessions cannot be recovered by a later commit.
 Commit fsyncs the WAL and directory before an atomic full-snapshot rename, followed
@@ -72,8 +74,10 @@ per-segment document maps. Vector search retains per-segment HNSW graphs and com
 maps across repeated merges, filtering deleted entries before global top-k. Writer
 supports synchronous and interval compaction, atomic batches with in-memory rollback,
 delete-by-query, sync policies, safe WAL rotation or optional retention, pending/WAL
-limits, and resource statistics. Commit deliberately writes a full snapshot.
-Analyzer/scoring configuration is supplied on every open, not serialized.
+limits, and resource statistics. Commit deliberately writes a full snapshot. Format
+version 2 persists lexical/numeric data and HNSW graph topology for direct indexed
+reopen; spatial fields use version 1 and rebuild. Unchanged graph segments reuse
+encoded bytes across commits. Analyzer/scoring configuration is supplied on every open, not serialized.
 
 M3 SearchWith collects with periodic context checks and a match limit, optionally
 calls a generic Collector, sorts deterministically, reranks a bounded candidate
@@ -177,5 +181,5 @@ from about 92 KiB to under 1 KiB and Boolean allocations from 277 KiB to 2.7 KiB
 
 Remaining M1 advanced scoring/span/interval work, spherical polygon/box overlap,
 M5 hardening, and M6 performance are detailed in `docs/lucene-replacement-plan.md`. Optional mmap and future format migrations do not
-affect the current version-1 durability contract. Do not describe the library as a
+affect the current version-2 durability contract with version-1 fallback. Do not describe the library as a
 complete Lucene replacement.

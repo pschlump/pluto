@@ -262,6 +262,7 @@ type fieldData struct {
 	vectorDim          int
 	config             FieldConfig
 	defaultAnalysis    bool
+	scoreCache         *postingScoreCache
 }
 
 type vectorSegment struct {
@@ -404,6 +405,7 @@ func New[ID comparable](documents []Document[ID], options ...Config) (*Index[ID]
 				seenVectors[input.Name] = struct{}{}
 				if field.vectors == nil {
 					dimension := len(input.Vector)
+					field.vectorDim = dimension
 					vectorIndex, err := hnsw.New[int](hnsw.Config{
 						Dim: dimension, M: field.config.M, EfConstruction: field.config.EfConstruction,
 						Distance: field.config.Distance, Seed: field.config.Seed, Storage: field.config.Storage,

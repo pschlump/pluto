@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,11 +24,15 @@ import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.index.FloatVectorValues;
+import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.index.VectorSimilarityFunction;
 import org.apache.lucene.search.BooleanClause.Occur;
 import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.DocIdSetIterator;
+import org.apache.lucene.search.VectorScorer;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.search.PhraseQuery;
@@ -107,6 +112,7 @@ public class LuceneWorkloadBenchmark {
       if (nearest.scoreDocs.length != 10 || nearest.scoreDocs[0].doc != 17) {
         throw new IllegalStateException("query vector corpus mismatch");
       }
+      recordRSS();
     }
 
     @TearDown(Level.Trial)
@@ -257,6 +263,53 @@ public class LuceneWorkloadBenchmark {
   }
 
   @Benchmark
+  @BenchmarkMode(Mode.SampleTime)
+  @Warmup(iterations = 3, time = 200, timeUnit = TimeUnit.MILLISECONDS)
+  @Measurement(iterations = 5, time = 500, timeUnit = TimeUnit.MILLISECONDS)
+  public int[] queryVectorExact(QueryState state) throws IOException {
+    float[] query = vector(17);
+    int[] bestDocuments = new int[10];
+    float[] bestScores = new float[10];
+    int count = 0;
+    for (LeafReaderContext leaf : state.reader.leaves()) {
+      FloatVectorValues values = leaf.reader().getFloatVectorValues("embedding");
+      if (values == null) {
+        continue;
+      }
+      VectorScorer scorer = values.scorer(query);
+      var documents = scorer.iterator();
+      for (int doc = documents.nextDoc(); doc != DocIdSetIterator.NO_MORE_DOCS; doc = documents.nextDoc()) {
+        int document = leaf.docBase + doc;
+        float score = scorer.score();
+        if (count == 10 && !betterExact(document, score, bestDocuments[count - 1], bestScores[count - 1])) {
+          continue;
+        }
+        int position = Math.min(count, 9);
+        while (position > 0 && betterExact(document, score, bestDocuments[position - 1], bestScores[position - 1])) {
+          if (position < 10) {
+            bestDocuments[position] = bestDocuments[position - 1];
+            bestScores[position] = bestScores[position - 1];
+          }
+          position--;
+        }
+        bestDocuments[position] = document;
+        bestScores[position] = score;
+        if (count < 10) {
+          count++;
+        }
+      }
+    }
+    if (count != 10 || bestDocuments[0] != 17) {
+      throw new IllegalStateException("exact vector contract failed");
+    }
+    return count == 10 ? bestDocuments : Arrays.copyOf(bestDocuments, count);
+  }
+
+  private static boolean betterExact(int document, float score, int otherDocument, float otherScore) {
+    return score > otherScore || score == otherScore && document < otherDocument;
+  }
+
+  @Benchmark
   @BenchmarkMode(Mode.SingleShotTime)
   @OutputTimeUnit(TimeUnit.MILLISECONDS)
   @Warmup(iterations = 0)
@@ -344,6 +397,27 @@ public class LuceneWorkloadBenchmark {
     state.writer.addDocument(document(id));
     state.manager.maybeRefreshBlocking();
     return id;
+  }
+
+  private static void recordRSS() throws IOException {
+    String output = System.getProperty("pluto.workload.rss");
+    if (output == null || output.isEmpty()) {
+      return;
+    }
+    Process process = new ProcessBuilder("ps", "-o", "rss=", "-p", Long.toString(ProcessHandle.current().pid())).start();
+    String value;
+    try {
+      value = new String(process.getInputStream().readAllBytes()).trim();
+      int status = process.waitFor();
+      if (status != 0) {
+        throw new IOException("ps exited " + status);
+      }
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new IOException(interrupted);
+    }
+    long bytes = Long.parseLong(value) * 1024;
+    Files.writeString(Path.of(output), Long.toString(bytes));
   }
 
   private static int documentCount() {

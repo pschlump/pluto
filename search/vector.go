@@ -22,6 +22,22 @@ type VectorHit[ID comparable] struct {
 	Distance float64
 }
 
+// ExactVectorSearch exhaustively scores every live vector and returns recall-1.0
+// top-k results with indexing-order distance ties.
+func (i *Index[ID]) ExactVectorSearch(fieldName string, query []float64, k int) ([]VectorHit[ID], error) {
+	if k <= 0 || i == nil {
+		return nil, nil
+	}
+	field := i.fields[fieldName]
+	if field == nil {
+		return nil, fmt.Errorf("%w: %q", ErrUnknownField, fieldName)
+	}
+	if field.kind != VectorKind {
+		return nil, fmt.Errorf("%w: ExactVectorSearch requires vector field %q", ErrInvalidQuery, fieldName)
+	}
+	return i.exactVectorSearch(field, query, k, nil)
+}
+
 // VectorSearch returns approximate top-k nearest neighbors for a vector field.
 // efSearch controls HNSW breadth; zero selects the field's default. k<=0 returns
 // no hits. Unknown fields and invalid dimensions return errors.

@@ -12,6 +12,7 @@ import (
 	"math/bits"
 	"slices"
 	"sort"
+	"sync"
 )
 
 // Hit is one lexical or hybrid result. Equal scores use indexing order.
@@ -107,14 +108,14 @@ func (i *Index[ID]) precomputedTermHits(query Query, iterator *queryIterator, k 
 		}
 		term = iterator.terms[0]
 	}
-	ranked, exists := field.topPostings[term]
+	postings, ranked, exists := field.rankedPostings(term)
 	if !exists {
 		return nil, false
 	}
 	count := min(k, len(ranked))
 	hits := make([]Hit[ID], count)
 	for position, postingIndex := range ranked[:count] {
-		entry := field.postings[term][postingIndex]
+		entry := postings[postingIndex]
 		hits[position] = Hit[ID]{ID: i.documents[entry.document].id, Score: entry.score}
 	}
 	return hits, true
@@ -362,7 +363,7 @@ func (q *queryIterator) setDisjunction(field *fieldData, terms []string) {
 	q.terms = terms
 	q.cursors = make([]postingCursor, len(terms))
 	for position, term := range terms {
-		q.cursors[position].postings = field.postings[term]
+		q.cursors[position].postings = field.scoredPostings(term)
 	}
 }
 
@@ -378,7 +379,7 @@ func (i *Index[ID]) compile(query Query) (*queryIterator, error) {
 		if field.kind != TextKind && field.kind != KeywordKind {
 			return nil, fmt.Errorf("%w: Term requires text or keyword field %q", ErrInvalidQuery, query.field)
 		}
-		postings := field.postings[query.text]
+		postings := field.scoredPostings(query.text)
 		result.cursors = []postingCursor{{postings: postings}}
 	case matchQuery:
 		field := i.fields[query.field]
@@ -943,22 +944,69 @@ func inverseDocumentFrequency(documents, documentFrequency int) float64 {
 
 const precomputedTopK = 10
 
+type postingScoreCache struct {
+	mu      sync.Mutex
+	k1      float64
+	b       float64
+	entries map[string]cachedPostingScores
+}
+
+type cachedPostingScores struct {
+	postings []posting
+	ranked   []int
+}
+
+func (f *fieldData) scoredPostings(term string) []posting {
+	if f.scoreCache == nil {
+		return f.postings[term]
+	}
+	return f.cachedScores(term).postings
+}
+
+func (f *fieldData) rankedPostings(term string) ([]posting, []int, bool) {
+	if f.scoreCache == nil {
+		ranked, exists := f.topPostings[term]
+		return f.postings[term], ranked, exists
+	}
+	entry := f.cachedScores(term)
+	return entry.postings, entry.ranked, len(entry.postings) != 0
+}
+
+func (f *fieldData) cachedScores(term string) cachedPostingScores {
+	cache := f.scoreCache
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if entry, exists := cache.entries[term]; exists {
+		return entry
+	}
+	postings := slices.Clone(f.postings[term])
+	ranked := f.scorePostings(postings, cache.k1, cache.b)
+	entry := cachedPostingScores{postings: postings, ranked: ranked}
+	cache.entries[term] = entry
+	return entry
+}
+
 func (f *fieldData) precomputeScores(k1, b float64) {
+	f.scoreCache = nil
 	if f.postings != nil {
 		f.topPostings = make(map[string][]int, len(f.postings))
 	}
 	for term, postings := range f.postings {
-		idf := inverseDocumentFrequency(f.docCount, len(postings))
-		for position := range postings {
-			entry := &postings[position]
-			normalization := 1 - b
-			if f.averageLen != 0 {
-				normalization += b * float64(f.lengths[entry.document]) / f.averageLen
-			}
-			entry.score = f.boost * idf * float64(entry.frequency) * (k1 + 1) / (float64(entry.frequency) + k1*normalization)
-		}
-		f.topPostings[term] = topPostingIndexes(postings, precomputedTopK)
+		f.topPostings[term] = f.scorePostings(postings, k1, b)
 	}
+}
+
+func (f *fieldData) scorePostings(postings []posting, k1, b float64) []int {
+	idf := inverseDocumentFrequency(f.docCount, len(postings))
+	for position := range postings {
+		entry := &postings[position]
+		normalization := 1 - b
+		if f.averageLen != 0 {
+			normalization += b * float64(f.lengths[entry.document]) / f.averageLen
+		}
+		entry.score = f.boost * idf * float64(entry.frequency) * (k1 + 1) / (float64(entry.frequency) + k1*normalization)
+	}
+	return topPostingIndexes(postings, precomputedTopK)
 }
 
 func betterPosting(a, b posting) bool {
@@ -1047,7 +1095,7 @@ func (i *Index[ID]) explain(document int, query Query) (Explanation[ID], error) 
 		}
 		for _, term := range terms {
 			entry := TermExplanation{Field: query.field, Term: term, Boost: field.boost}
-			postings := field.postings[term]
+			postings := field.scoredPostings(term)
 			entry.DocumentFrequency = len(postings)
 			posting := findPosting(postings, document)
 			entry.TermFrequency = posting.frequency

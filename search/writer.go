@@ -108,30 +108,33 @@ type writerDocument[ID comparable] struct {
 // Commit, and Searcher.Refresh synchronize internally. Mutations are immediately
 // WAL-written in durable mode but only Commit makes them durable and recoverable.
 type Writer[ID comparable] struct {
-	mu          sync.RWMutex
-	config      Config
-	ids         IDCodec[ID]
-	directory   string
-	documents   map[ID]writerDocument[ID]
-	base        *Index[ID]
-	pending     []Document[ID]
-	deleted     map[ID]struct{}
-	kinds       map[string]FieldKind
-	sequence    uint64
-	walBase     uint64
-	order       uint64
-	wal         *os.File
-	lock        *os.File
-	closed      bool
-	walFailed   bool
-	syncMode    SyncMode
-	maxPending  int
-	maxWALBytes int64
-	walBytes    int64
-	retainWAL   bool
-	mergeStop   chan struct{}
-	mergeErr    error
-	onEvent     func(Event)
+	mu             sync.RWMutex
+	config         Config
+	ids            IDCodec[ID]
+	directory      string
+	documents      map[ID]writerDocument[ID]
+	base           *Index[ID]
+	pending        []Document[ID]
+	deleted        map[ID]struct{}
+	kinds          map[string]FieldKind
+	sequence       uint64
+	walBase        uint64
+	order          uint64
+	wal            *os.File
+	lock           *os.File
+	closed         bool
+	walFailed      bool
+	syncMode       SyncMode
+	maxPending     int
+	maxWALBytes    int64
+	walBytes       int64
+	retainWAL      bool
+	mergeStop      chan struct{}
+	mergeErr       error
+	onEvent        func(Event)
+	snapshotIndex  []byte
+	snapshotBytes  int
+	snapshotGraphs snapshotGraphCache
 }
 
 // NewWriter opens an in-memory or durable writer. Create discards existing index
@@ -141,11 +144,15 @@ func NewWriter[ID comparable](config WriterConfig[ID]) (*Writer[ID], error) {
 	if config.Config.K1 == 0 && config.Config.B == 0 && config.Config.Fields == nil && config.Config.MaxExpansions == 0 {
 		config.Config = DefaultConfig()
 	}
+	if config.Config.MaxExpansions == 0 {
+		config.Config.MaxExpansions = 1024
+	}
 	writer := &Writer[ID]{
 		config: config.Config, ids: config.IDs, directory: config.Directory,
 		documents: make(map[ID]writerDocument[ID]), deleted: make(map[ID]struct{}), kinds: make(map[string]FieldKind),
 		syncMode: config.SyncMode, maxPending: config.MaxPendingDocuments,
 		maxWALBytes: config.MaxWALBytes, retainWAL: config.RetainWAL, onEvent: config.OnEvent,
+		snapshotGraphs: make(snapshotGraphCache),
 	}
 	if config.SyncMode > SyncNone || config.MaxPendingDocuments < 0 || config.MaxWALBytes < 0 {
 		return nil, fmt.Errorf("%w: invalid writer limits or sync mode", ErrInvalidConfig)
@@ -217,9 +224,18 @@ func NewWriter[ID comparable](config WriterConfig[ID]) (*Writer[ID], error) {
 			return nil, err
 		}
 	}
-	writer.base, err = New(writer.documentsInOrder(), writer.config)
-	if err != nil {
+	documents := writer.documentsInOrder()
+	if _, err := New[ID](nil, writer.config); err != nil {
 		return nil, err
+	}
+	if len(writer.snapshotIndex) != 0 {
+		writer.base, _ = decodeSearchIndex(documents, writer.config, writer.snapshotIndex)
+	}
+	if writer.base == nil {
+		writer.base, err = New(documents, writer.config)
+		if err != nil {
+			return nil, err
+		}
 	}
 	ok = true
 	return writer, nil

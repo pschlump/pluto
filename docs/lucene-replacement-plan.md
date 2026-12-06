@@ -155,9 +155,11 @@ M2 completion adds incremental segment merging without reanalysis, live-document
 filtering and vector map composition, synchronous and interval-based compaction,
 atomic batches, delete-by-query, commit/write/no-sync policies, safe WAL rotation
 with optional retention, pending/WAL limits, and resource statistics. Refresh only
-analyzes pending documents. Commit still writes a full snapshot by design; mmap and
-future format migrations remain optional work rather than gaps in the current
-version-1 contract.
+analyzes pending documents; append-only refresh reuses unchanged postings and graph
+mappings with incremental dictionaries and lazy per-term rescoring. Snapshot format
+2 persists lexical/numeric data and HNSW topology for direct indexed reopen, with
+version-1 source fallback; spatial fields still rebuild. Commit still writes a full
+snapshot by design; mmap remains optional.
 
 Exit gate: crash/fault injection, interrupted commit, concurrent refresh, update/
 delete, merge, reopen, and corruption suites pass; durability and visibility are
@@ -233,13 +235,13 @@ parser/analysis/wildcard/snapshot fuzz targets, short real fuzz runs, and 32-bit
 big-endian cross-compilation. Repair discards only uncommitted trailing data and
 writes a fresh checksummed snapshot before WAL rotation.
 
-Still open within M5: large public relevance corpora/query logs, automated parity
-matrix generation, long-running soak campaigns, measured local allocation/RSS budgets,
-optional 32-bit and big-endian runtime checks, and a formal semantic-versioning/
-migration policy. `docs/search-hardening-evidence.md` lists each acceptance contract,
-the interruption-safe battery-aware soak design, and the formal-proof handoff. CI is
-not required for the current development process; cross-compilation is not presented
-as runtime evidence.
+Still open within M5: larger public relevance corpora/query logs, automated parity
+matrix generation, an actual long-running soak campaign, optional 32-bit and big-endian
+runtime checks, and a formal semantic-versioning/migration policy. The initial pinned
+NFCorpus relevance runner, tested resumable battery-aware soak runner, process RSS
+measurements, and opt-in laptop regression budgets are implemented. `docs/search-hardening-evidence.md`
+lists results and acceptance contracts. CI is not required; cross-compilation is not
+presented as runtime evidence.
 
 ### M6: dedicated performance phase (4–8 weeks, then every release)
 
@@ -351,6 +353,18 @@ cold-open tests, and does not add mmap or matched-recall evidence. These results
 make incremental persisted-index loading, commit serialization, and refresh/merge
 contention the next profiling targets. Full contracts, ranges, and query tails are
 in `benchmarks/lucene/README.md`.
+
+The lifecycle optimization pass adds append-only snapshot reuse, lazy per-term BM25
+scores, incremental dictionaries, version-2 indexed snapshots, HNSW topology restore,
+preallocated/direct snapshot writes, and unchanged-graph encoding caches. The final
+three-trial run measured concurrent add+refresh at 462.5/309.0 microseconds (previously
+6,410 microseconds for Go), durable refresh at 0.306/3.379 ms, and cold open at
+12.427/16.176 ms (previously 200.1). Commit remains slower at 30.895/18.165 ms but
+its focused benchmark allocations fell from 49.7 to 13.9 MiB. Exact recall-1.0 vector
+latency/tails were 99.0/139.7 microseconds mean and 104.4/150.5 at p95. Post-
+construction query-workload RSS was 120.5/153.8 MiB. These remain fixture-specific,
+non-mmap results. Pinned NFCorpus relevance, the tested resumable soak runner, and
+opt-in laptop budgets are documented in `docs/search-hardening-evidence.md`.
 
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful
