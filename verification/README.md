@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–5; 24 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–6; 26 verified packages).
 
 ## Isolation contract
 
@@ -33,12 +33,12 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`), CLI drivers, and Go differential tests |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 19 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`) |
-| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll`, plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 24 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`; Phase 6: `binomial_queue`, `fib_heap`), CLI drivers, and Go differential tests |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 21 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`, `binomial_queue`, `fib_heap`) |
+| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (whole-container, Phases 1–3), plus the pointer-ownership proof of `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6 — the internals only; the algorithm is proved by the Dafny model), plus Go-subset probes (`generics_spike/`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 26 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
 | `regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`, `phase5-report.md`) |
+| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`, `phase5-report.md`, `phase6-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -48,11 +48,11 @@ From this directory (`verification/`):
 ```sh
 make doctor       # check local toolchain pins
 make manifests    # verify SHA-256 source hashes & zero escape hatches
-make regressions  # run Phase 1 edge-case regressions & sll differential test
-make dafny        # verify all 6 Dafny files with pinned Z3 4.16.0
+make regressions  # run every phase's edge-case regressions & the Gobra differential tests
+make dafny        # verify all 29 Dafny files with pinned Z3 4.16.0
 make dafny-diff   # run Go differential tests against compiled Dafny models
-make go2lean      # compile, generate specs, and run search on all 4 packages
-make gobra        # verify common.gobra, comparator probe, and sll.gobra
+make go2lean      # compile, generate specs, and run search on all 21 packages
+make gobra        # verify common.gobra, the comparator probe, and 6 package proofs
 make all          # run all of the above
 ```
 
@@ -64,7 +64,11 @@ a defect in production code, also added to the package's own `*_test.go`).
 A counterexample that does *not* reproduce on the real Go code is recorded in
 the package manifest under `known_spurious_counterexamples` together with the
 evidence, so that a model gap is never mistaken for either a defect or a clean
-run; `manifest_test.go` carries that field through.
+run; `manifest_test.go` carries that field through. A third kind exists: a
+counterexample that DOES reproduce on real Go but betrays a wrong assumption
+in the verification harness itself (a wrapper's oracle), not a defect in the
+library. Then the harness is fixed and the witness is pinned as a regression of
+the library's true behaviour (`TestFibHeapGo2leanWrapperWitness`, Phase 6).
 Changing a verified production source file invalidates its SHA-256 in
 `verification/manifests/<pkg>.json`; re-verify all routes for that package and
 update its manifest before merging.

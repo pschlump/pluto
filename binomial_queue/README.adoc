@@ -161,3 +161,58 @@ queue's comparison function; merging a queue into itself is a no-op.
 
 A `BinomialQueue` is not safe for concurrent use.  Guard it with your
 own mutex if it is shared between goroutines.
+
+== Formal Verification
+
+`binomial_queue` is formally verified in Phase 6
+(link:../verification/manifests/binomial_queue.json[`verification/manifests/binomial_queue.json`],
+link:../verification/results/phase6-report.md[`verification/results/phase6-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/binomial_queue.dfy[`verification/dafny/binomial_queue.dfy`]
+  (267/267 verified) proves for every operation that each tree in the forest
+  is a true binomial tree (child _i_ has degree _i_, and the root is `<=`
+  every element below it), that a degree-_k_ tree has exactly 2^_k_ nodes — so
+  `Length` is the binary counter `Σ 2^degree` over the forest — that the
+  forest's degrees stay strictly increasing, that `mergeForest` is binary
+  addition with tree linking as the carry and preserves the exact multiset of
+  elements, that `Insert` is a one-node merge, that `DeleteMin` detaches a
+  minimum root and merges its children back, that `Merge` absorbs the other
+  queue and leaves it empty, that `FindMin`/`DeleteMin` return a minimum of
+  all elements, and that every operation terminates.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase6_diff_test.go[`TestBinomialQueueDifferentialAgainstDafny`]
+  drives both through the same randomized `Insert`/`Merge`/`DeleteMin`/`FindMin`/`Truncate`
+  traces and compares every observable — including `Slice()`'s internal
+  forest order, so the link order and the carry propagation of the merge must
+  agree exactly.
+* *Pointer ownership (`Gobra v26.09` + pinned `Z3 4.16.0`, non-generic `int` specialization):*
+  link:../verification/gobra/binomial_queue/binomial_queue.gobra[`verification/gobra/binomial_queue/binomial_queue.gobra`]
+  proves the side a functional model cannot express: a node owns itself and
+  every node below it through its children slice, with no child nil and the
+  children pairwise distinct; two owned trees can never share a root; and
+  `link` — the carry of the merge — transfers the loser tree into the winner's
+  ownership through a possibly reallocating `append`, leaving the smaller root
+  as the parent with the loser as its newest child.  `minRoot` (the body of
+  `FindMin`) scans only owned cells and returns a smallest root.  A client
+  `linkFresh` composes the contracts, showing they are satisfiable.
+  link:../verification/gobra/binomial_queue/diff_test.go[`TestBinomialQueueGobraDifferentialAgainstPluto`]
+  runs the Go erasure of that file against `BinomialQueue[int]`.
+  This route covers `link`, `newNode` and `minRoot` only: `mergeForest`,
+  `Insert`, `DeleteMin` and `Merge` are proved by the Dafny model, not in
+  Gobra.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/binomial_queue_int/binomial_queue_int.go[`verification/go2lean/binomial_queue_int/`]
+  checks `DrainSorted`, `MergeDrain` and `MergeEmptiesOther` directly on
+  `BinomialQueue[int]`: 9/9 properties hold with no counterexample
+  (`DrainSorted` on 2,000 random trials and 9,724 exhaustive inputs; the two
+  two-slice properties on 2,000 random trials each, their exhaustive domains
+  being too large).  This is search evidence, not a proof.
+* *Scope & assumptions:* covers the `int` specialization over natural ordering;
+  a caller-supplied comparison function (including a reversed one) is not
+  modeled.  The three documented panics and nil/zero-value tolerance are pinned
+  by regression tests, not by a proof.  `Clone`, `Equal`, `Slice`, `String`,
+  `All`/`Backward`, JSON and `Dump` are SHA-256 pinned in the manifest but
+  outside every proof route, and no complexity claims are proved.  Rerun via
+  `make -C verification dafny dafny-diff go2lean gobra manifests`.

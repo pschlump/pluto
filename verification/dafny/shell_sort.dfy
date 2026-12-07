@@ -56,7 +56,16 @@ module ShellSortModel {
   }
 
   // Single gapped insertion pass for gap h.
-  method HSortPass(data: array<int>, h: int)
+  //
+  // The split attribute is load-bearing for reproducibility, not for the
+  // theorem.  Verified as one program point per assertion, this method was
+  // the one fragile obligation in the suite: its Z3 time swung from 4s to
+  // 26s between otherwise identical runs, and it exceeded the 30s default
+  // limit on a host that was merely busy with unrelated processes (observed
+  // 2026-12-07).  With the finer split every piece is trivial (about 1s for
+  // the whole file, stable across runs).  Same requires, ensures, invariants
+  // and body; only the verification-condition granularity changes.
+  method {:vcs_split_on_every_assert} HSortPass(data: array<int>, h: int)
     requires 1 <= h < data.Length
     modifies data
     ensures HSortedInt(data[..], h)

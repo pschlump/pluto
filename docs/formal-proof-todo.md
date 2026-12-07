@@ -1,22 +1,22 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–5 complete (`verification/results/phase5-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 24 core
+Status: Phases 0–6 complete (`verification/results/phase6-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 26 core
 packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
 `queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`, `dll`, `quicklist`,
 `stream`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`,
 `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`,
-`index_pq`) carry machine-readable proof manifests verified with zero escape
-hatches. Two go2lean model limitations (`multiway_merge` stability via
+`index_pq`, `binomial_queue`, `fib_heap`) carry machine-readable proof manifests
+verified with zero escape hatches. Two go2lean model limitations (`multiway_merge` stability via
 unmodeled `index_pq.compare` closure; `min_max_pq` `trickleDown` via unmodeled
 `bestDescendant` mutating-local closure) are recorded as shown-spurious model
 artefacts, never counted as passes — see `verification/manifests/multiway_merge.json`
-and `verification/manifests/min_max_pq.json`. Phase 6 is in progress on
+and `verification/manifests/min_max_pq.json`. Phase 6 was developed on
 `wip/glm-phase-06-mergeable-heaps`. The P0–P2 feature releases add 17 packages
 requiring proof work; they are appended as Phases 43–51 below and remain
 unverified until they independently pass the phase gate.
 
-Date: 2026-12-05 (revised from 2026-12-04 and 2026-11-22)
+Date: 2026-12-07 (revised from 2026-12-05, 2026-12-04 and 2026-11-22)
 
 ## 1. Executive summary
 
@@ -599,12 +599,27 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     unconditionally; recorded as spurious/uninformative, never counted as
     passes. See `verification/results/phase5-report.md`.
 
-- [ ] **Phase 6 (`verify/phase-06-mergeable-heaps`)** — 2 packages (~1,390 LOC):
+- [x] **Phase 6 (`verify/phase-06-mergeable-heaps`, complete 2026-12-07;
+  developed on `wip/glm-phase-06-mergeable-heaps`)** — 2 packages (~1,390 LOC):
   `binomial_queue`, `fib_heap`.
-  - *Routes:* Dafny algorithmic models + Gobra pointer ownership.
-  - *Properties:* binomial-forest binary-addition merge & heap order; Fibonacci
-    heap circular doubly linked roots/children, cascading cuts, mark/degree
-    invariants, inverse index map, multiset refinement.
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) algorithmic models; Gobra `v26.09`
+    pointer ownership for `binomial_queue`; `go2lean v0.1.3`.
+  - *Results:* Dafny 0 errors for both — `binomial_queue.dfy` 267/267 (4.3s:
+    true binomial trees, 2^k nodes per degree-k tree, `Length` as the binary
+    counter, merge as binary addition with carry), `fib_heap.dfy` 2,075/2,075
+    (31s: heap order and index distinctness, cut + cascading cuts, consolidate,
+    extract, exact index→value refinement), `phase6_driver.dfy` 8/8; 2 Go
+    differential tests pass bit-for-bit, including which index wins a tie.
+    Gobra `binomial_queue.gobra` 0 errors for `link`/`newNode`/`minRoot` and
+    the distinctness lemmas — quantified ownership through the children slice
+    (13 of 15 mutants killed; the 2 survivors are explained, not passes).
+    go2lean holds for both wrappers (9/9 each, 0 counterexamples); the one
+    counterexample it found mid-phase was real for the wrapper's own wrong
+    assumption, not for the library. The first full run exposed fragile proof
+    obligations in `shell_sort.dfy` and `fib_heap.dfy`; both were fixed at the
+    root (§3.9–3.10 of the report). `string_sort.dfy` and `quick_sort.dfy`
+    remain within 6s of the time limit (§7.6). See
+    `verification/results/phase6-report.md`.
 
 - [ ] **Phase 7 (`verify/phase-07-arrays-ranges-and-fenwick`)** — 7 packages (~2,930 LOC):
   `binary_search_st`, `ranges`, `range_set`, `range_map`, `fenwick_tree`,
@@ -1064,6 +1079,23 @@ SHA-256 checks in `verification/manifests/manifest_test.go`). A failed proof
 cannot be resolved by weakening the contract without reviewer approval. Pin
 verifier releases in `verification/tools.versions` and schedule explicit upgrade
 windows; do not mix proof migration with feature work.
+
+**Verification cost is part of the gate.** A proof that is correct but needs
+29s of solver time against a 30s limit fails whenever the host is busy, and
+the failure looks like a broken proof. The Phase 6 gate run hit this twice and
+both obligations were fixed at the root (§3.9–3.10 of
+`verification/results/phase6-report.md`). Two obligations in Phase 4 files are
+still close to the limit and are the next maintenance item:
+`string_sort.dfy` (`MSDBucketsLoop` 24.2s, `MSDSortRange` 21.8s) and
+`quick_sort.dfy` (`Sort3Way` 14.6s); every other file's slowest check is at
+most 7.9s. When a proof times out, measure before touching the limit:
+`dafny verify --solver-path <z3> --verification-time-limit 120 --log-format csv <file>`
+and take the maximum `TestResult.Duration`. The fixes that worked were
+structural — state loop invariants as single equalities rather than equations
+over unions, split a long method where its own postconditions are proved, and
+give a heavy tail its own small method. Adding hints inside a large context
+made things slower. A deterministic `--resource-limit` in place of the
+wall-clock limit is worth evaluating so that host load stops mattering.
 
 ## 8. Sedgewick/algs4 audit found in this repository
 

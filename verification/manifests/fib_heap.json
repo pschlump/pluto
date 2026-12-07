@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "package": "fib_heap",
+  "phase": 6,
+  "status": "verified_phase6",
+  "updated": "2026-12-07",
+  "source_files": [
+    {
+      "path": "fib_heap/fib_heap.go",
+      "sha256": "099e5dd1415f29ff48009e32a819adcfcd815ab8dbcf7aa413e31efbc2082db1"
+    },
+    {
+      "path": "fib_heap/capabilities.go",
+      "sha256": "392f4b862c0ffb37b14729feb72bab21a7409afef2c14bea1f66464abb78000b"
+    }
+  ],
+  "covered_symbols": [
+    "NewIndexFibonacciPQ",
+    "NewIndexFibonacciPQFunc",
+    "Insert",
+    "Change",
+    "changeNode",
+    "DecreaseKey",
+    "Delete",
+    "Contains",
+    "Value",
+    "Peek",
+    "Pop",
+    "Len",
+    "IsEmpty",
+    "Truncate",
+    "All",
+    "insertNode",
+    "addNode",
+    "cut",
+    "cascadingCut",
+    "link",
+    "consolidate",
+    "extract",
+    "nodeAt"
+  ],
+  "properties": [
+    "heap_ordered_trees_with_all_indices_pairwise_distinct",
+    "roots_unmarked",
+    "min_pointer_is_a_true_minimum",
+    "Len_equals_the_node_count",
+    "every_index_in_0_to_n_minus_1",
+    "lazy_Insert_and_duplicate_index_goes_through_changeNode",
+    "decrease_key_keeps_or_cuts_the_node_with_cascading_cuts_up_the_ancestor_chain",
+    "consolidate_links_equal_degree_roots_until_every_degree_occurs_once",
+    "extract_removes_a_node_from_any_position_and_promotes_its_children",
+    "exact_index_to_value_map_refinement_for_every_operation",
+    "out_of_range_and_absent_indices_report_false_and_change_nothing",
+    "All_drains_a_private_snapshot_in_non_decreasing_value_order",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/fib_heap.dfy"
+      ],
+      "differential_test": "verification/dafny/phase6_diff_test.go#TestFibHeapDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/fib_heap_int/fib_heap_int.go"
+      ],
+      "translation_status": "IndexFibonacciPQ[int].Insert partial: its q.cmp == nil guard is a nil comparison on a value of unknown nil-ness (havoc). Change, DecreaseKey, Delete, Contains, Value, Peek, Pop, Len, insertNode, addNode, cut, cascadingCut, link, consolidate, extract, changeNode, nodeAt and both constructors translate complete.",
+      "bounds": "9/9 properties hold, 0 counterexamples. DecreaseDrain: 2000 random trials + 14425 exhaustive inputs, 19/24 mutants killed. DeleteDrain: 2000 random + 14425 exhaustive, 23/24 mutants killed. DrainSorted: 2000 random + 14425 exhaustive, 4/5 mutants killed. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "int value specialization over natural ordering; a caller-supplied comparison function is not modeled",
+    "NewIndexFibonacciPQFunc(n, nil), n < 1, and Insert/Change on a nil or zero-value queue panic by contract; nil/zero-value tolerance is not modeled",
+    "the model represents each circular doubly-linked ring as the sequence of trees in right-pointer order starting at the pointer; parent pointers and left/right pointer consistency are held by construction of the tree datatype, not proved about Go pointers",
+    "the amortized complexity bounds are NOT proved: they rest on the Fibonacci size lemma, a history property of link times",
+    "Clone, Equal, Slice, String, StringFunc, the iter.Seq2 plumbing of All, and the Lock/Unlock no-ops are SHA-256 pinned but outside the proof",
+    "no _ts twin exists for this package (documented); the mutex-guarded alternative is index_pq_ts"
+  ],
+  "escape_hatches": []
+}

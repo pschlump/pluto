@@ -1715,6 +1715,63 @@ module FibHeapModel {
   {
   }
 
+  // Extending a prefix by its next root.
+  lemma FTakeNext(f: FForest, p: int)
+    requires 0 <= p < FLen(f)
+    ensures FTake(f, p + 1) == FAppend(FTake(f, p), FCons(FAt(f, p), FNil))
+    decreases f, p
+  {
+    match f
+      case FNil =>
+      case FCons(h, tl) =>
+        if p > 0 {
+          FTakeNext(tl, p - 1);
+        }
+  }
+
+  // The whole ring is its own prefix.
+  lemma FTakeAll(f: FForest)
+    ensures FTake(f, FLen(f)) == f
+    decreases f
+  {
+    match f
+      case FNil =>
+      case FCons(h, tl) => FTakeAll(tl);
+  }
+
+  // A prefix of a good ring shares no index with the root that follows it.
+  lemma PrefixDisjointHead(f: FForest, p: int)
+    requires GoodF(f) && 0 <= p < FLen(f)
+    ensures FIdx(FTake(f, p)) * Idx(FAt(f, p)) == {}
+  {
+    GoodFSplit(f, p);
+    FSkipCons(f, p);
+    assert FIdx(FSkip(f, p)) == Idx(FAt(f, p)) + FIdx(FSkip(f, p + 1));
+  }
+
+  // Content of a one-element extension, in the order PlaceRoot reports it.
+  lemma FIdxSnoc(f: FForest, t: FTree)
+    ensures FIdx(FAppend(f, FCons(t, FNil))) == FIdx(f) + Idx(t)
+  {
+    FAppendIdx(f, FCons(t, FNil));
+  }
+
+  lemma FItemsSnoc(f: FForest, t: FTree)
+    ensures FItems(FAppend(f, FCons(t, FNil))) == FItems(f) + Items(t)
+  {
+    FAppendItems(f, FCons(t, FNil));
+    ItemsKeys(t);
+    MapUnionComm(Items(t), map[]);
+    MapEmptyLeft(Items(t));
+  }
+
+  lemma FSizeSnoc(f: FForest, t: FTree)
+    ensures FSize(FAppend(f, FCons(t, FNil))) == FSize(f) + Size(t)
+  {
+    FAppendSize(f, FCons(t, FNil));
+    FLenNonNeg(f);
+  }
+
   // The degree table invariant: one unmarked, heap-ordered tree per degree,
   // pairwise disjoint, and mirrored exactly by the ghost forest `placed`.
   ghost predicate TableInv(table: map<int, FTree>, placed: FForest, top: int) {
@@ -1898,6 +1955,17 @@ module FibHeapModel {
 
   // Phase 1 of fib_heap.go:consolidate: file every root of the ring, in ring
   // order from the provisional minimum.
+  // Phase 1 of fib_heap.go:consolidate: file every root of the ring, in ring
+  // order from the provisional minimum.
+  //
+  // The loop invariant states `placed` as EQUAL to the prefix of the first i
+  // roots (`FTake(r0, i)`), not as a partition equation over index unions.
+  // A partition invariant (FIdx(placed) + FIdx(FSkip(r0, i)) == FIdx(r0), and
+  // likewise for items, sizes and disjointness) needs a union to be
+  // rearranged at every back edge, and that rearrangement set off quantifier
+  // instantiation in a context carrying TableInv: three of those checks took
+  // 22-27s each and crossed the 30s limit whenever the host was busy.  With a
+  // single equality the back edge is congruence plus one lemma call.
   method {:isolate_assertions} LinkPhase(r0: FForest)
     returns (table: map<int, FTree>, ghost placed: FForest, top: int)
     requires GoodF(r0) && Unmarked(r0)
@@ -1909,45 +1977,28 @@ module FibHeapModel {
     top := 0;
     var i := 0;
     FLenNonNeg(r0);
-    assert FItems(FNil) == map[] && FIdx(FNil) == {} && FSize(FNil) == 0;
-    assert FSkip(r0, 0) == r0;
-    assert FItems(FNil) + FItems(FSkip(r0, 0)) == FItems(r0);
     while i < FLen(r0)
       invariant 0 <= i <= FLen(r0)
       invariant TableInv(table, placed, top)
-      invariant FIdx(placed) + FIdx(FSkip(r0, i)) == FIdx(r0)
-      invariant FItems(placed) + FItems(FSkip(r0, i)) == FItems(r0)
-      invariant FSize(placed) + FSize(FSkip(r0, i)) == FSize(r0)
-      invariant FIdx(placed) * FIdx(FSkip(r0, i)) == {}
+      invariant FIdx(placed) == FIdx(FTake(r0, i))
+      invariant FItems(placed) == FItems(FTake(r0, i))
+      invariant FSize(placed) == FSize(FTake(r0, i))
       decreases FLen(r0) - i
     {
       FLenNonNeg(r0);
-      FSkipCons(r0, i);
       var r := FAt(r0, i);
-      var rem := FSkip(r0, i + 1);
-      var a := FTake(r0, i);
       GoodFSplit(r0, i);
-      FItemsKeys(rem);
-      assert FSkip(r0, i) == FCons(r, rem);
-      assert FIdx(a) * FIdx(FSkip(r0, i)) == {};
-      forall k | k in FIdx(placed)
-        ensures k in FIdx(a)
-      {
-        DisjointNotIn(FIdx(placed), FIdx(FSkip(r0, i)), k);
-      }
-      forall k | k in FIdx(a)
-        ensures k in FIdx(placed)
-      {
-        DisjointNotIn(FIdx(a), FIdx(FSkip(r0, i)), k);
-      }
-      assert FIdx(placed) == FIdx(a);
+      PrefixDisjointHead(r0, i);
+      ghost var pre := FTake(r0, i);
       assert FIdx(placed) * Idx(r) == {};
       table, placed, top := PlaceRoot(table, placed, top, r);
+      FTakeNext(r0, i);
+      FIdxSnoc(pre, r);
+      FItemsSnoc(pre, r);
+      FSizeSnoc(pre, r);
       i := i + 1;
     }
-    assert i == FLen(r0);
-    FLenSkip(r0, i);
-    FLenZero(FSkip(r0, i));
+    FTakeAll(r0);
   }
 
   // Moving one tree from one forest to another (disjoint from both) keeps
@@ -2288,17 +2339,79 @@ module FibHeapModel {
       roots := ring;
     }
 
+    // The last step of fib_heap.go:extract once the node is bare at position q
+    // of the ring P: unlink it, making its successor the pointer target, and
+    // report the resulting ring (empty when it was the only root).
+    //
+    // Extracted from UnlinkAt so that this reasoning has a small context.  At
+    // the end of the whole method its index-difference step was the slowest
+    // check of the file (12s on a quiet host, 18s on a busy one).
+    method {:isolate_assertions} UnlinkFromRing(P: FForest, q: int, k: int, v: int, ghost oldB: map<int, int>) returns (P2: FForest)
+      requires GoodF(P) && Unmarked(P)
+      requires 0 <= q < FLen(P) && FAt(P, q) == FTree(v, k, false, FNil)
+      requires oldB == FItems(P)
+      ensures FLen(P) == 1 ==> P2 == FNil
+      ensures FLen(P) > 1 ==> P2 == FAppend(FSkip(P, q + 1), FTake(P, q)) && P2 != FNil
+      ensures GoodF(P2) && Unmarked(P2)
+      ensures FItems(P2) == MapWithout(oldB, k)
+      ensures FIdx(P2) == FIdx(P) - {k}
+      ensures FSize(P2) == FSize(P) - 1
+    {
+      FItemsKeys(P);
+      GoodFSplit(P, q);
+      GoodFSplit(P, q);
+      var A := FTake(P, q);
+      var C := FSkip(P, q + 1);
+      FItemsKeys(A);
+      FItemsKeys(C);
+      assert FIdx(P) == FIdx(A) + {k} + FIdx(C);
+      assert FItems(P) == FItems(A) + (Map1(k, v) + FItems(C));
+      P2 := if FLen(P) == 1 then FNil else FAppend(C, A);
+      if FLen(P) == 1 {
+        FLenTake(P, q);
+        FLenSkip(P, q + 1);
+        FLenZero(A);
+        FLenZero(C);
+        MapEmptyLeft(Map1(k, v));
+        MapRemoveHead(k, v, map[]);
+        assert MapWithout(oldB, k) == map[];
+      } else {
+        FAppendIdx(C, A);
+        FAppendItems(C, A);
+        FAppendSize(C, A);
+        FAppendLen(C, A);
+        GoodFAppend(C, A);
+        UnmarkedAppend(C, A);
+        MapUnionComm(FItems(C), FItems(A));
+        MapRemoveMiddle(FItems(A), Map1(k, v), FItems(C), k);
+        MapRemoveHead(k, v, FItems(C));
+        MapEmptyLeft(FItems(C));
+        assert MapWithout(oldB, k) == FItems(A) + FItems(C) == FItems(P2);
+        assert FIdx(P2) == FIdx(P) - {k};
+        assert FSize(P2) == FSize(P) - 1;
+        assert P2 != FNil;
+      }
+      if FLen(P) == 1 {
+        FItemsKeys(P2);
+        assert FItems(P2) == map[] && FIdx(P2) == {} && FSize(P2) == 0;
+        assert FIdx(P) == {k} && FSize(P) == 1;
+      }
+    }
+
     // Mirrors fib_heap.go:extract — remove the node holding index k wherever
     // it is: a child is cut to the root list (with cascading cuts), its
     // children are promoted, the node is unlinked and its successor becomes
     // the provisional minimum, then the roots are consolidated.
-    method {:isolate_assertions} ExtractAt(k: int) returns (v: int)
+    method {:isolate_assertions} UnlinkAt(k: int) returns (v: int)
       requires Valid() && k in Bindings().Keys
       modifies this
-      ensures Valid() && v == old(Bindings())[k]
+      ensures v == old(Bindings())[k]
       ensures Bindings() == MapWithout(old(Bindings()), k)
       ensures FIdx(roots) == old(FIdx(roots)) - {k}
-      ensures length == old(length) - 1 && DistinctDegrees(roots)
+      ensures length == old(length) - 1
+      ensures GoodF(roots) && Unmarked(roots)
+      ensures length == FSize(roots)
+      ensures forall j :: j in FIdx(roots) ==> 0 <= j < n
     {
       FItemsKeys(roots);
       FFindBounds(roots, k);
@@ -2444,40 +2557,22 @@ module FibHeapModel {
       assert GoodF(P) && Unmarked(P);
       assert FIdx(P) == FIdx(oldRoots) && FItems(P) == oldB && FSize(P) == FSize(oldRoots);
       assert FAt(P, q) == bare && q < FLen(P) && P != FNil;
-      GoodFSplit(P, q);
-      var A := FTake(P, q);
-      var C := FSkip(P, q + 1);
-      FItemsKeys(A);
-      FItemsKeys(C);
-      assert FIdx(P) == FIdx(A) + {k} + FIdx(C);
-      assert FItems(P) == FItems(A) + (Map1(k, v) + FItems(C));
-      var P2: FForest := if FLen(P) == 1 then FNil else FAppend(C, A);
-      if FLen(P) == 1 {
-        FLenTake(P, q);
-        FLenSkip(P, q + 1);
-        FLenZero(A);
-        FLenZero(C);
-        MapEmptyLeft(Map1(k, v));
-        MapRemoveHead(k, v, map[]);
-        assert MapWithout(oldB, k) == map[];
-      } else {
-        FAppendIdx(C, A);
-        FAppendItems(C, A);
-        FAppendSize(C, A);
-        FAppendLen(C, A);
-        GoodFAppend(C, A);
-        UnmarkedAppend(C, A);
-        MapUnionComm(FItems(C), FItems(A));
-        MapRemoveMiddle(FItems(A), Map1(k, v), FItems(C), k);
-        MapRemoveHead(k, v, FItems(C));
-        MapEmptyLeft(FItems(C));
-        assert MapWithout(oldB, k) == FItems(A) + FItems(C) == FItems(P2);
-        assert FIdx(P2) == FIdx(P) - {k};
-        assert FSize(P2) == FSize(P) - 1;
-        assert P2 != FNil;
-      }
+      var P2 := UnlinkFromRing(P, q, k, v, oldB);
       roots := P2;
       length := length - 1;
+    }
+
+    // Mirrors fib_heap.go:extract as a whole: unlink the node, then
+    // consolidate the roots (exactly when any are left).
+    method {:isolate_assertions} ExtractAt(k: int) returns (v: int)
+      requires Valid() && k in Bindings().Keys
+      modifies this
+      ensures Valid() && v == old(Bindings())[k]
+      ensures Bindings() == MapWithout(old(Bindings()), k)
+      ensures FIdx(roots) == old(FIdx(roots)) - {k}
+      ensures length == old(length) - 1 && DistinctDegrees(roots)
+    {
+      v := UnlinkAt(k);
       if roots != FNil {
         Consolidate();
       }

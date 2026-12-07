@@ -15,7 +15,12 @@
 //     childrenDistinct);
 //   - link() — the carry of the merge's binary addition — transfers the loser
 //     tree INTO the winner's ownership through a (possibly reallocating)
-//     append, and leaves exactly one top-level tree.
+//     append, and leaves exactly one top-level tree;
+//   - minRoot() — FindMin/Peek and DeleteMin's first step — scans the root
+//     slice and returns the index of a smallest root, touching only owned
+//     cells;
+//   - linkFresh() is a client that composes the contracts without any helper
+//     assumption, which shows they are satisfiable (the proof is not vacuous).
 //
 // Ownership discipline.  BTree(r) holds 3/4 of r.value and 1/2 of r.children
 // and of every child cell; the caller holds the rest and lists it explicitly
@@ -63,8 +68,8 @@ requires BTree(x) && BTree(y) && acc(&y.value, 1/4)
 requires acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2))
 requires 0 <= i && i < len(x.children)
 ensures BTree(x) && BTree(y) && acc(&y.value, 1/4)
-ensures x.value == old(x.value) && y.value == old(y.value)
 ensures acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2)) && 0 <= i && i < len(x.children) && x.children[i] != y
+ensures x.value == old(x.value) && y.value == old(y.value)
 ensures len(x.children) == old(len(x.children)) &&
 	(forall i int :: 0 <= i && i < len(x.children) ==> x.children[i] == old(x.children[i]))
 decreases
@@ -80,9 +85,9 @@ requires BTree(x) && BTree(y) && acc(&y.value, 1/4)
 requires acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2))
 requires 0 <= n && n <= len(x.children)
 ensures BTree(x) && BTree(y) && acc(&y.value, 1/4)
-ensures x.value == old(x.value) && y.value == old(y.value)
 ensures acc(&x.value, 1/4) && acc(&x.children, 1/2) && (forall i int :: 0 <= i && i < len(x.children) ==> acc(&x.children[i], 1/2)) && n <= len(x.children) &&
 	(forall i int :: 0 <= i && i < n ==> x.children[i] != y)
+ensures x.value == old(x.value) && y.value == old(y.value)
 ensures len(x.children) == old(len(x.children)) &&
 	(forall i int :: 0 <= i && i < len(x.children) ==> x.children[i] == old(x.children[i]))
 decreases n
@@ -132,4 +137,51 @@ func link(x, y *bqNode) (res *bqNode) {
 	y.children = append(perm(1), y.children, x)
 	fold BTree(y)
 	return y
+}
+
+// binomial_queue.go:minRoot — the index of the tree with the smallest root
+// value; it is the body of FindMin/Peek and of DeleteMin's first step.  The
+// root slice is described by its permissions directly (not by a named
+// predicate), so the loop invariant can read every root value: the caller
+// half-owns every cell, every root is an owned tree with the caller holding
+// a public share of its value, and the roots are pairwise distinct.
+requires 1 <= len(ts)
+requires forall i int :: 0 <= i && i < len(ts) ==>
+	acc(&ts[i], 1/2) && acc(&ts[i].value, 1/4) && ts[i] != nil && BTree(ts[i])
+requires forall i, j int :: 0 <= i && i < len(ts) && 0 <= j && j < len(ts) && i != j ==> ts[i] != ts[j]
+ensures 0 <= res && res < len(ts)
+ensures forall i int :: 0 <= i && i < len(ts) ==>
+	acc(&ts[i], 1/2) && acc(&ts[i].value, 1/4) && ts[i] != nil && BTree(ts[i])
+ensures forall k int :: 0 <= k && k < len(ts) ==> ts[res].value <= ts[k].value
+decreases
+func minRoot(ts []*bqNode) (res int) {
+	mi := 0
+	i := 1
+
+	invariant forall q int :: 0 <= q && q < len(ts) ==>
+		acc(&ts[q], 1/2) && acc(&ts[q].value, 1/4) && ts[q] != nil && BTree(ts[q])
+	invariant 0 <= mi && mi < i && i <= len(ts)
+	invariant forall k int :: 0 <= k && k < i ==> ts[mi].value <= ts[k].value
+	decreases len(ts) - i
+	for i < len(ts) {
+		if ts[i].value < ts[mi].value {
+			mi = i
+		}
+		i++
+	}
+	return mi
+}
+
+// A client: two fresh single-node trees are linked; the smaller value wins
+// and owns the other tree as its only child.  This composes newNode and link
+// from their contracts alone, so it also shows those contracts are
+// satisfiable — the proof is not vacuous.
+ensures res != nil && BTree(res)
+ensures acc(&res.value, 1/4) && acc(&res.children, 1/2) && (forall i int :: 0 <= i && i < len(res.children) ==> acc(&res.children[i], 1/2))
+ensures res.value == (a <= b ? a : b) && len(res.children) == 1
+decreases
+func linkFresh(a int, b int) (res *bqNode) {
+	x := newNode(a)
+	y := newNode(b)
+	return link(x, y)
 }

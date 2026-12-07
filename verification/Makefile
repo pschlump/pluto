@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–5).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–6).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/
+	go test -v -count=1 . ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -59,6 +59,9 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/min_max_pq.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/index_pq.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase5_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/binomial_queue.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/fib_heap.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase6_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -69,7 +72,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 quick_sort_int heap_sort_int multiway_merge_int \
                 string_sort_int ordering_int \
                 priority_queue_int multiway_pq_int stable_pq_int \
-                min_max_pq_int index_pq_int
+                min_max_pq_int index_pq_int \
+                binomial_queue_int fib_heap_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \
@@ -88,6 +92,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/queue_dll/queue_dll.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dqueue/dqueue.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dll/dll.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/binomial_queue/binomial_queue.gobra
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

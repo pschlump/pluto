@@ -17,9 +17,11 @@ import (
 	"testing"
 
 	"github.com/pschlump/pluto/bag"
+	"github.com/pschlump/pluto/binomial_queue"
 	"github.com/pschlump/pluto/dll"
 	"github.com/pschlump/pluto/dqueue"
 	"github.com/pschlump/pluto/evicting_queue"
+	"github.com/pschlump/pluto/fib_heap"
 	"github.com/pschlump/pluto/heap"
 	"github.com/pschlump/pluto/heap_sort"
 	"github.com/pschlump/pluto/index_pq"
@@ -780,5 +782,279 @@ func TestMinMaxPQGo2leanWitnesses(t *testing.T) {
 		if !slices.Equal(gotB, wantB) {
 			t.Fatalf("witness %d BoundedKeepLeast3=%v, want %v", wi, gotB, wantB)
 		}
+	}
+}
+
+// TestPhase6MergeableHeapsRegressions pins Phase 6 boundary witnesses:
+//   - binomial_queue: Merge empties the absorbed queue and leaves it usable,
+//     self-merge and merging an empty queue are no-ops, the 3,1,2 forest
+//     shape, and the three-situation panic contract;
+//   - fib_heap: DecreaseKey refuses a non-decrease, Change in the increase
+//     direction, Delete of an interior node, ties, the non-destructive All,
+//     and the four-situation panic contract.
+func TestPhase6MergeableHeapsRegressions(t *testing.T) {
+	// binomial_queue: 3,1,2 inserts -> forest [B0:2, B1:(1 [3])] (package notes).
+	q := binomial_queue.NewBinomialQueue[int]()
+	for _, v := range []int{3, 1, 2} {
+		q.Insert(v)
+	}
+	if got := q.Slice(); !slices.Equal(got, []int{2, 1, 3}) {
+		t.Fatalf("binomial_queue 3,1,2 internal order: got %v, want [2 1 3]", got)
+	}
+
+	// Merge into an EMPTY receiver, then self-merge, then merge of an empty other.
+	main := binomial_queue.NewBinomialQueue[int]()
+	other := binomial_queue.NewBinomialQueue[int]()
+	for _, v := range []int{5, 5, 0} {
+		other.Insert(v)
+	}
+	before := other.Slice()
+	main.Merge(other)
+	if other.Len() != 0 || main.Len() != 3 || !slices.Equal(main.Slice(), before) {
+		t.Fatalf("Merge into empty: other.Len=%d main.Len=%d main=%v before=%v", other.Len(), main.Len(), main.Slice(), before)
+	}
+	other.Insert(7) // the absorbed queue is still usable
+	if other.Len() != 1 {
+		t.Fatalf("absorbed queue not reusable: Len=%d", other.Len())
+	}
+	selfBefore := main.Slice()
+	main.Merge(main) // self-merge is a documented no-op
+	if main.Len() != 3 || !slices.Equal(main.Slice(), selfBefore) {
+		t.Fatalf("self-merge changed the queue: Len=%d order=%v", main.Len(), main.Slice())
+	}
+	empty := binomial_queue.NewBinomialQueue[int]()
+	main.Merge(empty) // merging an empty queue is a no-op
+	if main.Len() != 3 || !slices.Equal(main.Slice(), selfBefore) {
+		t.Fatalf("merging an empty queue changed the queue: Len=%d order=%v", main.Len(), main.Slice())
+	}
+	main.Merge(other)
+	var drained []int
+	for {
+		v, ok := main.DeleteMin()
+		if !ok {
+			break
+		}
+		drained = append(drained, v)
+	}
+	if !slices.Equal(drained, []int{0, 5, 5, 7}) || main.Len() != 0 {
+		t.Fatalf("merged drain: got %v, want [0 5 5 7]", drained)
+	}
+
+	// binomial_queue panic contract: exactly three situations.
+	mustPanic(t, "NewBinomialQueueFunc(nil)", func() {
+		binomial_queue.NewBinomialQueueFunc[int](nil)
+	})
+	mustPanic(t, "Insert on a nil queue", func() {
+		var nilQ *binomial_queue.BinomialQueue[int]
+		nilQ.Insert(1)
+	})
+	mustPanic(t, "Insert on a zero-value queue", func() {
+		var zero binomial_queue.BinomialQueue[int]
+		zero.Insert(1)
+	})
+	mustPanic(t, "Merge on a nil receiver with a non-empty other", func() {
+		var nilQ *binomial_queue.BinomialQueue[int]
+		nonEmpty := binomial_queue.NewBinomialQueue[int]()
+		nonEmpty.Insert(1)
+		nilQ.Merge(nonEmpty)
+	})
+	// Everything else tolerates nil and the zero value as an empty queue.
+	var nilQ *binomial_queue.BinomialQueue[int]
+	var zero binomial_queue.BinomialQueue[int]
+	emptyOther := binomial_queue.NewBinomialQueue[int]()
+	nilQ.Merge(emptyOther) // nil receiver with an EMPTY other: no-op, no panic
+	if nilQ.Len() != 0 || zero.Length() != 0 || !nilQ.IsEmpty() || !zero.IsEmpty() {
+		t.Fatal("nil/zero-value binomial queue is not empty")
+	}
+	if _, ok := nilQ.FindMin(); ok {
+		t.Fatal("nil binomial queue FindMin reported found")
+	}
+	if _, ok := zero.Peek(); ok {
+		t.Fatal("zero-value binomial queue Peek reported found")
+	}
+	if _, ok := nilQ.DeleteMin(); ok {
+		t.Fatal("nil binomial queue DeleteMin reported found")
+	}
+	if s := nilQ.Slice(); len(s) != 0 {
+		t.Fatalf("nil binomial queue Slice=%v, want empty", s)
+	}
+	nilQ.Truncate()
+	zero.Truncate()
+
+	// fib_heap: DecreaseKey refuses a non-decrease and changes nothing.
+	fh := fib_heap.NewIndexFibonacciPQ[int](6)
+	for i, v := range []int{40, 10, 30, 10, 20, 50} {
+		if !fh.Insert(i, v) {
+			t.Fatalf("fib_heap Insert(%d, %d) returned false", i, v)
+		}
+	}
+	if fh.DecreaseKey(0, 40) || fh.DecreaseKey(0, 41) {
+		t.Fatal("fib_heap DecreaseKey accepted a non-decrease")
+	}
+	if v, ok := fh.Value(0); !ok || v != 40 {
+		t.Fatalf("refused DecreaseKey changed the value: (%d, %v)", v, ok)
+	}
+	if !fh.DecreaseKey(0, 39) {
+		t.Fatal("fib_heap DecreaseKey refused a strict decrease")
+	}
+
+	// Change in the increase direction: extract + re-insert (changeNode).
+	if !fh.Change(5, 5) || !fh.Change(5, 60) {
+		t.Fatal("fib_heap Change returned false for a present index")
+	}
+	if v, ok := fh.Value(5); !ok || v != 60 {
+		t.Fatalf("increase Change: Value(5)=(%d, %v), want (60, true)", v, ok)
+	}
+
+	// Delete an interior node; the removed index is gone for good.
+	if !fh.Delete(2) || fh.Contains(2) || fh.Len() != 5 {
+		t.Fatalf("fib_heap Delete: Contains(2)=%v Len=%d", fh.Contains(2), fh.Len())
+	}
+	if fh.Delete(2) || fh.Delete(-1) || fh.Delete(6) || fh.Change(2, 1) || fh.DecreaseKey(2, 0) {
+		t.Fatal("fib_heap absent/out-of-range Change/Delete/DecreaseKey returned true")
+	}
+	if _, ok := fh.Value(2); ok {
+		t.Fatal("fib_heap Value reports a deleted index")
+	}
+
+	// Pop yields non-decreasing values; a tie may return either index.
+	fh.Truncate()
+	for i, v := range []int{7, 3, 3, 9, 3} {
+		fh.Insert(i, v)
+	}
+	var vals []int
+	seen := map[int]bool{}
+	for {
+		k, v, ok := fh.Pop()
+		if !ok {
+			break
+		}
+		if seen[k] || v != []int{7, 3, 3, 9, 3}[k] {
+			t.Fatalf("fib_heap Pop repeated or mis-valued index (%d, %d)", k, v)
+		}
+		seen[k] = true
+		vals = append(vals, v)
+	}
+	if !slices.Equal(vals, []int{3, 3, 3, 7, 9}) || fh.Len() != 0 {
+		t.Fatalf("fib_heap drain: got %v, want [3 3 3 7 9]", vals)
+	}
+
+	// All is non-destructive and yields every present index exactly once.
+	fh.Truncate()
+	for i, v := range []int{4, 1, 4, 1} {
+		fh.Insert(i, v)
+	}
+	got := map[int]int{}
+	for k, v := range fh.All() {
+		if _, dup := got[k]; dup {
+			t.Fatalf("fib_heap All yielded index %d twice", k)
+		}
+		got[k] = v
+	}
+	if fh.Len() != 4 || len(got) != 4 || got[1] != 1 || got[3] != 1 || got[0] != 4 || got[2] != 4 {
+		t.Fatalf("fib_heap All: got %v, Len=%d", got, fh.Len())
+	}
+
+	// fib_heap panic contract: exactly four situations.
+	mustPanic(t, "NewIndexFibonacciPQFunc(n, nil)", func() {
+		fib_heap.NewIndexFibonacciPQFunc[int](4, nil)
+	})
+	mustPanic(t, "NewIndexFibonacciPQ(n < 1)", func() {
+		fib_heap.NewIndexFibonacciPQ[int](0)
+	})
+	mustPanic(t, "Insert on a nil fib_heap", func() {
+		var nilF *fib_heap.IndexFibonacciPQ[int]
+		nilF.Insert(0, 1)
+	})
+	mustPanic(t, "Change on a zero-value fib_heap", func() {
+		var zeroF fib_heap.IndexFibonacciPQ[int]
+		zeroF.Change(0, 1)
+	})
+	// Everything else tolerates nil and the zero value as an empty queue.
+	var nilF *fib_heap.IndexFibonacciPQ[int]
+	var zeroF fib_heap.IndexFibonacciPQ[int]
+	if nilF.Len() != 0 || !nilF.IsEmpty() || !zeroF.IsEmpty() || nilF.Contains(0) || zeroF.Contains(0) {
+		t.Fatal("nil/zero-value fib_heap is not an empty queue")
+	}
+	if _, _, ok := nilF.Peek(); ok {
+		t.Fatal("nil fib_heap Peek reported found")
+	}
+	if _, _, ok := nilF.Pop(); ok {
+		t.Fatal("nil fib_heap Pop reported found")
+	}
+	if _, ok := nilF.Value(0); ok {
+		t.Fatal("nil fib_heap Value reported found")
+	}
+	// Insert on a nil queue is one of the four documented panics (asserted above);
+	// Delete and DecreaseKey tolerate it.
+	if nilF.Delete(0) || nilF.DecreaseKey(0, -1) {
+		t.Fatal("nil fib_heap accepted Delete/DecreaseKey")
+	}
+	nilF.Truncate()
+	zeroF.Truncate()
+}
+
+// mustPanic fails the test if fn returns without panicking.
+func mustPanic(t *testing.T, what string, fn func()) {
+	t.Helper()
+	defer func() {
+		if recover() == nil {
+			t.Fatalf("%s should panic", what)
+		}
+	}()
+	fn()
+}
+
+// TestFibHeapGo2leanWrapperWitness pins the exact input go2lean reported as a
+// counterexample against the FIRST version of the Phase 6 wrapper
+// go2lean/fib_heap_int.DecreaseDrain (seed 42, trial 6).  That wrapper
+// decreased the LAST index by 100 and asserted it had become the minimum.
+// For these values that is false — index 7 starts at 5651580146832650320,
+// so even after subtracting 100 it is nowhere near the minimum at index 2 —
+// so the counterexample was REAL for the wrapper's wrong assumption and the
+// library was right.  The wrapper was fixed to decrease strictly below the
+// smallest value.  This test pins the true behaviour on the witness: if it
+// ever fails, the library has changed.
+func TestFibHeapGo2leanWrapperWitness(t *testing.T) {
+	xs := []int{100, 2, -8546187997773866486, -3293324143406558378, 6270807021708491174, -6124911535855999828, -2, 5651580146832650320}
+	q := fib_heap.NewIndexFibonacciPQ[int](len(xs))
+	for i, v := range xs {
+		q.Insert(i, v)
+	}
+
+	// The wrapper's original step: a decrease that does NOT reach the minimum.
+	if !q.DecreaseKey(7, xs[7]-100) {
+		t.Fatal("DecreaseKey(7, xs[7]-100) returned false")
+	}
+	if k, v, ok := q.Peek(); !ok || k != 2 || v != xs[2] {
+		t.Fatalf("after decreasing index 7 by 100: Peek=(%d, %d, %v), want index 2 (the true minimum)", k, v, ok)
+	}
+
+	// The corrected step: decrease strictly below every value in the queue.
+	if !q.DecreaseKey(7, xs[2]-1) {
+		t.Fatal("DecreaseKey(7, min-1) returned false")
+	}
+	if k, v, ok := q.Peek(); !ok || k != 7 || v != xs[2]-1 {
+		t.Fatalf("after decreasing index 7 below the minimum: Peek=(%d, %d, %v), want (7, %d, true)", k, v, ok, xs[2]-1)
+	}
+	// Change back in the increase direction, then drain: every index exactly once, sorted.
+	if !q.Change(7, xs[7]) {
+		t.Fatal("Change(7, xs[7]) returned false")
+	}
+	want := slices.Clone(xs)
+	slices.Sort(want)
+	var got []int
+	for {
+		k, v, ok := q.Pop()
+		if !ok {
+			break
+		}
+		if v != xs[k] {
+			t.Fatalf("Pop returned (%d, %d) but index %d holds %d", k, v, k, xs[k])
+		}
+		got = append(got, v)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("witness drain: got %v, want %v", got, want)
 	}
 }

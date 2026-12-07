@@ -77,6 +77,8 @@ func TestProofManifests(t *testing.T) {
 		"quick_sort", "heap_sort", "multiway_merge", "string_sort", "ordering",
 		// Phase 5
 		"priority_queue", "multiway_pq", "stable_pq", "min_max_pq", "index_pq",
+		// Phase 6
+		"binomial_queue", "fib_heap",
 	}
 	seen := make(map[string]bool)
 
