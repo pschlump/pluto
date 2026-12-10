@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–6).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–7).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/
+	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -62,6 +62,14 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/binomial_queue.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/fib_heap.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase6_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/ranges.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/range_set.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/range_map.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/binary_search_st.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/fenwick_tree.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/segment_tree.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/sparse_vector.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase7_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -73,7 +81,9 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 string_sort_int ordering_int \
                 priority_queue_int multiway_pq_int stable_pq_int \
                 min_max_pq_int index_pq_int \
-                binomial_queue_int fib_heap_int
+                binomial_queue_int fib_heap_int \
+                binary_search_st_int fenwick_tree_int segment_tree_int sparse_vector_int \
+                ranges_int range_set_int range_map_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \

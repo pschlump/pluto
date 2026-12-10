@@ -13,14 +13,19 @@ package verification_test
 
 import (
 	"errors"
+	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/pschlump/pluto/bag"
+	"github.com/pschlump/pluto/binary_search_st"
 	"github.com/pschlump/pluto/binomial_queue"
 	"github.com/pschlump/pluto/dll"
 	"github.com/pschlump/pluto/dqueue"
 	"github.com/pschlump/pluto/evicting_queue"
+	"github.com/pschlump/pluto/fenwick_tree"
 	"github.com/pschlump/pluto/fib_heap"
 	"github.com/pschlump/pluto/heap"
 	"github.com/pschlump/pluto/heap_sort"
@@ -35,8 +40,13 @@ import (
 	"github.com/pschlump/pluto/queue_dll"
 	"github.com/pschlump/pluto/quick_sort"
 	"github.com/pschlump/pluto/quicklist"
+	"github.com/pschlump/pluto/range_map"
+	"github.com/pschlump/pluto/range_set"
+	"github.com/pschlump/pluto/ranges"
+	"github.com/pschlump/pluto/segment_tree"
 	"github.com/pschlump/pluto/shell_sort"
 	"github.com/pschlump/pluto/sll"
+	"github.com/pschlump/pluto/sparse_vector"
 	"github.com/pschlump/pluto/stable_pq"
 	"github.com/pschlump/pluto/stack"
 	"github.com/pschlump/pluto/stream"
@@ -1057,4 +1067,424 @@ func TestFibHeapGo2leanWrapperWitness(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("witness drain: got %v, want %v", got, want)
 	}
+}
+
+// formatRangeInt prints an int range as its bounds read: [3,7), (3,7],
+// (-inf,7], [3,+inf), (-inf,+inf).
+func formatRangeInt(r ranges.Range[int]) string {
+	var b strings.Builder
+	lower, lowerBound, hasLower := r.LowerBound()
+	upper, upperBound, hasUpper := r.UpperBound()
+	if hasLower {
+		if lowerBound == ranges.OpenBound {
+			b.WriteString("(")
+		} else {
+			b.WriteString("[")
+		}
+		b.WriteString(strconv.Itoa(lower))
+	} else {
+		b.WriteString("(-inf")
+	}
+	b.WriteString(",")
+	if hasUpper {
+		b.WriteString(strconv.Itoa(upper))
+		if upperBound == ranges.OpenBound {
+			b.WriteString(")")
+		} else {
+			b.WriteString("]")
+		}
+	} else {
+		b.WriteString("+inf)")
+	}
+	return b.String()
+}
+
+// formatEntries prints a range map's entries as "[0,5):1,[5,10]:2", in order.
+func formatEntries(m *range_map.RangeMap[int, int]) string {
+	parts := make([]string, 0, m.Len())
+	for _, e := range m.EntriesSlice() {
+		parts = append(parts, formatRangeInt(e.Range)+":"+strconv.Itoa(e.Value))
+	}
+	return strings.Join(parts, ",")
+}
+
+// formatSet prints a range set's stored ranges, in order.
+func formatSet(s *range_set.RangeSet[int]) string {
+	parts := make([]string, 0, s.Len())
+	for _, r := range s.Slice() {
+		parts = append(parts, formatRangeInt(r))
+	}
+	return strings.Join(parts, ",")
+}
+
+// TestPhase7ArraysRangesAndFenwickRegressions pins Phase 7 boundary
+// witnesses — the ones the Dafny models had to state exactly and the ones
+// the go2lean oracle work tripped over:
+//   - binary_search_st: Rank of a missing key, AtIndex as its inverse for a
+//     present one, the closed range of CountRange, and an iterator counting
+//     the entry that refuses it;
+//   - fenwick_tree, segment_tree, sparse_vector: out-of-range indices report
+//     (and what Sum and Query return there), a zero put unmaps a slot;
+//   - ranges: [a,a) and (a,b) with b = a+1 are different kinds of "nothing"
+//     — the first is IsEmpty, the second only holds no integer; touching
+//     open endpoints do not connect; the span includes the gap;
+//   - range_set: a range holding no integer is stored and coalesces;
+//   - range_map: touching neighbours stay apart, and what Put leaves of an
+//     entry at equal endpoints — [a,b] minus (a,b] is [a,a], minus [a,b) is
+//     [b,b];
+//   - every documented panic of the seven packages, and nil where it is
+//     tolerated.
+func TestPhase7ArraysRangesAndFenwickRegressions(t *testing.T) {
+	// binary_search_st: 3,1,4,1,5 — a duplicate key overwrites.
+	st := binary_search_st.NewBinarySearchST[int, int]()
+	for _, k := range []int{3, 1, 4, 1, 5} {
+		st.Put(k, k*10)
+	}
+	if st.Len() != 4 {
+		t.Fatalf("binary_search_st: duplicate key not overwritten: Len=%d", st.Len())
+	}
+	if rank, ok := st.Rank(2); ok || rank != 0 {
+		t.Fatalf("binary_search_st Rank of a missing key = (%d, %v), want (0, false)", rank, ok)
+	}
+	rank, ok := st.Rank(4)
+	if !ok || rank != 2 {
+		t.Fatalf("binary_search_st Rank(4) = (%d, %v), want (2, true)", rank, ok)
+	}
+	if k, v, ok := st.AtIndex(rank); !ok || k != 4 || v != 40 {
+		t.Fatalf("binary_search_st AtIndex(Rank(4)) = (%d, %d, %v), want (4, 40, true)", k, v, ok)
+	}
+	if _, _, ok := st.AtIndex(4); ok {
+		t.Fatal("binary_search_st AtIndex(Len) reported found")
+	}
+	for _, c := range []struct{ lo, hi, n int }{{1, 3, 2}, {5, 5, 1}, {4, 2, 0}, {-9, 9, 4}} {
+		if got := st.CountRange(c.lo, c.hi); got != c.n {
+			t.Fatalf("binary_search_st CountRange(%d, %d) = %d, want %d", c.lo, c.hi, got, c.n)
+		}
+	}
+	if k, _, ok := st.Floor(2); !ok || k != 1 {
+		t.Fatalf("binary_search_st Floor(2) = (%d, _, %v), want (1, _, true)", k, ok)
+	}
+	if k, _, ok := st.Ceil(2); !ok || k != 3 {
+		t.Fatalf("binary_search_st Ceil(2) = (%d, _, %v), want (3, _, true)", k, ok)
+	}
+	if _, _, ok := st.Lower(1); ok {
+		t.Fatal("binary_search_st Lower of the minimum reported found")
+	}
+	if k, _, ok := st.Higher(4); !ok || k != 5 {
+		t.Fatalf("binary_search_st Higher(4) = (%d, _, %v), want (5, _, true)", k, ok)
+	}
+	completed, count := true, 0
+	for k, _ := range st.All() {
+		count++
+		if k > 3 {
+			completed = false
+			break
+		}
+	}
+	if completed || count != 3 {
+		t.Fatalf("binary_search_st All up to key > 3: completed=%v count=%d, want false 3 (1, 3, and the 4 that refuses)", completed, count)
+	}
+	if deleted := st.DeleteRange(1, 4); deleted != 3 || len(st.Keys()) != 1 || st.Keys()[0] != 5 {
+		t.Fatalf("binary_search_st DeleteRange(1, 4): deleted=%d keys=%v, want 3 [5]", deleted, st.Keys())
+	}
+	mustPanic(t, "NewBinarySearchSTFunc(nil)", func() {
+		binary_search_st.NewBinarySearchSTFunc[int, int](nil)
+	})
+	mustPanic(t, "Put on a nil binary_search_st", func() {
+		var s *binary_search_st.BinarySearchST[int, int]
+		s.Put(1, 1)
+	})
+	mustPanic(t, "Put on a zero-value binary_search_st", func() {
+		var s binary_search_st.BinarySearchST[int, int]
+		s.Put(1, 1)
+	})
+	var nilST *binary_search_st.BinarySearchST[int, int]
+	if nilST.Len() != 0 || !nilST.IsEmpty() || nilST.Contains(1) {
+		t.Fatal("nil binary_search_st is not an empty table")
+	}
+	if _, ok := nilST.Get(1); ok {
+		t.Fatal("nil binary_search_st Get reported found")
+	}
+	if nilST.Delete(1) || nilST.DeleteAtHead() || nilST.DeleteAtTail() {
+		t.Fatal("nil binary_search_st reported a deletion")
+	}
+
+	// fenwick_tree: 2, -1, 3; Add past the end is refused; Sum past the end is 0.
+	ft := fenwick_tree.NewFenwickTreeFrom[int]([]int{2, -1, 3})
+	if v, ok := ft.Value(1); !ok || v != -1 {
+		t.Fatalf("fenwick_tree Value(1) = (%d, %v), want (-1, true)", v, ok)
+	}
+	if v, ok := ft.Value(3); ok || v != 0 {
+		t.Fatalf("fenwick_tree Value(3) = (%d, %v), want (0, false)", v, ok)
+	}
+	if ft.Add(3, 1) || ft.Set(-1, 0) {
+		t.Fatal("fenwick_tree accepted an out-of-range Add or Set")
+	}
+	ft.Add(1, 5)
+	if s := ft.Sum(1); s != 6 {
+		t.Fatalf("fenwick_tree Sum(1) = %d, want 6 (2 + 4)", s)
+	}
+	if s := ft.Sum(2); s != 9 {
+		t.Fatalf("fenwick_tree Sum(2) = %d, want 9", s)
+	}
+	if s := ft.Sum(3); s != 0 {
+		t.Fatalf("fenwick_tree Sum(3) = %d, want 0 (past the end)", s)
+	}
+	if s := ft.Sum(-1); s != 0 {
+		t.Fatalf("fenwick_tree Sum(-1) = %d, want 0", s)
+	}
+	if v, ok := ft.RangeSum(1, 2); !ok || v != 7 {
+		t.Fatalf("fenwick_tree RangeSum(1, 2) = (%d, %v), want (7, true)", v, ok)
+	}
+	if _, ok := ft.RangeSum(2, 1); ok {
+		t.Fatal("fenwick_tree RangeSum with lo > hi reported ok")
+	}
+	mustPanic(t, "NewFenwickTree(n < 1)", func() { fenwick_tree.NewFenwickTree[int](0) })
+	mustPanic(t, "NewFenwickTreeFrom(empty)", func() { fenwick_tree.NewFenwickTreeFrom[int](nil) })
+	mustPanic(t, "Add on a nil fenwick_tree", func() {
+		var f *fenwick_tree.FenwickTree[int]
+		f.Add(0, 1)
+	})
+	mustPanic(t, "Set on a nil fenwick_tree", func() {
+		var f *fenwick_tree.FenwickTree[int]
+		f.Set(0, 1)
+	})
+
+	// segment_tree: 2, -1, 3 under +; a reversed or out-of-range query reports false.
+	sg := segment_tree.NewSegmentTree[int]([]int{2, -1, 3})
+	if v, ok := sg.Query(1, 2); !ok || v != 2 {
+		t.Fatalf("segment_tree Query(1, 2) = (%d, %v), want (2, true)", v, ok)
+	}
+	if _, ok := sg.Query(2, 1); ok {
+		t.Fatal("segment_tree reversed Query reported ok")
+	}
+	if _, ok := sg.Query(0, 3); ok {
+		t.Fatal("segment_tree Query past the end reported ok")
+	}
+	sg.Update(1, 4)
+	if v, ok := sg.Query(0, 2); !ok || v != 9 {
+		t.Fatalf("segment_tree Query(0, 2) after Update = (%d, %v), want (9, true)", v, ok)
+	}
+	if sg.Update(3, 1) {
+		t.Fatal("segment_tree accepted an out-of-range Update")
+	}
+	mustPanic(t, "NewSegmentTree(empty)", func() { segment_tree.NewSegmentTree[int](nil) })
+	mustPanic(t, "NewSegmentTreeFunc(data, nil)", func() {
+		segment_tree.NewSegmentTreeFunc[int]([]int{1}, nil, 0)
+	})
+	mustPanic(t, "Update on a nil segment_tree", func() {
+		var s *segment_tree.SegmentTree[int]
+		s.Update(0, 1)
+	})
+
+	// sparse_vector: a zero put unmaps; every operation of the package.
+	sv := sparse_vector.NewSparseVector[int](3)
+	sv.Put(1, 5)
+	sv.Put(1, 0)
+	if sv.NNz() != 0 {
+		t.Fatalf("sparse_vector: a zero put did not unmap: NNz=%d", sv.NNz())
+	}
+	if _, ok := sv.Get(1); ok {
+		t.Fatal("sparse_vector Get reported an unmapped slot")
+	}
+	if sv.Put(3, 1) {
+		t.Fatal("sparse_vector Put accepted an out-of-range slot")
+	}
+	w := sparse_vector.NewSparseVector[int](3)
+	w.Put(0, 2)
+	sv.Put(0, 3)
+	if got := sv.Plus(w).Dense(); !slices.Equal(got, []int{5, 0, 0}) {
+		t.Fatalf("sparse_vector Plus = %v, want [5 0 0]", got)
+	}
+	if got := sv.Dot([]int{1, 1, 1}); got != 3 {
+		t.Fatalf("sparse_vector Dot = %d, want 3", got)
+	}
+	if got := sv.DotSparse(w); got != 6 {
+		t.Fatalf("sparse_vector DotSparse = %d, want 6", got)
+	}
+	if got := sv.Scale(2).Dense(); !slices.Equal(got, []int{6, 0, 0}) {
+		t.Fatalf("sparse_vector Scale(2) = %v, want [6 0 0]", got)
+	}
+	sv.Axpy(3, w)
+	if got := sv.Dense(); !slices.Equal(got, []int{9, 0, 0}) {
+		t.Fatalf("sparse_vector Axpy(3, w) left %v, want [9 0 0]", got)
+	}
+	if got := sv.Clone().Dense(); !slices.Equal(got, []int{9, 0, 0}) {
+		t.Fatalf("sparse_vector Clone = %v, want [9 0 0]", got)
+	}
+	// A vector as its own operand: the loop ranges its own map and only ever
+	// overwrites or deletes the key it stands on, so v.Axpy(α, v) is (1+α)v —
+	// and v.Axpy(-1, v) is the zero vector, every slot unmapped at once.
+	self := sparse_vector.NewSparseVector[int](4)
+	self.Put(0, 1)
+	self.Put(2, 3)
+	self.Put(3, -2)
+	self.Axpy(2, self)
+	if got := self.Dense(); !slices.Equal(got, []int{3, 0, 9, -6}) {
+		t.Fatalf("sparse_vector v.Axpy(2, v) left %v, want [3 0 9 -6]", got)
+	}
+	self.Axpy(-1, self)
+	if got := self.Dense(); !slices.Equal(got, []int{0, 0, 0, 0}) || self.NNz() != 0 {
+		t.Fatalf("sparse_vector v.Axpy(-1, v) left %v (NNz %d), want the zero vector", got, self.NNz())
+	}
+	mustPanic(t, "NewSparseVector(d < 1)", func() { sparse_vector.NewSparseVector[int](0) })
+	mustPanic(t, "Put on a nil sparse_vector", func() {
+		var v *sparse_vector.SparseVector[int]
+		v.Put(0, 1)
+	})
+	mustPanic(t, "Dot with a dense operand of another length", func() {
+		sv.Dot([]int{1})
+	})
+	mustPanic(t, "DotSparse with an operand of another dimension", func() {
+		sv.DotSparse(sparse_vector.NewSparseVector[int](4))
+	})
+	mustPanic(t, "Plus with an operand of another dimension", func() {
+		sv.Plus(sparse_vector.NewSparseVector[int](4))
+	})
+	mustPanic(t, "Axpy on a nil sparse_vector", func() {
+		var v *sparse_vector.SparseVector[int]
+		v.Axpy(1, sv)
+	})
+	mustPanic(t, "Axpy with an operand of another dimension", func() {
+		sv.Axpy(1, sparse_vector.NewSparseVector[int](4))
+	})
+
+	// ranges: two kinds of "nothing".
+	domain := ranges.SignedDomain[int]()
+	emptyForm := ranges.ClosedOpen[int](2, 2)
+	if !emptyForm.IsEmpty() {
+		t.Fatal("ranges: [2,2) does not report IsEmpty")
+	}
+	noInteger := ranges.Open[int](2, 3)
+	if noInteger.IsEmpty() {
+		t.Fatal("ranges: (2,3) reports IsEmpty — it holds no integer, but IsEmpty is about its endpoints")
+	}
+	if n, ok := ranges.NewContiguousSet(noInteger, domain).Len(); !ok || n != 0 {
+		t.Fatalf("ranges: the set of (2,3) has Len (%d, %v), want (0, true)", n, ok)
+	}
+	whole := ranges.Closed[int](2, 5)
+	if !whole.Encloses(emptyForm) || !whole.Encloses(noInteger) {
+		t.Fatal("ranges: Encloses fails for a range that holds no integer")
+	}
+	// (-2,+inf) over int is -1..MaxInt64: 2^63 + 1 values, counted in a
+	// uint64 that a signed count could not hold.
+	set := ranges.NewContiguousSet(ranges.GreaterThan[int](-2), domain)
+	if n, ok := set.Len(); !ok || n != 1<<63+1 {
+		t.Fatalf("ranges: Len of (-2,+inf) = (%d, %v), want (2^63 + 1, true)", n, ok)
+	}
+	if rank, ok := set.Rank(0); !ok || rank != 1 {
+		t.Fatalf("ranges: Rank(0) in (-2,+inf) = (%d, %v), want (1, true)", rank, ok)
+	}
+	if _, ok := set.Rank(-2); ok {
+		t.Fatal("ranges: Rank of a point below the set reported ok")
+	}
+	openLower := ranges.ClosedOpen[int](0, 2)
+	if openLower.IsConnected(ranges.OpenClosed[int](2, 4)) {
+		t.Fatal("ranges: [0,2) and (2,4] are connected — two open endpoints that touch do not merge")
+	}
+	compatible := ranges.Closed[int](2, 4)
+	if !openLower.IsConnected(compatible) {
+		t.Fatal("ranges: [0,2) and [2,4] are not connected")
+	}
+	far := ranges.Closed[int](5, 6)
+	if !openLower.Span(far).Contains(3) {
+		t.Fatal("ranges: the span of [0,2) and [5,6] does not include the gap")
+	}
+	mustPanic(t, "ranges.Open(a, a)", func() { ranges.Open[int](2, 2) })
+	mustPanic(t, "ranges with reversed endpoints", func() { ranges.Closed[int](3, 1) })
+	mustPanic(t, "ranges: Intersection of disconnected ranges", func() { openLower.Intersection(far) })
+	mustPanic(t, "ranges with a nil comparison function", func() {
+		ranges.ClosedFunc[int](nil, 1, 2)
+	})
+
+	// range_set: (2,3) holds no integer but is stored, and coalesces with [2,2].
+	rs := range_set.NewRangeSet[int]()
+	rs.Add(ranges.ClosedOpen[int](2, 2))
+	if !rs.IsEmpty() {
+		t.Fatal("range_set: Add of [2,2) stored something")
+	}
+	rs.Add(noInteger)
+	if rs.Len() != 1 || rs.Contains(2) || rs.Contains(3) {
+		t.Fatalf("range_set: Add of (2,3): Len=%d Contains(2)=%v Contains(3)=%v, want 1 false false", rs.Len(), rs.Contains(2), rs.Contains(3))
+	}
+	rs.Add(ranges.Closed[int](2, 2))
+	if got := formatSet(rs); got != "[2,3)" {
+		t.Fatalf("range_set: (2,3) then [2,2] left %s, want [2,3)", got)
+	}
+	rs.Add(ranges.Closed[int](5, 6))
+	rs.Remove(ranges.Open[int](5, 6))
+	if got := formatSet(rs); got != "[2,3),[5,5],[6,6]" {
+		t.Fatalf("range_set: Remove of (5,6) left %s, want [2,3),[5,5],[6,6]", got)
+	}
+	rs.Remove(ranges.ClosedOpen[int](5, 5))
+	if rs.Len() != 3 {
+		t.Fatalf("range_set: Remove of [5,5) changed the set: %s", formatSet(rs))
+	}
+	if !rs.Encloses(ranges.ClosedOpen[int](5, 5)) {
+		t.Fatal("range_set: an empty operand is not enclosed")
+	}
+	mustPanic(t, "NewRangeSetFunc(nil)", func() { range_set.NewRangeSetFunc[int](nil) })
+	mustPanic(t, "Add on a zero-value range_set", func() {
+		var s range_set.RangeSet[int]
+		s.Add(ranges.Closed[int](1, 2))
+	})
+	mustPanic(t, "Remove on a zero-value range_set", func() {
+		var s range_set.RangeSet[int]
+		s.Remove(ranges.Closed[int](1, 2))
+	})
+
+	// range_map: touching neighbours stay apart; fragments at equal endpoints.
+	rm := range_map.NewRangeMap[int, int]()
+	rm.Put(ranges.ClosedOpen[int](0, 5), 1)
+	rm.Put(ranges.Closed[int](5, 10), 2)
+	if got := formatEntries(rm); got != "[0,5):1,[5,10]:2" {
+		t.Fatalf("range_map: touching Puts left %s, want [0,5):1,[5,10]:2", got)
+	}
+	for _, c := range []struct {
+		v    int
+		want int
+		ok   bool
+	}{{4, 1, true}, {5, 2, true}, {10, 2, true}, {11, 0, false}, {-1, 0, false}} {
+		if val, ok := rm.Get(c.v); ok != c.ok || val != c.want {
+			t.Fatalf("range_map Get(%d) = (%d, %v), want (%d, %v)", c.v, val, ok, c.want, c.ok)
+		}
+	}
+	rm.Remove(ranges.Open[int](6, 8))
+	// 6 is outside (6,8), so it stays mapped: the left fragment is [5,6].
+	if got := formatEntries(rm); got != "[0,5):1,[5,6]:2,[8,10]:2" {
+		t.Fatalf("range_map: Remove of (6,8) left %s, want [0,5):1,[5,6]:2,[8,10]:2", got)
+	}
+	left := range_map.NewRangeMap[int, int]()
+	left.Put(ranges.Closed[int](-3, -2), 1)
+	left.Put(ranges.OpenClosed[int](-3, -2), 2)
+	if got := formatEntries(left); got != "[-3,-3]:1,(-3,-2]:2" {
+		t.Fatalf("range_map: [a,b] then (a,b] left %s, want [-3,-3]:1,(-3,-2]:2", got)
+	}
+	right := range_map.NewRangeMap[int, int]()
+	right.Put(ranges.Closed[int](-3, -2), 1)
+	right.Put(ranges.ClosedOpen[int](-3, -2), 2)
+	if got := formatEntries(right); got != "[-3,-2):2,[-2,-2]:1" {
+		t.Fatalf("range_map: [a,b] then [a,b) left %s, want [-3,-2):2,[-2,-2]:1", got)
+	}
+	split := range_map.NewRangeMap[int, int]()
+	split.Put(ranges.All[int](), 1)
+	split.Put(ranges.Closed[int](math.MinInt64, -1), 2)
+	if got := formatEntries(split); got != "(-inf,-9223372036854775808):1,[-9223372036854775808,-1]:2,(-1,+inf):1" {
+		t.Fatalf("range_map: All then [min,-1] left %s", got)
+	}
+	if val, ok := split.Get(math.MinInt64); !ok || val != 2 {
+		t.Fatalf("range_map: Get(min) = (%d, %v), want (2, true)", val, ok)
+	}
+	mustPanic(t, "NewRangeMapFunc(nil)", func() { range_map.NewRangeMapFunc[int, int](nil) })
+	mustPanic(t, "Put on a zero-value range_map", func() {
+		var m range_map.RangeMap[int, int]
+		m.Put(ranges.Closed[int](1, 2), 1)
+	})
+	mustPanic(t, "Remove on a zero-value range_map", func() {
+		var m range_map.RangeMap[int, int]
+		m.Remove(ranges.Closed[int](1, 2))
+	})
+	mustPanic(t, "range_map Equal with a nil value equality", func() {
+		rm.Equal(rm, nil)
+	})
 }

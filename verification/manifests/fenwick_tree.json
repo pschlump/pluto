@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "fenwick_tree",
+  "phase": 7,
+  "status": "verified_phase7",
+  "updated": "2026-12-10",
+  "source_files": [
+    {
+      "path": "fenwick_tree/fenwick_tree.go",
+      "sha256": "764ad296eee57f2b1091f946c12ea1edc1aab9c8bd9261899747966c4c830342"
+    },
+    {
+      "path": "fenwick_tree/json.go",
+      "sha256": "d40218d8e417a7530fed2edb7cef9defc9edf39199517d287adefea07c4a1c63"
+    }
+  ],
+  "covered_symbols": [
+    "NewFenwickTree",
+    "NewFenwickTreeFrom",
+    "inRange",
+    "Add",
+    "Set",
+    "Sum",
+    "RangeSum",
+    "Value",
+    "nlValue",
+    "Len",
+    "IsEmpty"
+  ],
+  "properties": [
+    "the_tree_stores_prefix_sums_slot_k_covering_the_slots_ending_at_k_minus_1",
+    "Add_adds_delta_to_every_node_covering_the_slot",
+    "Sum_is_the_sum_of_slots_0_to_i_inclusive_and_zero_past_either_end",
+    "RangeSum_is_Sum_hi_minus_Sum_lo_minus_1_when_both_ends_are_in_range_and_in_order",
+    "Value_is_the_slot_and_Set_assigns_it",
+    "From_builds_the_tree_in_one_pass_by_pushing_each_slot_to_its_parent",
+    "out_of_range_Add_and_Set_report_false_and_change_nothing",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/fenwick_tree.dfy"
+      ],
+      "differential_test": "verification/dafny/phase7_diff_test.go#TestFenwickTreeDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/fenwick_tree_int/fenwick_tree_int.go"
+      ],
+      "translation_status": "The int specialization of FenwickTree[int]. Every function the wrappers call translates complete.",
+      "bounds": "5/5 wrapper functions satisfy their spec-in-Go oracle with no counterexample: AddThenSum: 2,000 random trials, 2/2 mutants killed; RangeSumIsSum: 2,000 random trials, 2/2 mutants killed; SetThenValue: 2,000 random trials, 2/2 mutants killed; ValueIsElement: 2,000 random trials + 204,204 exhaustive inputs, 2/2 mutants killed; ZerosSum: 2,000 random trials + 13,824 exhaustive inputs, 4/4 mutants killed. 13 properties in all (specs, no-panic and no-hang), 5 of them on every input of their (small) domain; go2lean's mutation pass, which mutates the wrapper package's own functions (the targets of its properties \u2014 not Pluto's code) and checks that each spec sees the change: 12/12 mutants killed. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "int specialization of the generic numeric tree; overflow of the numeric type is not modelled \u2014 the model's integers are unbounded",
+    "NewFenwickTree(n < 1), NewFenwickTreeFrom(empty) and Add or Set on a nil tree panic by contract; the nil tolerance of the reads is pinned by regression tests, not modelled",
+    "MarshalJSON, UnmarshalJSON and the Lock/Unlock no-ops are SHA-256 pinned but outside the proof",
+    "the O(log n) bounds are not proved"
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "package": "segment_tree",
+  "phase": 7,
+  "status": "verified_phase7",
+  "updated": "2026-12-10",
+  "source_files": [
+    {
+      "path": "segment_tree/segment_tree.go",
+      "sha256": "45a89888905d41ac639b4b3b8bb3afe096e366a9375a5261cc6148c6d182c8b4"
+    },
+    {
+      "path": "segment_tree/json.go",
+      "sha256": "1e46146c88d50da414c2c8e96fab7476f8215e35653cc043eb67bba76fda9d38"
+    }
+  ],
+  "covered_symbols": [
+    "NewSegmentTree",
+    "NewSegmentTreeFunc",
+    "inRange",
+    "Query",
+    "Update",
+    "Value",
+    "Len",
+    "IsEmpty"
+  ],
+  "properties": [
+    "size_is_the_smallest_power_of_two_at_least_n_and_the_leaf_row_holds_the_data_then_the_identity",
+    "every_internal_node_combines_its_children",
+    "Query_is_the_monoid_fold_of_the_half_open_range_when_in_range_and_in_order",
+    "Update_assigns_the_leaf_and_recombines_the_path_to_the_root",
+    "Value_is_the_leaf",
+    "proved_for_any_monoid_of_which_the_sum_is_one_instance",
+    "out_of_range_or_reversed_Query_and_Update_report_false_and_change_nothing",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/segment_tree.dfy"
+      ],
+      "differential_test": "verification/dafny/phase7_diff_test.go#TestSegmentTreeDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/segment_tree_int/segment_tree_int.go"
+      ],
+      "translation_status": "The int specialization of SegmentTree[int] under +. Every function the wrappers call translates complete.",
+      "bounds": "4/4 wrapper functions satisfy their spec-in-Go oracle with no counterexample: LenEmpty: 2,000 random trials + 9,724 exhaustive inputs, 2/2 mutants killed; QueryIsSum: 2,000 random trials, 2/2 mutants killed; UpdateThenQuery: 2,000 random trials, 2/2 mutants killed; ValueIsElement: 2,000 random trials + 204,204 exhaustive inputs, 2/2 mutants killed. 10 properties in all (specs, no-panic and no-hang), 4 of them on every input of their (small) domain; go2lean's mutation pass, which mutates the wrapper package's own functions (the targets of its properties \u2014 not Pluto's code) and checks that each spec sees the change: 8/8 mutants killed. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "int specialization with the sum monoid (the model is proved for any monoid); overflow of the numeric type is not modelled",
+    "NewSegmentTree(empty), NewSegmentTreeFunc with a nil combine or empty data, and Update on a nil tree panic by contract; the nil tolerance of the reads is pinned by regression tests, not modelled",
+    "MarshalJSON, UnmarshalJSON and the Lock/Unlock no-ops are SHA-256 pinned but outside the proof",
+    "the O(log n) bounds are not proved"
+  ],
+  "escape_hatches": []
+}

@@ -1,22 +1,27 @@
 # Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–6 complete (`verification/results/phase6-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`); 26 core
+Status: Phases 0–7 complete (`verification/results/phase7-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`); 33 core
 packages (`shell_sort`, `union_find`, `heap`, `merge_sort`, `sll`, `stack`,
 `queue`, `bag`, `evicting_queue`, `queue_dll`, `dqueue`, `dll`, `quicklist`,
 `stream`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`,
 `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`,
-`index_pq`, `binomial_queue`, `fib_heap`) carry machine-readable proof manifests
-verified with zero escape hatches. Two go2lean model limitations (`multiway_merge` stability via
-unmodeled `index_pq.compare` closure; `min_max_pq` `trickleDown` via unmodeled
-`bestDescendant` mutating-local closure) are recorded as shown-spurious model
-artefacts, never counted as passes — see `verification/manifests/multiway_merge.json`
-and `verification/manifests/min_max_pq.json`. Phase 6 was developed on
-`wip/glm-phase-06-mergeable-heaps`. The P0–P2 feature releases add 17 packages
-requiring proof work; they are appended as Phases 43–51 below and remain
-unverified until they independently pass the phase gate.
+`index_pq`, `binomial_queue`, `fib_heap`, `binary_search_st`, `ranges`,
+`range_set`, `range_map`, `fenwick_tree`, `segment_tree`, `sparse_vector`) carry
+machine-readable proof manifests verified with zero escape hatches. Four go2lean
+model limitations (`multiway_merge` stability via unmodeled `index_pq.compare`
+closure; `min_max_pq` `trickleDown` via unmodeled `bestDescendant`
+mutating-local closure; `sparse_vector` `Clone` and `Plus` via unmodeled
+`maps.Copy`) are recorded as shown-spurious model artefacts, never counted as
+passes — see `verification/manifests/multiway_merge.json`,
+`verification/manifests/min_max_pq.json` and
+`verification/manifests/sparse_vector.json`. Phase 6 was developed on
+`wip/glm-phase-06-mergeable-heaps` and Phase 7 on
+`verify/phase-07-arrays-ranges-and-fenwick`. The P0–P2 feature releases add 17
+packages requiring proof work; they are appended as Phases 43–51 below and
+remain unverified until they independently pass the phase gate.
 
-Date: 2026-12-07 (revised from 2026-12-05, 2026-12-04 and 2026-11-22)
+Date: 2026-12-10 (revised from 2026-12-07, 2026-12-05, 2026-12-04 and 2026-11-22)
 
 ## 1. Executive summary
 
@@ -621,16 +626,35 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     remain within 6s of the time limit (§7.6). See
     `verification/results/phase6-report.md`.
 
-- [ ] **Phase 7 (`verify/phase-07-arrays-ranges-and-fenwick`)** — 7 packages (~2,930 LOC):
+- [x] **Phase 7 (`verify/phase-07-arrays-ranges-and-fenwick`, complete 2026-12-10;
+  developed on that branch, in the worktree Phase 6 was)** — 7 packages (~2,930 LOC):
   `binary_search_st`, `ranges`, `range_set`, `range_map`, `fenwick_tree`,
   `segment_tree`, `sparse_vector`.
-  - *Routes:* Dafny + `go2lean`.
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) functional models with Go
+    differential tests; `go2lean v0.1.3`. No Gobra proof — none is needed for
+    slices, maps and values, and each package is proved whole by its model.
   - *Properties:* sorted-array ST rank/floor/ceil (`binary_search_st`);
     endpoint algebra, discrete-domain `Canonical`, `2^64` overflow reporting
     (`ranges`); sorted pairwise-disjoint non-empty invariant enabling
     binary-searched `connectedWindow` splices (`range_set`, `range_map`);
     prefix/range combine (`fenwick_tree`, `segment_tree`); canonical nonzero
-    representation & self-alias `Axpy` (`sparse_vector`).
+    representation & self-alias `Axpy` (`sparse_vector`). All proved, for every
+    operation of each package, with total termination.
+  - *Results:* Dafny 0 errors for all — `ranges.dfy` 602/602, `range_set.dfy`
+    2,558/2,558, `range_map.dfy` 1,571/1,571, `binary_search_st.dfy` 168/168,
+    `fenwick_tree.dfy` 387/387, `segment_tree.dfy` 1,154/1,154,
+    `sparse_vector.dfy` 94/94, `phase7_driver.dfy` 327/327 (6,882 conditions
+    with the shared specs; slowest 7.0s). The 7 Go differential tests pass, and
+    a seeded-bug check kills 11 of 12 mutants of the packages (the survivor is
+    equivalent, by the lemma that no fragment's lower bound equals the
+    operand's). `range_map` reuses `range_set`'s lemmas under a `strict` flag
+    rather than duplicating them. go2lean holds for 45 of the 47 wrapper specs;
+    the 2 reports are `maps.Copy` model gaps, recorded as spurious. Every
+    wrapper's spec oracles are checked against the library before go2lean runs
+    (`TestSpecsHold`), and no wrapper function shares a helper with its oracle.
+    No production Go source changed. Not modelled: the discrete-domain
+    configurations of `range_set` and `range_map`. See
+    `verification/results/phase7-report.md`.
 
 - [ ] **Phase 8 (`verify/phase-08-math-bits-and-hashing`)** — 4 packages +
   `internal/murmur3` (~2,930 LOC): `math_util`, `bitmap`, `crc`, `hashing`
@@ -1088,7 +1112,9 @@ both obligations were fixed at the root (§3.9–3.10 of
 still close to the limit and are the next maintenance item:
 `string_sort.dfy` (`MSDBucketsLoop` 24.2s, `MSDSortRange` 21.8s) and
 `quick_sort.dfy` (`Sort3Way` 14.6s); every other file's slowest check is at
-most 7.9s. When a proof times out, measure before touching the limit:
+most 7.9s (the Phase 7 files at most 7.0s, and their heaviest — `Range` in
+`binary_search_st.dfy` at 11s — was split during the phase). When a proof
+times out, measure before touching the limit:
 `dafny verify --solver-path <z3> --verification-time-limit 120 --log-format csv <file>`
 and take the maximum `TestResult.Duration`. The fixes that worked were
 structural — state loop invariants as single equalities rather than equations
@@ -1096,6 +1122,18 @@ over unions, split a long method where its own postconditions are proved, and
 give a heavy tail its own small method. Adding hints inside a large context
 made things slower. A deterministic `--resource-limit` in place of the
 wall-clock limit is worth evaluating so that host load stops mattering.
+
+**A go2lean wrapper is checked before it is searched.** A wrapper's spec is an
+oracle written by hand, and a wrong oracle reports the library. From Phase 7
+on, each new wrapper package carries a `TestSpecsHold` that compares each
+oracle with the library on a small, exhaustive window before `make go2lean`
+runs — the seven Phase 7 wrappers do; the twenty-one earlier ones do not (in
+Phase 7 it rejected four wrong oracles — a span includes the gap;
+`Range.IsEmpty` is endpoint equality, not "holds no integer"; `Equal`
+compares only the bounds present; and fragments are decided by bounds, where
+closed beats open). And no wrapper function may share a helper with its spec
+oracle: go2lean's mutation pass mutates the wrapper package, and a mutant of a
+shared helper changes the function and its oracle alike, invisibly.
 
 ## 8. Sedgewick/algs4 audit found in this repository
 

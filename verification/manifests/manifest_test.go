@@ -79,6 +79,9 @@ func TestProofManifests(t *testing.T) {
 		"priority_queue", "multiway_pq", "stable_pq", "min_max_pq", "index_pq",
 		// Phase 6
 		"binomial_queue", "fib_heap",
+		// Phase 7
+		"binary_search_st", "fenwick_tree", "segment_tree", "sparse_vector",
+		"ranges", "range_set", "range_map",
 	}
 	seen := make(map[string]bool)
 
