@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "package": "internal/murmur3",
+  "phase": 8,
+  "status": "verified_phase8",
+  "updated": "2026-12-11",
+  "source_files": [
+    {
+      "path": "internal/murmur3/murmur3.go",
+      "sha256": "ce2bf431fd50a8f0eae637649fa10305add9f5a1958cb73fcaf09346f654288f"
+    }
+  ],
+  "covered_symbols": [
+    "Sum128",
+    "fmix64"
+  ],
+  "properties": [
+    "sum128_terminates_and_reads_only_bytes_that_are_there_for_every_message_and_seed"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_termination_and_bounds_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hashing.dfy",
+        "verification/dafny/phase8_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase8_diff_test.go#TestHashPrimitivesDifferentialAgainstDafny"
+    }
+  ],
+  "assumptions": [
+    "Sum128 is modelled statement for statement inside hashing.dfy. What is proved is that it terminates and reads only bytes that are there, for every message and seed. That it computes MurmurHash3 x64 128-bit is carried by the differential test against Go (every length 0..300 and longer ones at random, for three seeds, together with the code hashing.Murmur3_128 builds from its halves) and by the Guava vectors in package hashing, not by proof.",
+    "There is no go2lean wrapper for this package on its own; hashing's wrapper reaches Sum128 through hashing.Murmur3_128."
+  ],
+  "escape_hatches": []
+}

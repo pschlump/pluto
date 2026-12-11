@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–7).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–8).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -70,6 +70,11 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/segment_tree.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/sparse_vector.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase7_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/math_util.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/bitmap.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/crc.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hashing.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase8_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -83,7 +88,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 min_max_pq_int index_pq_int \
                 binomial_queue_int fib_heap_int \
                 binary_search_st_int fenwick_tree_int segment_tree_int sparse_vector_int \
-                ranges_int range_set_int range_map_int
+                ranges_int range_set_int range_map_int \
+                crc_int hashing_int bitmap_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \

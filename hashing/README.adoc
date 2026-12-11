@@ -23,3 +23,55 @@ combining, jump-consistent hashing, and rendezvous/highest-random-weight hashing
   earliest index. A hash of at least 64 bits is required.
 
 Guava golden vectors are committed in testdata; ordinary tests do not run Java.
+
+== Formal Verification
+
+`hashing` is formally verified in Phase 8
+(link:../verification/manifests/hashing.json[`verification/manifests/hashing.json`],
+link:../verification/results/phase8-report.md[`verification/results/phase8-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/hashing.dfy[`verification/dafny/hashing.dfy`] (1,165/1,165
+  verified; slowest single verification condition 0.8s) models `HashCode`, the hasher,
+  `Rendezvous` and the five hash primitives with bit-vectors. It proves that
+  `AsUint32`/`AsUint64` are the endian reading of the low bytes, and `PadToUint64` a short
+  code zero-extended on the side its order says; that a word's little-endian bytes decode back
+  to it, and so do those bytes reversed under the other order; that `CombineOrdered` is the
+  byte-wise multiply-by-37/xor recurrence and `CombineUnordered` the byte-wise sum; that a
+  hasher's result depends only on the bytes put into it, not on how they were split, and that
+  each put appends exactly the little-endian bytes of its value; and that `Rendezvous` (and
+  `RendezvousString`, the same function of the bytes) returns the first node of highest
+  weight, picks the same node whatever the node order once the weights are distinct, and moves
+  a key when a node is added only if the new node wins outright — so removing a node remaps
+  only the keys assigned to it.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase8_diff_test.go[`phase8_diff_test.go`] compares the accessors
+  on codes of every length from 0 to 24 in both orders, the combiners on 60 random cases per
+  order, the hasher fed in random chunks against `HashBytes`, and `Rendezvous` on 8 keyed and
+  unkeyed 64- and 128-bit functions with duplicate nodes, added nodes and reordered nodes. The
+  primitives — MurmurHash3 x86 32-bit, MurmurHash3 x64 128-bit, SipHash-2-4, FarmHash
+  Fingerprint64 and Fingerprint2011 — are compared with Go on every length from 0 to 300 and
+  longer ones at random, for eleven instances. `TestSipHashReferenceVectors` and
+  `TestMurmur3ReferenceVectors` pin reference values.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/hashing_int/hashing_int.go[`verification/go2lean/hashing_int/`]
+  checks seventeen properties directly on the package — the accessors as arithmetic on the
+  bytes, `Equal`, `Bytes` as a copy, the two combiners, `Rendezvous` with no nodes and with
+  one, and a hasher fed in two puts against `HashBytes` of the whole message: **17/17 hold
+  with no counterexample** — each on 2,000 random trials and 27 of the 37 properties on every
+  input of a small domain; 36 of 78 mutants of the wrapper functions fail their spec (the
+  survivors change which hash function a wrapper uses, which the specs that do not depend on
+  it cannot see). This is search evidence, not a proof.
+
+* *Scope & assumptions:*
+  the hash primitives are modelled statement for statement, and what is proved of them is that
+  they terminate and read only bytes that are there; their values rest on the differential
+  tests and the reference vectors. `ConsistentHash` is *not* modelled (its division is
+  floating-point), so its minimal-remapping claim is not proved here; nor are the
+  standard-library wrappers of `stdlib.go`, `HashObject` and the generic funnels,
+  `WriteBytesTo`, `String` and the float puts. The documented panics are not modelled; in
+  particular `Rendezvous` needs a hash of at least 64 bits, and `Murmur3_32` does not meet it.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

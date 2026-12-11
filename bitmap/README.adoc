@@ -174,3 +174,51 @@ contracts, the in-place/growth buffer idiom, and the 512 MiB boundary
 
 Concurrency: pure functions over their arguments — safe for concurrent
 use as-is; no `_ts` twin (the geo/substring precedent).
+
+== Formal Verification
+
+`bitmap` is formally verified in Phase 8
+(link:../verification/manifests/bitmap.json[`verification/manifests/bitmap.json`],
+link:../verification/results/phase8-report.md[`verification/results/phase8-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/bitmap.dfy[`verification/dafny/bitmap.dfy`] (802/802 verified;
+  slowest single verification condition 1.1s) keeps a nil buffer and an empty one apart, as
+  the package does, and proves that `GetBit` is the bit at the offset (bit 0 the most
+  significant of byte 0) and 0 past the end; that `SetBit` leaves exactly the old buffer with
+  that one bit changed, zero-extended when it had to grow, and returns the bit's old value,
+  while a bit that is not 0 or 1 and an offset past `MaxBitOffset` change nothing; that
+  `BitCount` is the number of set bits of the resolved range, in bytes or in bits; that
+  `BitPos` is the first offset of the resolved range holding the bit, with the nil-buffer and
+  zero-padded-right conventions and the answer a bit offset whatever the unit; that
+  `BitOpAnd`, `BitOpOr` and `BitOpXor` combine their sources byte by byte (and AND clears the
+  tail beyond a shorter source); and that `BitOpNot` complements every byte. The range
+  resolution — negative indexes from the end, start clamped up to 0 and end down to the last
+  element — follows Go's statements and is proved to be that.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase8_diff_test.go[`TestBitmapSetBitAgainstDafny`,
+  `TestBitmapBitCountAgainstDafny`, `TestBitmapBitPosAgainstDafny` and
+  `TestBitmapBitOpAgainstDafny`] compare the model with Go on every buffer of one byte
+  (`SetBit`, at 14 offsets for bits 0, 1 and an invalid one) and of two bytes (`SetBit` at 7
+  offsets, `BitCount` for 30 ranges in each unit, `BitPos` for 20 ranges in each unit, both
+  bits, with and without an explicit end, and every pair of one-byte sources for each bit
+  operation), on nil and empty buffers, and on longer buffers at random.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/bitmap_int/bitmap_int.go[`verification/go2lean/bitmap_int/`]
+  checks eleven properties directly on the package — `GetBit` as the bit read off the byte,
+  `SetBit` setting its bit and keeping the others, `BitCount` over a whole buffer as the sum
+  of the ones in its bytes and within range for a range, `BitPos` finding a bit that is the
+  one asked for, and the identities of the bit operations: **11/11 hold with no
+  counterexample** — each on 2,000 random trials (54 of the 6,000 runs of one function ran out
+  of fuel) and 15 of the 27 properties on every input of a small domain; 56 of 70 mutants of
+  the wrapper functions fail their spec. This is search evidence, not a proof.
+
+* *Scope & assumptions:*
+  the model's scans go one bit at a time and its bit operations one byte at a time. Go's
+  masked, word-skipping and word-counting loops are tied to that definition by the
+  differential tests above, not by proof. `ExecuteFieldOps` (the BITFIELD commands and their
+  overflow policies) and the JSON code are outside the proof, and so is the in-place half of
+  `SetBit`'s contract: what is proved is what the returned buffer holds. Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

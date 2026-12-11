@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–7; 33 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–8; 38 verified packages).
 
 ## Isolation contract
 
@@ -33,12 +33,12 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`; Phase 6: `binomial_queue`, `fib_heap`; Phase 7: `ranges`, `range_set`, `range_map`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`), CLI drivers, and Go differential tests |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 28 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`, `binomial_queue`, `fib_heap`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`, `ranges`, `range_set`, `range_map`), each Phase 7 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
+| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`; Phase 6: `binomial_queue`, `fib_heap`; Phase 7: `ranges`, `range_set`, `range_map`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`; Phase 8: `math_util`, `bitmap`, `crc`, `hashing`), CLI drivers, and Go differential tests |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 31 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`, `binomial_queue`, `fib_heap`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`, `ranges`, `range_set`, `range_map`, `crc`, `hashing`, `bitmap`), each Phase 7 and Phase 8 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
 | `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (whole-container, Phases 1–3), plus the pointer-ownership proof of `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6 — the internals only; the algorithm is proved by the Dafny model), plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 33 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
-| `regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`, `phase5-report.md`, `phase6-report.md`, `phase7-report.md`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 38 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `regressions_test.go`, `phase8_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
+| `results/` | Phase reports (`phase0-report.md`, `phase1-report.md`, `phase2-report.md`, `phase3-report.md`, `phase4-report.md`, `phase5-report.md`, `phase6-report.md`, `phase7-report.md`, `phase8-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -49,9 +49,9 @@ From this directory (`verification/`):
 make doctor       # check local toolchain pins
 make manifests    # verify SHA-256 source hashes & zero escape hatches
 make regressions  # run every phase's edge-case regressions, the go2lean wrapper self-checks & the Gobra differential tests
-make dafny        # verify all 37 Dafny files with pinned Z3 4.16.0
+make dafny        # verify all 42 Dafny files with pinned Z3 4.16.0
 make dafny-diff   # run Go differential tests against compiled Dafny models
-make go2lean      # compile, generate specs, and run search on all 28 packages
+make go2lean      # compile, generate specs, and run search on all 31 packages
 make gobra        # verify common.gobra, the comparator probe, and 6 package proofs
 make all          # run all of the above
 ```
@@ -79,6 +79,11 @@ no integer", `Equal` compares only the bounds present, and `Put`'s fragments are
 decided by bounds ("closed beats open"), not by integers. The two reports go2lean
 does make on `sparse_vector` (`Clone`, `Plus`) are model gaps — `maps.Copy` is not
 modelled — and are pinned on the real code by `TestGo2leanWitnesses`.
+The Phase 8 wrappers (`crc_int`, `hashing_int`, `bitmap_int`) are under the same rule, and
+`TestSpecsHold` and go2lean between them caught three mistakes in the wrappers'
+own oracles and harness before anything was reported against the library. `math_util`
+has no wrapper: every bound of its checked functions comes from `unsafe.Sizeof`, which
+go2lean v0.1.3 treats as an arbitrary value (Phase 8 report, §3.4).
 Changing a verified production source file invalidates its SHA-256 in
 `verification/manifests/<pkg>.json`; re-verify all routes for that package and
 update its manifest before merging.

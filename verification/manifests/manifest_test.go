@@ -82,6 +82,8 @@ func TestProofManifests(t *testing.T) {
 		// Phase 7
 		"binary_search_st", "fenwick_tree", "segment_tree", "sparse_vector",
 		"ranges", "range_set", "range_map",
+		// Phase 8
+		"math_util", "bitmap", "crc", "hashing", "internal/murmur3",
 	}
 	seen := make(map[string]bool)
 

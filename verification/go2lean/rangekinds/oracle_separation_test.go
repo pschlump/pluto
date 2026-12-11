@@ -31,14 +31,23 @@ var phase7Wrappers = []string{
 	"range_map_int",
 }
 
-// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7 wrapper is
+// phase8Wrappers are the go2lean wrapper packages of Phase 8, under the
+// same rule.
+var phase8Wrappers = []string{
+	"crc_int",
+	"hashing_int",
+	"bitmap_int",
+}
+
+// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7 or Phase 8
+// wrapper is
 // reachable from both a function under test and a spec oracle.  go2lean's
 // mutation pass mutates the wrapper package's own functions and checks that
 // each spec sees the change; a helper shared by a function and its oracle is
 // mutated in both at once, so such a mutant is invisible and the pass reports
 // a spec as insensitive when it is merely blind to its own guard.
 func TestWrapperOraclesAreSeparate(t *testing.T) {
-	for _, pkg := range phase7Wrappers {
+	for _, pkg := range append(append([]string{}, phase7Wrappers...), phase8Wrappers...) {
 		path := filepath.Join("..", pkg, pkg+".go")
 		source, err := os.ReadFile(path)
 		if err != nil {

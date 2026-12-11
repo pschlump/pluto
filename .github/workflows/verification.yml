@@ -1,4 +1,4 @@
-name: Formal Verification (Phases 1–7)
+name: Formal Verification (Phases 1–8)
 
 on:
   push:
@@ -38,6 +38,11 @@ on:
       - 'ranges/**'
       - 'range_set/**'
       - 'range_map/**'
+      - 'math_util/**'
+      - 'bitmap/**'
+      - 'crc/**'
+      - 'hashing/**'
+      - 'internal/murmur3/**'
       - '.github/workflows/verification.yml'
   pull_request:
     paths:
@@ -75,6 +80,11 @@ on:
       - 'ranges/**'
       - 'range_set/**'
       - 'range_map/**'
+      - 'math_util/**'
+      - 'bitmap/**'
+      - 'crc/**'
+      - 'hashing/**'
+      - 'internal/murmur3/**'
       - '.github/workflows/verification.yml'
   workflow_dispatch:
 
@@ -92,7 +102,8 @@ jobs:
           test ! -f go.sum
           go test -count=1 ./shell_sort ./union_find ./heap ./merge_sort ./sll ./stack ./queue ./bag ./evicting_queue ./queue_dll ./dqueue ./dll ./quicklist ./stream ./quick_sort ./heap_sort ./multiway_merge ./string_sort ./ordering ./priority_queue ./multiway_pq ./stable_pq ./min_max_pq ./index_pq \
           ./binomial_queue ./fib_heap \
-          ./binary_search_st ./fenwick_tree ./segment_tree ./sparse_vector ./ranges ./range_set ./range_map
+          ./binary_search_st ./fenwick_tree ./segment_tree ./sparse_vector ./ranges ./range_set ./range_map \
+          ./math_util ./bitmap ./crc ./hashing ./internal/murmur3
       - name: Verify proof manifests (SHA-256 + no escape hatches) and regressions
         working-directory: verification
         run: go test -v -count=1 . ./manifests ./go2lean/... ./gobra/sll ./gobra/bag ./gobra/queue_dll ./gobra/dqueue ./gobra/dll ./gobra/binomial_queue
@@ -116,7 +127,7 @@ jobs:
           echo "$HOME/.cache/pluto-verification/dafny/dafny" >> "$GITHUB_PATH"
           curl -fsSL -o /tmp/z3.zip https://github.com/Z3Prover/z3/releases/download/z3-4.16.0/z3-4.16.0-x64-glibc-2.38.zip
           unzip -q /tmp/z3.zip -d "$HOME/.cache/pluto-verification/z3-4.16.0"
-      - name: Verify all Dafny modules of Phases 1–7 (pinned Z3 4.16.0)
+      - name: Verify all Dafny modules of Phases 1–8 (pinned Z3 4.16.0)
         working-directory: verification
         run: |
           Z3_BIN=$(find "$HOME/.cache/pluto-verification/z3-4.16.0" -name z3 -type f | head -1)
@@ -141,7 +152,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           cd /tmp && go install github.com/fooexec/go2lean/cmd/go2lean@v0.1.3
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Check go2lean doctor and run all go2lean packages of Phases 1–7
+      - name: Check go2lean doctor and run all go2lean packages of Phases 1–8
         working-directory: verification
         run: |
           go2lean doctor || true

@@ -656,19 +656,45 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     configurations of `range_set` and `range_map`. See
     `verification/results/phase7-report.md`.
 
-- [ ] **Phase 8 (`verify/phase-08-math-bits-and-hashing`)** — 4 packages +
-  `internal/murmur3` (~2,930 LOC): `math_util`, `bitmap`, `crc`, `hashing`
+- [x] **Phase 8 (`verify/phase-08-math-bits-and-hashing`, complete 2026-12-11;
+  developed on that branch, in the worktree Phase 7 was)** — 4 packages +
+  `internal/murmur3` (2,998 LOC): `math_util`, `bitmap`, `crc`, `hashing`
   (and `internal/murmur3`).
-  - *Routes:* Dafny (bit-vector/integer arithmetic) + `go2lean`; Lean/Rocq
-    check for deterministic uint64 Miller–Rabin witness completeness.
-  - *Properties:* checked/saturating arithmetic and conversions, exact
-    `RoundingMode` divide/log2/log10/sqrt without `math/big`, 128-bit `Binomial`
-    early-overflow proof, Montgomery-reduced `IsPrime` (`math_util`); Redis
-    bit-vector indexing & `BitPos` (`bitmap`); CRC table/polynomial equivalence
-    (`crc`); endian-explicit `HashCode`, chunk-independent hashes,
-    `ConsistentHash` jump bounds, and `Rendezvous`/`RendezvousString` length
-    framing, order independence for distinct nodes, lowest-index ties, and
-    minimal remapping (`hashing`).
+  - *Routes:* Dafny `4.11.0` (Z3 `4.16.0`) models — bit-vectors for bytes and
+    words, unbounded integers for Go's integer types — with Go differential
+    tests, exhaustive over every two-byte buffer where Go's word loops are not
+    proved; `go2lean v0.1.3` for `crc`, `hashing` and `bitmap`. No Gobra proof.
+    The Lean/Rocq check of Miller–Rabin witness completeness was not
+    attempted: `IsPrime` is outside the model.
+  - *Properties, proved:* checked/saturating add, subtract, multiply and the
+    conversions for every integer width at once, with Go's own overflow tests
+    shown right; `Modulo`; `GCD` as the greatest common divisor (`math_util`);
+    Redis bit indexing, `SetBit`, `BitCount`, `BitPos` and the bit operations
+    against their bit- and byte-wise definitions (`bitmap`); a CRC table as the
+    shift register, the table update as the bit-by-bit CRC, and updates
+    appending (`crc`); endian-explicit `HashCode` accessors and combiners,
+    chunk-independent hashing, and `Rendezvous`'s framing, order independence
+    for distinct weights, lowest-index ties and minimal remapping (`hashing`);
+    termination and bounds of the five hash primitives and of `Sum128`.
+  - *Results:* Dafny 0 errors for all — `math_util.dfy` 799/799,
+    `bitmap.dfy` 802/802, `crc.dfy` 762/762, `hashing.dfy` 1,165/1,165,
+    `phase8_driver.dfy` 41/41 (3,569 conditions; slowest 1.1s). The 15 Go
+    differential tests pass, and a seeded-bug check kills 24 of
+    25 mutants of the packages; the one survivor is the same program, by the lemma that the signed overflow test is symmetric in its factors. go2lean holds for all
+    36 specs of the three wrappers, with no report. Every wrapper's spec
+    oracles are checked against the library before go2lean runs
+    (`TestSpecsHold`), and no wrapper function shares a helper with its
+    oracle. No production Go source changed.
+  - *Not modelled:* `ConsistentHash`; the values of the hash primitives
+    (termination and bounds only); Go's word loops in `bitmap` and
+    `ExecuteFieldOps`; and, in `math_util`, `IsPowerOfTwo`, `Mean`,
+    `CheckedPow`, `SaturatingPow`, `Factorial`, `Binomial`, the rounding modes
+    of `Divide`, `Log2`, `Log10`, `Sqrt`, and `IsPrime` with its Montgomery
+    arithmetic — the plan's rounding-mode, `Binomial` and `IsPrime` goals for
+    this phase were not reached, and are carried below as Phase 8's open
+    remainder. go2lean cannot search `math_util`: `unsafe.Sizeof`, from which
+    every bound of its checked functions comes, is an arbitrary value to it.
+    See `verification/results/phase8-report.md`.
 
 - [ ] **Phase 9 (`verify/phase-09-chained-and-probing-hashes`)** — 4 packages
   (~3,350 LOC): `hash_tab`, `hash_tab_bt`, `hash_tab_dll`, `hash_grow`.
@@ -1123,17 +1149,53 @@ give a heavy tail its own small method. Adding hints inside a large context
 made things slower. A deterministic `--resource-limit` in place of the
 wall-clock limit is worth evaluating so that host load stops mattering.
 
+**Bit-vectors need their own discipline** (Phase 8 report, §3.1). Under Dafny
+`4.11.0` and Z3 `4.16.0` a *merge* — equating a function's result with a bit
+expression — is the unit of cost, about 0.1s, and three merged at once are
+exponential: make every bit-vector-valued function `{:opaque}`, bring facts
+in only through lemmas, split the combining lemmas on every assertion with one
+merge each, and do not split the lemmas that state a definition. Unroll a
+bounded loop instead of inducting on its step count. Keep shift amounts
+constant on 64-bit words (a variable amount ran to the limit where the same
+law with a constant took 0.01s), carry values that are only compared as
+naturals rather than bit-vectors, and remember that Dafny's `&`, `|`, `^`
+bind *tighter* than `*`, `+` and shifts — the reverse of Go — so a Go
+expression such as `y*k2^z*k0` must be parenthesised when copied. A verified
+transliteration can still be the wrong one: write its differential test
+first (Phase 8 report, §3.2).
+
 **A go2lean wrapper is checked before it is searched.** A wrapper's spec is an
 oracle written by hand, and a wrong oracle reports the library. From Phase 7
 on, each new wrapper package carries a `TestSpecsHold` that compares each
 oracle with the library on a small, exhaustive window before `make go2lean`
-runs — the seven Phase 7 wrappers do; the twenty-one earlier ones do not (in
-Phase 7 it rejected four wrong oracles — a span includes the gap;
-`Range.IsEmpty` is endpoint equality, not "holds no integer"; `Equal`
-compares only the bounds present; and fragments are decided by bounds, where
-closed beats open). And no wrapper function may share a helper with its spec
+runs — the seven Phase 7 wrappers and the three Phase 8 wrappers do; the
+twenty-one earlier ones do not (in Phase 7 it rejected four wrong oracles — a
+span includes the gap; `Range.IsEmpty` is endpoint equality, not "holds no
+integer"; `Equal` compares only the bounds present; and fragments are decided
+by bounds, where closed beats open; in Phase 8 a `Modulo` oracle that compared
+residues with Go's truncated `%`, and a harness that handed `SetBit` a buffer
+it had already modified in place). And no wrapper function may share a helper with its spec
 oracle: go2lean's mutation pass mutates the wrapper package, and a mutant of a
 shared helper changes the function and its oracle alike, invisibly.
+
+**Phase 8's open remainder.** The phase closed its gate with these left
+outside the models; each is a candidate for a follow-up phase and none is
+claimed:
+
+- `bitmap`: the eight-byte word steps of `bitop.go`, `popcount`'s 64-bit
+  words and `bitpos.go`'s word skipping (today tied to the byte- and bit-wise
+  definitions by exhaustive differential tests), `ExecuteFieldOps` with its
+  WRAP, SAT and FAIL policies, and the JSON code.
+- `hashing`: `ConsistentHash` (it needs IEEE-754 division in the verifier),
+  and the values of the five hash primitives, of which only termination and
+  bounds are proved.
+- `math_util`: `CheckedPow` and `SaturatingPow` (on the proved multiply),
+  `Factorial` and `Binomial`, the rounding modes of `Divide`, `Log2`, `Log10`
+  and `Sqrt`, `IsPowerOfTwo` and `Mean` (bitwise operators on integers, which
+  Dafny `4.11.0` gives no laws for — a bit-vector model per width would), and
+  `IsPrime` with the Miller–Rabin witness completeness check the plan names.
+- go2lean: a model of `unsafe.Sizeof`, without which no generic function
+  that computes its own bounds (`math_util` throughout) can be searched.
 
 ## 8. Sedgewick/algs4 audit found in this repository
 

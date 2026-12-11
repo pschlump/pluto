@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "package": "hashing",
+  "phase": 8,
+  "status": "verified_phase8",
+  "updated": "2026-12-11",
+  "source_files": [
+    {
+      "path": "hashing/hash_code.go",
+      "sha256": "4810ee354b00757d8d688d6e026611b8318bec303949178cf92720e824850377"
+    },
+    {
+      "path": "hashing/hasher.go",
+      "sha256": "dd832d0b61e80c18a526a941d9f74fc831be02823003d25b5055916ce534f830"
+    },
+    {
+      "path": "hashing/hashing.go",
+      "sha256": "bc13cf4c47528322bbf3ca3f506f8f4599178c1b4956f47b90eba0e4c4a57be8"
+    },
+    {
+      "path": "hashing/murmur3.go",
+      "sha256": "b764ad88e79dd9b14e3b149e3644ded8d4f15ca2afe982913f2febe7f0b4d082"
+    },
+    {
+      "path": "hashing/siphash.go",
+      "sha256": "2a197a6f1e42d6fb21fbd810f847fc9711bbb70577d035dc10da600e54af7632"
+    },
+    {
+      "path": "hashing/farmhash.go",
+      "sha256": "f231a1e7ec6711a19518f44be7599753e4d531ab944b95d62d7c582d736b0840"
+    },
+    {
+      "path": "hashing/fingerprint2011.go",
+      "sha256": "1ac93ea2dcf3df4813c153bdce002bf03c7691c6f1718facb0ecc1eb67050881"
+    },
+    {
+      "path": "hashing/rendezvous.go",
+      "sha256": "6b0a7bd50743c4a57af4b12e33ba7fbbc159c31343f4e0efdb524a0d704ceafd"
+    },
+    {
+      "path": "hashing/stdlib.go",
+      "sha256": "3780d71f45c0bc0afb62b8d935cddb27a90eb3c9096d2d37cd0e4f051e21b2e3"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashCode",
+    "hashFromUint32",
+    "hashFromUint64",
+    "Len",
+    "Bits",
+    "Order",
+    "Bytes",
+    "AsUint32",
+    "AsUint64",
+    "PadToUint64",
+    "Equal",
+    "CombineOrdered",
+    "CombineUnordered",
+    "bufferedHasher.PutByte",
+    "bufferedHasher.PutBytes",
+    "bufferedHasher.PutString",
+    "bufferedHasher.PutUint16",
+    "bufferedHasher.PutUint32",
+    "bufferedHasher.PutUint64",
+    "bufferedHasher.Hash",
+    "hashFunction.HashBytes",
+    "hashFunction.HashString",
+    "murmur3Sum32",
+    "murmur3Sum128",
+    "sipHash24",
+    "farmFingerprint64",
+    "farmHash0To64",
+    "farmHash65Plus",
+    "farmFinalMix",
+    "fingerprint2011",
+    "fingerprintFull",
+    "fingerprintHash33To64",
+    "fingerprintMurmur64",
+    "Rendezvous",
+    "RendezvousString"
+  ],
+  "properties": [
+    "asuint32_and_asuint64_are_the_endian_reading_of_the_low_bytes",
+    "padtouint64_zero_extends_a_short_code_on_the_side_its_order_says",
+    "a_words_little_endian_bytes_decode_back_to_it_and_so_do_they_reversed_under_the_other_order",
+    "equal_is_identity_and_the_combiners_are_the_byte_wise_multiply_by_37_xor_and_byte_wise_sum_recurrences",
+    "the_hasher_is_chunk_independent_and_each_put_appends_the_little_endian_bytes_of_its_value",
+    "rendezvous_returns_the_first_node_of_highest_weight",
+    "rendezvous_picks_the_same_node_whatever_the_node_order_once_the_weights_are_distinct",
+    "adding_a_node_moves_a_key_only_when_the_new_node_wins_outright",
+    "the_hash_primitives_terminate_and_read_only_bytes_that_are_there",
+    "the_128_bit_murmur3_code_reads_back_as_its_two_halves"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hashing.dfy",
+        "verification/dafny/phase8_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase8_diff_test.go#TestHashCodeDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hashing_int/hashing_int.go"
+      ],
+      "translation_status": "The wrapper's nineteen functions translate complete, with the HashCode accessors, the combiners, the buffered hasher and the five hash primitives inlined into the search.",
+      "bounds": "17/17 wrapper specs hold with no counterexample (37 properties: 19 no-panic, 1 no-hang and 17 postconditions), each on 2,000 random trials and 27 of the 37 on every input of a small domain; 36 of 78 mutants of the wrapper functions fail their spec - the survivors are in the wrapper's choice of hash function, which the specs that do not depend on it cannot see. No wrapper function shares a helper with its spec oracle."
+    }
+  ],
+  "assumptions": [
+    "MurmurHash3 x86 32-bit, MurmurHash3 x64 128-bit, SipHash-2-4, FarmHash Fingerprint64 and FarmHash Fingerprint2011 are modelled statement for statement. Dafny proves that each terminates and reads only bytes that are there; there is no simpler specification of their values than the algorithms themselves, so their correctness is carried by the differential tests against Go (every length 0..300 and longer ones at random, for eleven keyed and unkeyed instances) and by the reference vectors in the test, not by proof.",
+    "ConsistentHash is not modelled: its division is floating-point and its termination is a property of the linear congruential step. The minimal-remapping claim is not proved.",
+    "The standard-library wrappers of stdlib.go (MD5, SHA-1, SHA-256, SHA-512, CRC-32, CRC-32C, Adler-32), HashObject and the generic funnels, WriteBytesTo, String and the float puts are SHA-256 pinned but outside the proof.",
+    "The documented panics are not modelled: a bad byte order in NewHashCode, a nil or too-short hash in Rendezvous, a Murmur3_32 code (32 bits) in Rendezvous, and any SipHash24 key other than none or two words. Rendezvous takes hashes of at least 64 bits as a precondition, and the model shows which of its functions meet it.",
+    "The go2lean route is search evidence on seventeen wrapper properties, not a proof."
+  ],
+  "escape_hatches": []
+}
