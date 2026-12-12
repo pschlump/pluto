@@ -696,14 +696,54 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     every bound of its checked functions comes, is an arbitrary value to it.
     See `verification/results/phase8-report.md`.
 
-- [ ] **Phase 9 (`verify/phase-09-chained-and-probing-hashes`)** — 4 packages
-  (~3,350 LOC): `hash_tab`, `hash_tab_bt`, `hash_tab_dll`, `hash_grow`.
-  - *Routes:* Gobra + Dafny + `go2lean`.
-  - *Properties:* finite-map/set refinement under eq/hash agreement, bucket
-    chain/tree/dll invariants, open-addressing backward-shift deletion
-    reachability, hash-0 remap, full-table forced growth, single-probe
-    `Upsert`/`GetOrInsert`/`UpsertFunc` panic-atomicity, generation-stamped
-    `Scan` termination.
+- [x] **Phase 9 (`verify/phase-09-chained-and-probing-hashes`)** — **complete
+  (2026-12-12, committed locally on worktree branch)** — 4 packages
+  (3,347 non-test LOC): `hash_tab` (723), `hash_tab_dll` (751), `hash_tab_bt`
+  (716), `hash_grow` (1,157).
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (shared `hash_specs.dfy` + four
+    models + verified driver + Go differential suite), Gobra `v26.09` + Z3
+    `4.16.0` (separation-logic pointer-ownership proof `gobra/hash_tab/hash_tab.gobra`
+    + Go differential test), and `go2lean v0.1.3` + Lean `4.35.0` (four
+    direct-source wrappers with `TestSpecsHold` and `TestWrapperOraclesAreSeparate`).
+  - *Properties:* generic finite-set/representative refinement under any
+    equivalence relation `eq` and agreeing `hash` (strict weak order `cmp` for
+    `hash_tab_bt`); `hash_tab` chain layout, in-place replacement, head prepend,
+    batch ops, `Equal`, `Clone`, `Walk`/`All`/`Values`, plus Gobra acyclic
+    `bucketNode` chain and disjoint table/clone heap ownership; `hash_tab_dll`
+    live element handles surviving `Insert` replacement and O(1) `DeleteFound`
+    (with `pluto/dll` pointer ownership proved in Phase 3's `dll.gobra`);
+    `hash_tab_bt` algebraic BST per bucket with strictly sorted in-order walk
+    and two-children in-order successor deletion; `hash_grow` hash-0 → 1 remap,
+    power-of-two `home()` mask equivalence, contiguous `NoHole` linear probing,
+    backward-shift `DeleteAt` termination even on a 100%-full table via
+    lexicographic `(TotalDist, Rem)`, full-table forced growth, single-probe
+    `Upsert`/`GetOrInsert`/`Remove`/`UpsertFunc` plus `UpsertFunc`
+    panic-atomicity, and generation-stamped `Scan` cursor/restart/quiescent
+    full-coverage laws.
+  - *Results:* Dafny 0 errors, 0 warnings across all 6 files — `hash_specs.dfy`
+    394/394, `hash_tab.dfy` 159/159, `hash_tab_dll.dfy` 479/479,
+    `hash_tab_bt.dfy` 478/478, `hash_grow.dfy` 931/931, `phase9_driver.dfy`
+    24/24 (2,465 conditions; slowest single condition 0.8 s). Gobra
+    `gobra/hash_tab/hash_tab.gobra` 0 errors (10.3 s) + differential test pass.
+    All 4 Go-vs-Dafny differential test suites pass, and a 25-mutant seeded-bug
+    check across all four Go packages kills **25 of 25** mutants (after closing
+    three test blind spots the mutation pass exposed: `Clone` bucket-order
+    snapshot, same-length non-equal `Equal`, and wrapped `gap > hf && home == gap`
+    backward-shift deletion). `go2lean` holds for all 38 specs (156 properties:
+    86 `no_panic`, 32 `no_hang`, 38 `postcondition`; 93/156 exhausted; 167/212
+    wrapper mutants killed) with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck.
+    42 panic/boundary witnesses pinned in `verification/phase9_regressions_test.go`.
+    No production Go source changed.
+  - *Not modelled / caveats:* `NewHashTab`'s random-seeded `hash/maphash` values;
+    nil and zero-value read-only tables and documented panics (pinned in
+    regressions); `String`/`StringFunc`, `Dump`, and JSON (`json.go`);
+    `pluto/binary_tree` heap pointer ownership for `hash_tab_bt` (deferred to
+    Phase 14); IEEE-754 `float64` rounding/NaN for `hash_grow`'s saturation
+    threshold (modelled as positive rational in Dafny, havoc in `go2lean`, pinned
+    in regressions); signed-`int` overflow in `hash_grow/scan.go:102`
+    (`pos + count` when `pos > 0` and `count` is near `math.MaxInt`, noted in
+    the report without changing production Go). See
+    `verification/results/phase9-report.md`.
 
 - [ ] **Phase 10 (`verify/phase-10-cuckoo-sets-and-views`)** — 7 packages
   (~3,290 LOC): `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`,

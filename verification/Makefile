@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–8).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–9).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/
+	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/ ./gobra/hash_tab/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -75,6 +75,12 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/crc.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hashing.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase8_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_specs.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_tab.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_tab_dll.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_tab_bt.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_grow.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase9_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -89,7 +95,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 binomial_queue_int fib_heap_int \
                 binary_search_st_int fenwick_tree_int segment_tree_int sparse_vector_int \
                 ranges_int range_set_int range_map_int \
-                crc_int hashing_int bitmap_int
+                crc_int hashing_int bitmap_int \
+                hash_tab_int hash_tab_dll_int hash_tab_bt_int hash_grow_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \
@@ -109,6 +116,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dqueue/dqueue.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dll/dll.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/binomial_queue/binomial_queue.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hash_tab/hash_tab.gobra
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

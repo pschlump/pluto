@@ -222,3 +222,50 @@ the O(1) `DeleteFound` behind one `sync.RWMutex`), or
 link:../hash_grow_ts[`hash_grow_ts`] (the auto-growing thread-safe hash
 table) when the size is not known up front, when the table is shared
 between goroutines.
+
+== Formal Verification
+
+`hash_tab_dll` is formally verified in Phase 9
+(link:../verification/manifests/hash_tab_dll.json[`verification/manifests/hash_tab_dll.json`],
+link:../verification/results/phase9-report.md[`verification/results/phase9-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/hash_tab_dll.dfy[`verification/dafny/hash_tab_dll.dfy`] (479/479
+  verified; slowest single verification condition 0.8s), built on shared
+  link:../verification/dafny/hash_specs.dfy[`verification/dafny/hash_specs.dfy`] (394/394
+  verified), proves generic equivalence-class refinement plus live element-handle semantics:
+  unique live handle identities across all buckets, `Search` returning the live handle
+  matching store `Find`, `Insert` replacement keeping every handle live while updating the
+  replaced handle's observed `GetData` in place, `DeleteFound` removing a live handle directly
+  from the bucket chosen by hashing its own data while leaving all other handles live and
+  unchanged (`HandleSurvivesReplace`), and full contracts for `Delete`, `Len`/`Length`,
+  `IsEmpty`, `Truncate`, `Contains`/`ContainsSlice`/`ContainsAny`, `Slice`, `Equal`, `Clone`,
+  `InsertSlice`/`InsertIter`/`DeleteSlice`/`DeleteFunc`, and `Walk`/`All`/`Values`.
+
+* *Bucket list pointer ownership:*
+  each bucket is a `pluto/dll.Dll[T]`, whose doubly linked `prev`/`next` pointer ownership and
+  O(1) `DeleteFound` splice are proved separately in Phase 3's
+  link:../verification/gobra/dll/dll.gobra[`verification/gobra/dll/dll.gobra`].
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase9_diff_test.go[`TestPhase9HashTabDllDiff`] compares Go
+  against the compiled Dafny driver across deterministic handle-lifecycle traces (`Search` →
+  `Insert` replace → `GetData` → `DeleteFound`) and 16 randomized traces across four hash
+  modes and multiple table sizes, checking every return value and full bucket layout snapshot.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/hash_tab_dll_int/hash_tab_dll_int.go[`verification/go2lean/hash_tab_dll_int/`]
+  checks 9 properties directly on `pluto/hash_tab_dll` (including `SearchDeleteFound` and
+  `HandleSurvivesReplace`): **9/9 hold with 0 counterexamples** (37 properties in all; 22/37
+  exhausted; 31/40 wrapper mutants killed; `DeleteFunc` and `dll.{InsertBeforeHead,AppendAtTail}`
+  translate partially on nil comparisons). Search evidence, not a proof.
+
+* *Scope & assumptions:*
+  caller `eq` must be an equivalence relation agreeing with `hash`, and `DeleteFound` requires
+  a live handle belonging to this table (deleting twice or passing a foreign handle is
+  undefined in Go and excluded by precondition). Nil/zero-value read tolerance,
+  `DeleteFound(nil)` tolerance, and documented constructor/`Insert` panics are pinned by
+  link:../verification/phase9_regressions_test.go[`verification/phase9_regressions_test.go`].
+  `String`/`StringFunc`, `Dump`, JSON (`json.go`), and performance bounds are not modelled.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

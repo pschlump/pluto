@@ -180,3 +180,52 @@ nothing.
 link:../hash_tab_ts[`hash_tab_ts`] — the same API behind a `sync.RWMutex`,
 plus the `Lock`/`Unlock` pair and `Nl*` methods for compound operations.
 The auto-growing alternative is link:../hash_grow_ts[`hash_grow_ts`].
+
+== Formal Verification
+
+`hash_tab` is formally verified in Phase 9
+(link:../verification/manifests/hash_tab.json[`verification/manifests/hash_tab.json`],
+link:../verification/results/phase9-report.md[`verification/results/phase9-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/hash_tab.dfy[`verification/dafny/hash_tab.dfy`] (159/159 verified;
+  slowest single verification condition 0.3s), built on shared
+  link:../verification/dafny/hash_specs.dfy[`verification/dafny/hash_specs.dfy`] (394/394
+  verified), proves generic equivalence-class refinement under any caller equivalence relation
+  `eq` and agreeing `hash`: distinct classes across all chains, bucket placement, in-place
+  replacement or head prepend in `Insert`, lookup completeness in `Search`/`Contains`,
+  single-class unlinking in `Delete`, `Len`/`Length`/`IsEmpty`/`Slice`/`Truncate`, set
+  equality in `Equal`, fresh-table independence in `Clone`, sequential laws for
+  `InsertSlice`/`InsertIter`/`DeleteSlice`/`DeleteFunc`, and bucket-order newest-first
+  traversal with early-stop counts for `Walk`/`All`/`Values`.
+
+* *Separation-logic pointer ownership (`Gobra v26.09` + pinned `Z3 4.16.0`):*
+  link:../verification/gobra/hash_tab/hash_tab.gobra[`verification/gobra/hash_tab/hash_tab.gobra`]
+  (0 errors, non-generic `int` specialization) proves acyclic singly linked `bucketNode` chain
+  ownership (`Chain`), disjoint per-bucket chain ownership with exact length sum (`Table`),
+  and memory-safe pointer updates for `NewHashTab`, `Insert`, `Search`, `Delete`, `Truncate`,
+  and deep-copy `Clone` (returning separately owned `Table(ht) && Table(res)`). Its Go
+  erasure is differentially tested against `pluto/hash_tab.HashTab[int]` in
+  link:../verification/gobra/hash_tab/diff_test.go[`TestGobraHashTabDifferential`].
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase9_diff_test.go[`TestPhase9HashTabDiff`] compares Go against
+  the compiled Dafny driver across deterministic collision/batch traces and 16 randomized
+  traces across four hash modes (including constant-0 full collision) and multiple table
+  sizes, verifying every return value and full bucket-by-bucket layout snapshot.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/hash_tab_int/hash_tab_int.go[`verification/go2lean/hash_tab_int/`]
+  checks 9 properties directly on `pluto/hash_tab`: **9/9 hold with 0 counterexamples**
+  (37 properties in all; 25/37 exhausted; 27/35 wrapper mutants killed; `HashTab.Insert`
+  translates partially because its nil function-field guards are havoc). Search evidence, not
+  a proof.
+
+* *Scope & assumptions:*
+  caller `eq` must be an equivalence relation agreeing with `hash` (`NewHashTab` uses `==` and
+  `hash/maphash`, whose random-seeded values are not modelled). Nil/zero-value read tolerance
+  and documented constructor/`Insert` panics are outside the formal models and pinned by
+  link:../verification/phase9_regressions_test.go[`verification/phase9_regressions_test.go`].
+  `String`/`StringFunc`, `Dump`, JSON (`json.go`), and performance bounds are not modelled.
+  Rerun via `make -C verification dafny dafny-diff gobra go2lean manifests`.

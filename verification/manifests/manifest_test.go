@@ -84,6 +84,8 @@ func TestProofManifests(t *testing.T) {
 		"ranges", "range_set", "range_map",
 		// Phase 8
 		"math_util", "bitmap", "crc", "hashing", "internal/murmur3",
+		// Phase 9
+		"hash_tab", "hash_tab_dll", "hash_tab_bt", "hash_grow",
 	}
 	seen := make(map[string]bool)
 
