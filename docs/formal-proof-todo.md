@@ -745,17 +745,52 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     the report without changing production Go). See
     `verification/results/phase9-report.md`.
 
-- [ ] **Phase 10 (`verify/phase-10-cuckoo-sets-and-views`)** — 7 packages
-  (~3,290 LOC): `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`,
-  `iter_util`, `g_lib`.
-  - *Routes:* Dafny + `go2lean` for pure/array code; Gobra for `cuckoo`
-    kick-chain rollback and live `set_view.MutableView`.
-  - *Properties:* 4-slot shift-derived cuckoo placement & rollback on failed
-    kick chain (`cuckoo`); set algebra & operand adoption (`hash_set`); lazy
-    algebraic dedup & predicate-enforced write-through views (`set_view`);
-    odometer Cartesian & binary PowerSet early-stop (`set_util`); `UniqueIndex`
-    & 4-way diff (`map_util`); `iter.Seq` combinators & `iter.Pull` close
-    (`iter_util`); generic utilities & `Point2D`/`RectHV` planar specs (`g_lib`).
+- [x] **Phase 10 (`verify/phase-10-cuckoo-sets-and-views`)** — **complete
+  (2026-12-12, committed locally on worktree branch)** — 7 packages
+  (3,292 non-test LOC): `cuckoo` (1,212), `hash_set` (797), `set_view` (203),
+  `set_util` (80), `map_util` (88), `iter_util` (367), `g_lib` (545).
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (7 models + verified driver + Go
+    differential tests), Gobra `v26.09` + Z3 `4.16.0` (separation-logic proofs
+    for `cuckoo` kick-chain rollback and live `set_view.MutableView` + Go
+    differential tests), and `go2lean v0.1.3` + Lean `4.35.0` (7 direct-source
+    wrappers with `TestSpecsHold` and `TestWrapperOraclesAreSeparate`).
+  - *Properties:* 4-position nibble-shifted cuckoo placement, hysteresis
+    clamping (`2 * shrinkAt <= growAt`), xorshift64 kick-chain preservation and
+    exact first-write rollback on kick-limit failure, `TryRebuild`, `Scan`
+    (`cuckoo`); finite-set algebra, receiver-aliasing safety, zero-value
+    operand adoption, functional constructors, and 5 set relations
+    (`hash_set`); lazy auxiliary-set-free algebraic deduplication and
+    predicate-enforced write-through `MutableView` (`set_view`); odometer
+    `Cartesian` mixed-radix rank & strict lexicographic order and LSB-first
+    binary `PowerSet` with early stop (`set_util`); atomic `UniqueIndex` and
+    4-way disjoint `Difference`/`DifferenceFunc` partition (`map_util`);
+    iterator combinators, pull-count bounds (`Take(0)`, `Only` ≤ 2, `At(-1)`),
+    and `Peeking` cursor state machine (`iter_util`); generic slice/math
+    utilities and exact real-number `Point2D`/`RectHV` planar predicates and
+    minimum squared-distance optimality (`g_lib`).
+  - *Results:* Dafny 0 errors, 0 warnings across all 8 files — `cuckoo.dfy`
+    905/905, `hash_set.dfy` 973/973, `set_view.dfy` 439/439, `set_util.dfy`
+    265/265, `map_util.dfy` 100/100, `iter_util.dfy` 51/51, `g_lib.dfy` 35/35,
+    `phase10_driver.dfy` 43/43 (2,811 conditions; slowest 2.5 s). Gobra
+    `gobra/cuckoo/cuckoo.gobra` (0 errors, 26 s) and `gobra/set_view/set_view.gobra`
+    (0 errors, 4.3 s) + both differential tests pass. All 7 Go-vs-Dafny
+    differential suites pass, and a 28-mutant seeded-bug check kills **28/28**
+    mutants (after closing 3 blind spots: mid-delete hysteresis check in
+    `cuckoo`, 2-element/pull-count `Only` check in `iter_util`, and `xmax`
+    closed-boundary check in `g_lib`). `go2lean` holds for all 40 specs
+    (140 properties, 0 counterexamples, 0 moot/stuck, 75/140 exhausted,
+    148/200 wrapper mutants killed; `map_util.UniqueIndex` omitted from
+    `go2lean` due to opaque `immutable` bound method values, with both probe
+    witnesses pinned on real Go in `phase10_regressions_test.go`). No
+    production Go source changed.
+  - *Not modelled / caveats:* `hash/maphash` values; nil/zero-value reads and
+    documented panics (pinned in `phase10_regressions_test.go`); `String`/
+    `Dump`/`json.go`; IEEE-754 `float64` rounding, NaN/±Inf, and `math.FMA`
+    contraction guard (scheduled for Phase 27); `cuckoo/scan.go` `pos + count`
+    signed-`int` overflow for `count` near `math.MaxInt`; `iter.Pull` runtime
+    internals; `g_lib.Remove` (`reflect.DeepEqual`), `Abs(MinInt)`/`Pow`
+    overflow, and `DistanceTo` (`math.Sqrt`). See
+    `verification/results/phase10-report.md`.
 
 - [ ] **Phase 11 (`verify/phase-11-guava-maps-and-multisets`)** — 3 packages
   (~3,030 LOC): `bimap`, `linked_hash_map`, `multiset`.

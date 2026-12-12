@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "package": "cuckoo",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "cuckoo/capabilities.go",
+      "sha256": "e3f6eed39de2757840b51d8ddeb1c00bac366f77b40cade0b8895f2337de407c"
+    },
+    {
+      "path": "cuckoo/hash_tab.go",
+      "sha256": "a108cac79e09648a496e15d590c2ae0869e94549a15a35cbe53320bf8a4f5cfb"
+    },
+    {
+      "path": "cuckoo/iter.go",
+      "sha256": "da580a1638ed02cf1d4257262a2d1fb82a6703c019e445799615d0df8b79715b"
+    },
+    {
+      "path": "cuckoo/json.go",
+      "sha256": "581ad767858dedecf1279decfac104d50bd3f0f7645bcfd25aae996357a36599"
+    },
+    {
+      "path": "cuckoo/scan.go",
+      "sha256": "e5d5eac8c91c81e569cfbe236667f071ab9fa0afa5de602d386e2d9b7ab93e14"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashTab",
+    "NewHashTabFunc",
+    "nextPowerOfTwo",
+    "posOf",
+    "placeInto",
+    "tryRebuild",
+    "resizeTo",
+    "Insert",
+    "Search",
+    "Delete",
+    "Len",
+    "Length",
+    "Capacity",
+    "IsEmpty",
+    "Truncate",
+    "Contains",
+    "ContainsSlice",
+    "ContainsAny",
+    "Slice",
+    "Equal",
+    "Clone",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "Walk",
+    "All",
+    "Values",
+    "Scan"
+  ],
+  "properties": [
+    "four_position_nibble_shifted_cuckoo_placement_invariant_CuckooPlaced",
+    "nextPowerOfTwo_returns_least_power_of_two_at_least_max_256_n",
+    "threshold_normalization_enforces_hysteresis_2_times_shrinkAt_le_growAt",
+    "placeInto_preserves_every_stored_class_across_xorshift64_kick_chains_up_to_128",
+    "placeInto_rolls_back_slots_identically_on_kick_limit_failure_Dafny_and_Gobra",
+    "tryRebuild_leaves_table_untouched_on_failure_and_preserves_all_classes_on_success",
+    "Search_and_Delete_inspect_only_four_candidate_slots_and_Delete_best_effort_shrinks",
+    "Scan_cursor_round_trip_default_count_10_stale_generation_restart_and_quiescent_full_coverage",
+    "slice_ownership_and_bounds_safety_of_slots_and_first_write_rollback_log_Gobra",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/cuckoo.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10CuckooDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "separation_logic_slice_ownership_and_rollback_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/cuckoo/cuckoo.gobra"
+      ],
+      "differential_test": "verification/gobra/cuckoo/diff_test.go#TestGobraCuckooRollbackAndDifferential",
+      "scope": "Proves full slice ownership and bounds safety of slots and the 128-entry first-write saved buffer across saveFirst, rollbackSlots, placeInto, searchSlot, and deleteSlot, and proves exact pre-call rollback (!placed ==> forall i :: slots[i] == old(slots[i]))."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/cuckoo_int/cuckoo_int.go"
+      ],
+      "translation_status": "HashTab[int].computeThresholdLens and newHashTab[int] are partial because float64 *, /, >, >= and float64->int conversion are havoc in go2lean v0.1.3; placeInto, Insert, Search, Delete, tryRebuild, Clone, Equal, Truncate, DeleteFunc, and Walk translate complete.",
+      "bounds": "7/7 wrapper specs hold with 0 counterexamples and 0 moot/stuck (27 properties: 15 no_panic, 5 no_hang, 7 postcondition; 11/27 exhausted; 23/30 wrapper mutants killed; 24-36/2000 random trials hit step fuel on 256-slot scans with 0/20 reruns looping). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied eq must be an equivalence relation agreeing with hash; NewHashTab uses == and random-seeded hash/maphash, whose output values are not modelled.",
+    "Pathological hashes where more than 4 distinct keys collide across all 8 resize escalations cause Insert to panic in Go (modelled as ok == false in cuckoo.dfy and pinned in phase10_regressions_test.go).",
+    "IEEE-754 float64 rounding and NaN/non-positive/inverted growAt/shrinkAt thresholds are modelled as exact rationals in Dafny and pinned in verification/phase10_regressions_test.go.",
+    "Scan assumes size < 2^32 and non-overflowing pos + count (same signed-int pos + count observation as hash_grow/scan.go).",
+    "Nil/zero-value read-only tables, constructor/writer panics, Info.Saturation float64 division, String/StringFunc, Dump, and json.go are SHA-256 pinned but outside the formal proof models.",
+    "No probabilistic load-threshold or amortized complexity claims are proved."
+  ],
+  "escape_hatches": []
+}

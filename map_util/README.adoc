@@ -5,3 +5,35 @@ duplicates; a Func form supports custom key equality/hash. Difference and
 DifferenceFunc partition two Go maps into common, differing, left-only, and
 right-only entries. The Func form accepts non-comparable values. Results are
 fresh mutable maps. No `_ts` twin is needed for these stateless functions.
+
+== Formal Verification
+
+`map_util` is formally verified in Phase 10
+(link:../verification/manifests/map_util.json[`verification/manifests/map_util.json`],
+link:../verification/results/phase10-report.md[`verification/results/phase10-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/map_util.dfy[`verification/dafny/map_util.dfy`] (100/100 verified;
+  slowest single verification condition 0.1s) proves `UniqueIndex`/`UniqueIndexFunc` succeeds
+  iff all derived keys are pairwise distinct (publishing no partial result on duplicates) and
+  proves `Difference`/`DifferenceFunc` partitions `left.Keys ∪ right.Keys` into four
+  pairwise-disjoint maps (`Common`, `Differing`, `LeftOnly`, `RightOnly`) with exact values
+  and both cardinality identities.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase10_diff_test.go[`TestPhase10MapUtilDiff`] compares Go against
+  the compiled Dafny driver for `UniqueIndex` (distinct and duplicate keys) and `Difference`.
+
+* *Direct-source bounded search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/map_util_int/map_util_int.go[`verification/go2lean/map_util_int/`]
+  checks `Difference` and `DifferenceFunc`: **2/2 hold with 0 counterexamples** (9 properties;
+  27/33 wrapper mutants killed). `UniqueIndex` is omitted from `go2lean` because
+  `immutable.Map` uses bound method values (`lookup$bound`/`getOrAdd$bound`) that `go2lean`
+  v0.1.3 treats as opaque; the probe witness inputs are pinned on real Go in
+  link:../verification/phase10_regressions_test.go[`verification/phase10_regressions_test.go`].
+
+* *Scope & assumptions:*
+  `hash/maphash` seeding, `immutable.Map` internals (Phase 13), and nil-key/nil-equal panics
+  (pinned in `phase10_regressions_test.go`) are outside the proof model. Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

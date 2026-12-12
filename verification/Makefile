@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–9).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–10).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/ ./gobra/hash_tab/
+	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/ ./gobra/hash_tab/ ./gobra/cuckoo/ ./gobra/set_view/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -81,6 +81,14 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_tab_bt.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_grow.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase9_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/cuckoo.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hash_set.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/set_view.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/set_util.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/map_util.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/iter_util.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/g_lib.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase10_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -96,7 +104,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 binary_search_st_int fenwick_tree_int segment_tree_int sparse_vector_int \
                 ranges_int range_set_int range_map_int \
                 crc_int hashing_int bitmap_int \
-                hash_tab_int hash_tab_dll_int hash_tab_bt_int hash_grow_int
+                hash_tab_int hash_tab_dll_int hash_tab_bt_int hash_grow_int \
+                cuckoo_int hash_set_int set_view_int set_util_int map_util_int iter_util_int g_lib_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \
@@ -117,6 +126,8 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dll/dll.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/binomial_queue/binomial_queue.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hash_tab/hash_tab.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/cuckoo/cuckoo.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/set_view/set_view.gobra
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

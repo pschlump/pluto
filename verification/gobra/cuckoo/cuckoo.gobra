@@ -1,0 +1,304 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 10 Gobra separation-logic proof for pluto/cuckoo (cuckoo/hash_tab.go;
+// specialized to int).
+//
+// The Dafny model (dafny/cuckoo.dfy) proves the generic finite-set refinement,
+// resize hysteresis, Scan, and batch laws; this file proves the SLICE-OWNERSHIP
+// AND ROLLBACK side of cuckoo's core placement engine:
+//   - full read/write slice ownership of `slots []slot` (len == size >= 256)
+//     across all four nibble-shifted candidate reads and writes;
+//   - ownership and bounds safety of the fixed-capacity `saved []savedSlot`
+//     first-write rollback buffer (len == maxKicks == 128, nSaved <= kicks);
+//   - exact first-write invariant via pure ghost position set `savedSet set[int]`:
+//     every modified position belongs to savedSet, and saved[0..nSaved) holds
+//     pairwise-distinct positions matching savedSet with their exact pre-call
+//     slot values;
+//   - exact rollback theorem: when placeInto returns false (kick limit 128
+//     reached), every slot in `slots` is restored identically to its pre-call
+//     value (`forall i :: slots[i] == old(slots[i])`), leaving no half-placed
+//     or dropped element;
+//   - bounds-safe O(1) lookup (`searchSlot`) and deletion (`deleteSlot`)
+//     preserving full slice ownership.
+//
+// Zero escape hatches (no assume / inhale / exhale / axiom / decreases _).
+
+package cuckoo_gobra
+
+const (
+	numPositions = 4
+	minTableSize = 256
+	maxKicks     = 128
+)
+
+type slot struct {
+	data int
+	hash uint64
+	used bool
+}
+
+type savedSlot struct {
+	pos  int
+	prev slot
+}
+
+// Pure nibble-shifted candidate index matching cuckoo/hash_tab.go:posOf.
+requires size >= minTableSize && 0 <= i && i < numPositions && h >= 0
+ensures 0 <= p && p < size
+decreases
+pure func posOf(h uint64, i int, size int) (p int) {
+	return int((i == 0 ? h : (i == 1 ? h / 16 : (i == 2 ? h / 256 : h / 4096))) % uint64(size))
+}
+
+// Deterministic displacement-index step (0..3).
+requires st >= 0
+ensures nextSt >= 0 && 0 <= idx && idx < numPositions
+decreases
+func nextKickIdx(st uint64) (nextSt uint64, idx int) {
+	nextSt = st + 1
+	idx = int(nextSt % 4)
+	return nextSt, idx
+}
+
+// Snapshot of all slots as a ghost mathematical sequence.
+ghost
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i], 1/2)
+ensures len(res) == len(slots)
+ensures forall i int :: 0 <= i && i < len(slots) ==> res[i] == slots[i]
+decreases
+pure func slotSeq(slots []slot) (res seq[slot]) {
+	return slotSeqPrefix(slots, len(slots))
+}
+
+ghost
+requires 0 <= k && k <= len(slots)
+requires forall i int :: 0 <= i && i < k ==> acc(&slots[i], 1/2)
+ensures len(res) == k
+ensures forall i int :: 0 <= i && i < k ==> res[i] == slots[i]
+decreases k
+pure func slotSeqPrefix(slots []slot, k int) (res seq[slot]) {
+	return k == 0 ? seq[slot]{} : slotSeqPrefix(slots, k-1) ++ seq[slot]{slots[k-1]}
+}
+
+// Pure ghost set of positions in a pure sequence of positions (NO heap reads!).
+ghost
+ensures forall i int :: 0 <= i && i < len(ps) ==> ps[i] elem res
+decreases len(ps)
+pure func posSet(ps seq[int]) (res set[int]) {
+	return len(ps) == 0 ? set[int]{} : set[int]{ps[0]} union posSet(ps[1:])
+}
+
+ghost
+requires forall i int :: 0 <= i && i < len(ps) ==> ps[i] != p
+ensures !(p elem posSet(ps))
+decreases len(ps)
+func lemmaNotInPosSet(ps seq[int], p int) {
+	if len(ps) > 0 {
+		lemmaNotInPosSet(ps[1:], p)
+	}
+}
+
+ghost
+ensures posSet(ps ++ seq[int]{p}) == posSet(ps) union set[int]{p}
+decreases len(ps)
+func lemmaPosSetSnoc(ps seq[int], p int) {
+	if len(ps) == 0 {
+		s1 := seq[int]{p}
+		assert len(s1) == 1 && s1[0] == p && s1[1:] == seq[int]{}
+		assert posSet(seq[int]{}) == set[int]{}
+		assert ps ++ s1 == s1
+		assert posSet(s1) == set[int]{p} union posSet(s1[1:])
+	} else {
+		assert (ps ++ seq[int]{p})[0] == ps[0]
+		assert (ps ++ seq[int]{p})[1:] == ps[1:] ++ seq[int]{p}
+		lemmaPosSetSnoc(ps[1:], p)
+	}
+}
+
+// Record the first pre-call value of position p in saved[0..nSaved).
+requires len(slots) >= minTableSize && 0 <= p && p < len(slots)
+requires len(saved) == maxKicks && 0 <= nSaved && nSaved < maxKicks
+requires len(orig) == len(slots) && len(ps) == nSaved
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i], 1/2)
+requires forall i int :: 0 <= i && i < len(saved) ==> acc(&saved[i])
+requires forall k int :: 0 <= k && k < nSaved ==>
+	saved[k].pos == ps[k] && 0 <= ps[k] && ps[k] < len(slots) && saved[k].prev == orig[ps[k]]
+requires forall a, b int :: 0 <= a && a < b && b < nSaved ==> ps[a] != ps[b]
+requires forall q int :: 0 <= q && q < len(slots) && slots[q] != orig[q] ==> q elem posSet(ps)
+ensures forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i], 1/2)
+ensures forall i int :: 0 <= i && i < len(saved) ==> acc(&saved[i])
+ensures nSaved <= newNSaved && newNSaved <= nSaved + 1 && len(newPs) == newNSaved
+ensures forall k int :: 0 <= k && k < newNSaved ==>
+	saved[k].pos == newPs[k] && 0 <= newPs[k] && newPs[k] < len(slots) && saved[k].prev == orig[newPs[k]]
+ensures forall a, b int :: 0 <= a && a < b && b < newNSaved ==> newPs[a] != newPs[b]
+ensures forall q int :: 0 <= q && q < len(slots) && slots[q] != orig[q] ==> q elem posSet(newPs)
+ensures p elem posSet(newPs)
+decreases
+func saveFirst(slots []slot, saved []savedSlot, nSaved int, p int, ghost orig seq[slot], ghost ps seq[int]) (newNSaved int, ghost newPs seq[int]) {
+	invariant 0 <= i && i <= nSaved
+	invariant forall j int :: 0 <= j && j < len(saved) ==> acc(&saved[j], 1/2)
+	invariant forall k int :: 0 <= k && k < nSaved ==> saved[k].pos == ps[k]
+	invariant forall k int :: 0 <= k && k < i ==> ps[k] != p
+	decreases nSaved - i
+	for i := 0; i < nSaved; i++ {
+		if saved[i].pos == p {
+			assert ps[i] == p
+			return nSaved, ps
+		}
+	}
+	lemmaNotInPosSet(ps, p)
+	assert slots[p] == orig[p]
+	saved[nSaved] = savedSlot{pos: p, prev: slots[p]}
+	newPs = ps ++ seq[int]{p}
+	lemmaPosSetSnoc(ps, p)
+	return nSaved + 1, newPs
+}
+
+// Restore every modified slot from saved[0..nSaved), proving slots == orig.
+requires len(slots) >= minTableSize && len(orig) == len(slots)
+requires len(saved) == maxKicks && 0 <= nSaved && nSaved <= maxKicks && len(ps) == nSaved
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+requires forall i int :: 0 <= i && i < len(saved) ==> acc(&saved[i], 1/2)
+requires forall k int :: 0 <= k && k < nSaved ==>
+	saved[k].pos == ps[k] && 0 <= ps[k] && ps[k] < len(slots) && saved[k].prev == orig[ps[k]]
+requires forall a, b int :: 0 <= a && a < b && b < nSaved ==> ps[a] != ps[b]
+requires forall q int :: 0 <= q && q < len(slots) && slots[q] != orig[q] ==> q elem posSet(ps)
+ensures forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+ensures forall i int :: 0 <= i && i < len(saved) ==> acc(&saved[i], 1/2)
+ensures forall q int :: 0 <= q && q < len(slots) ==> slots[q] == orig[q]
+decreases
+func rollbackSlots(slots []slot, saved []savedSlot, nSaved int, ghost orig seq[slot], ghost ps seq[int]) {
+	invariant 0 <= i && i <= nSaved
+	invariant forall j int :: 0 <= j && j < len(slots) ==> acc(&slots[j])
+	invariant forall j int :: 0 <= j && j < len(saved) ==> acc(&saved[j], 1/2)
+	invariant forall k int :: 0 <= k && k < nSaved ==>
+		saved[k].pos == ps[k] && 0 <= ps[k] && ps[k] < len(slots) && saved[k].prev == orig[ps[k]]
+	invariant forall q int :: 0 <= q && q < len(slots) && slots[q] != orig[q] ==> q elem posSet(ps[i:])
+	decreases nSaved - i
+	for i := 0; i < nSaved; i++ {
+		pos := saved[i].pos
+		oldVal := saved[i].prev
+		assert ps[i:][0] == pos
+		assert ps[i:][1:] == ps[i+1:]
+		slots[pos] = oldVal
+	}
+	assert ps[nSaved:] == seq[int]{}
+}
+
+// Go's placeInto(slots, mask, h, item): proves full memory safety, fast-path
+// placement, 128-kick displacement loop, and exact pre-call rollback on failure.
+requires len(slots) >= minTableSize && h >= 0
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+requires forall i int :: 0 <= i && i < len(slots) && slots[i].used ==> slots[i].hash >= 0
+ensures forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+ensures forall i int :: 0 <= i && i < len(slots) && slots[i].used ==> slots[i].hash >= 0
+ensures !placed ==> (forall i int :: 0 <= i && i < len(slots) ==> slots[i] == old(slots[i]))
+decreases
+func placeInto(slots []slot, h uint64, item int) (placed bool) {
+	size := len(slots)
+	ghost orig := slotSeq(slots)
+	cur, curH := item, h
+
+	// Fast path: check all 4 candidate positions.
+	invariant 0 <= i && i <= numPositions
+	invariant forall j int :: 0 <= j && j < size ==> acc(&slots[j]) && slots[j] == orig[j]
+	decreases numPositions - i
+	for i := 0; i < numPositions; i++ {
+		p := posOf(curH, i, size)
+		if !slots[p].used {
+			slots[p] = slot{data: cur, hash: curH, used: true}
+			return true
+		}
+	}
+
+	st := h + 1
+	saved := make([]savedSlot, maxKicks)
+	nSaved := 0
+	ghost ps := seq[int]{}
+
+	invariant 0 <= kicks && kicks <= maxKicks
+	invariant 0 <= nSaved && nSaved <= kicks && len(ps) == nSaved
+	invariant curH >= 0 && st >= 0
+	invariant len(saved) == maxKicks
+	invariant forall j int :: 0 <= j && j < size ==> acc(&slots[j])
+	invariant forall j int :: 0 <= j && j < size && slots[j].used ==> slots[j].hash >= 0
+	invariant forall j int :: 0 <= j && j < maxKicks ==> acc(&saved[j])
+	invariant forall k int :: 0 <= k && k < nSaved ==>
+		saved[k].pos == ps[k] && 0 <= ps[k] && ps[k] < size && saved[k].prev == orig[ps[k]]
+	invariant forall a, b int :: 0 <= a && a < b && b < nSaved ==> ps[a] != ps[b]
+	invariant forall q int :: 0 <= q && q < size && slots[q] != orig[q] ==> q elem posSet(ps)
+	decreases maxKicks - kicks
+	for kicks := 0; kicks < maxKicks; kicks++ {
+		var idx int
+		st, idx = nextKickIdx(st)
+		p := posOf(curH, idx, size)
+		if !slots[p].used {
+			slots[p] = slot{data: cur, hash: curH, used: true}
+			return true
+		}
+		nSaved, ps = saveFirst(slots, saved, nSaved, p, orig, ps)
+		displaced := slots[p]
+		slots[p] = slot{data: cur, hash: curH, used: true}
+		cur, curH = displaced.data, displaced.hash
+
+		invariant 0 <= i && i <= numPositions
+		invariant curH >= 0
+		invariant forall j int :: 0 <= j && j < size ==> acc(&slots[j])
+		invariant forall j int :: 0 <= j && j < size && slots[j].used ==> slots[j].hash >= 0
+		invariant forall q int :: 0 <= q && q < size && slots[q] != orig[q] ==> q elem posSet(ps)
+		decreases numPositions - i
+		for i := 0; i < numPositions; i++ {
+			q := posOf(curH, i, size)
+			if !slots[q].used {
+				slots[q] = slot{data: cur, hash: curH, used: true}
+				return true
+			}
+		}
+	}
+
+	rollbackSlots(slots, saved, nSaved, orig, ps)
+	return false
+}
+
+// Bounds-safe O(1) lookup across the 4 candidate positions.
+requires len(slots) >= minTableSize && h >= 0
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i], 1/2)
+ensures forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i], 1/2)
+ensures found ==> rv == find
+ensures !found ==> rv == 0
+decreases
+func searchSlot(slots []slot, h uint64, find int) (rv int, found bool) {
+	size := len(slots)
+	invariant 0 <= i && i <= numPositions
+	invariant forall j int :: 0 <= j && j < size ==> acc(&slots[j], 1/2)
+	decreases numPositions - i
+	for i := 0; i < numPositions; i++ {
+		p := posOf(h, i, size)
+		if slots[p].used && slots[p].hash == h && slots[p].data == find {
+			return slots[p].data, true
+		}
+	}
+	return 0, false
+}
+
+// Bounds-safe O(1) deletion across the 4 candidate positions.
+requires len(slots) >= minTableSize && h >= 0
+requires forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+ensures forall i int :: 0 <= i && i < len(slots) ==> acc(&slots[i])
+ensures !found ==> (forall i int :: 0 <= i && i < len(slots) ==> slots[i] == old(slots[i]))
+decreases
+func deleteSlot(slots []slot, h uint64, find int) (found bool) {
+	size := len(slots)
+	invariant 0 <= i && i <= numPositions
+	invariant forall j int :: 0 <= j && j < size ==> acc(&slots[j]) && slots[j] == old(slots[j])
+	decreases numPositions - i
+	for i := 0; i < numPositions; i++ {
+		p := posOf(h, i, size)
+		if slots[p].used && slots[p].hash == h && slots[p].data == find {
+			slots[p] = slot{}
+			return true
+		}
+	}
+	return false
+}

@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–9; 42 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–10; 49 verified packages).
 
 ## Isolation contract
 
@@ -33,12 +33,12 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
 | `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phase 1: `shell_sort`, `heap`, `union_find`, `merge_sort`; Phase 2: `stack`, `queue`, `evicting_queue`; Phase 3: `quicklist`, `stream`; Phase 4: `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`; Phase 5: `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`; Phase 6: `binomial_queue`, `fib_heap`; Phase 7: `ranges`, `range_set`, `range_map`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`; Phase 8: `math_util`, `bitmap`, `crc`, `hashing`; Phase 9: `hash_specs`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`), CLI drivers, and Go differential tests |
-| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 35 packages (`shell_sort`, `heap`, `union_find`, `merge_sort`, `stack`, `queue`, `evicting_queue`, `bag`, `quicklist`, `quick_sort`, `heap_sort`, `multiway_merge`, `string_sort`, `ordering`, `priority_queue`, `multiway_pq`, `stable_pq`, `min_max_pq`, `index_pq`, `binomial_queue`, `fib_heap`, `binary_search_st`, `fenwick_tree`, `segment_tree`, `sparse_vector`, `ranges`, `range_set`, `range_map`, `crc`, `hashing`, `bitmap`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`), each Phase 7, Phase 8, and Phase 9 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
-| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (whole-container, Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), and `hash_tab`'s singly linked bucket chains and whole-table ownership (`NewHashTab`, `Insert`, `Search`, `Delete`, `Truncate`, `Clone`, Phase 9), plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 42 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
-| `regressions_test.go`, `phase8_regressions_test.go`, `phase9_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md` through `phase9-report.md`) |
+| `dafny/` | Verified Dafny models (Phases 1–8; Phase 9: `hash_specs`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`; Phase 10: `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`, `iter_util`, `g_lib`), CLI drivers, and Go differential tests |
+| `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 42 packages (Phases 1–9 plus Phase 10: `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`, `iter_util`, `g_lib`), each Phase 7–10 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
+| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), `hash_tab` (Phase 9), `cuckoo` kick-chain rollback and `set_view.MutableView` live write-through ownership (Phase 10), plus Go-subset probes (`generics_spike/`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 49 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `regressions_test.go`, `phase8_regressions_test.go`, `phase9_regressions_test.go`, `phase10_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
+| `results/` | Phase reports (`phase0-report.md` through `phase10-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -49,10 +49,10 @@ From this directory (`verification/`):
 make doctor       # check local toolchain pins
 make manifests    # verify SHA-256 source hashes & zero escape hatches
 make regressions  # run every phase's edge-case regressions, the go2lean wrapper self-checks & the Gobra differential tests
-make dafny        # verify all 48 Dafny files with pinned Z3 4.16.0
+make dafny        # verify all 56 Dafny files with pinned Z3 4.16.0
 make dafny-diff   # run Go differential tests against compiled Dafny models
-make go2lean      # compile, generate specs, and run search on all 35 packages
-make gobra        # verify common.gobra, the comparator probe, and 7 package proofs
+make go2lean      # compile, generate specs, and run search on all 42 packages
+make gobra        # verify common.gobra, the comparator probe, and 9 package proofs
 make all          # run all of the above
 ```
 
