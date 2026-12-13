@@ -34,3 +34,8 @@ go2lean. `phase25_mutations.py` mutation-checks the executable harness.
 Phase 25 also corrected `PairedAccumulator.Merge`: the cross-product correction
 now uses the post-merge X mean, supplying the required `nA/(nA+nB)` weighting.
 The 17/33 split collinear regression detects the former slope error.
+
+Phase 27 adds the verified `ieee754.dfy` special-value and Welford rounding-step
+model. Real-Go tests cover same/opposite infinities, NaN propagation through
+merge, and bitwise `math.Min`/`math.Max` parity; the Phase 27 mutation campaign
+kills the corresponding source changes.

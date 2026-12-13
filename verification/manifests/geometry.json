@@ -5,6 +5,7 @@
   "status": "verified_phase26",
   "updated": "2026-12-13",
   "source_files": [
+    {"path":"geometry/geometry.go","sha256":"daa73e9bb3ce384261314778e54f29b4b83d47006b07d78958c584cfd05eee47"},
     {"path":"geometry/graham_scan.go","sha256":"8745a0ee664c172370b561c033b32231604986f7165f2933434af7f79975f93b"},
     {"path":"geometry/closest_pair.go","sha256":"13bbe3f5ce5f8e126d1839171773d5ec0253fd2e2665ff2dc22b9106be0950ee"},
     {"path":"geometry/farthest_pair.go","sha256":"3fe757e5fc3f59996e0d07a1eed06da4acb9bf5768a7e2d3a7b99b97fdd85f65"}
@@ -13,7 +14,9 @@
   "properties": ["hull_is_counterclockwise_with_collinear_corners_removed","closest_pair_is_exhaustively_minimal","farthest_pair_is_exhaustively_maximal"],
   "routes": [
     {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exact_orientation_and_exhaustive_distance_certificates","proof_files":["verification/dafny/numerical_geometry.dfy","verification/dafny/phase26_driver.dfy"],"differential_test":"verification/dafny/phase26_diff_test.go#TestPhase26PairDistanceDiff"},
-    {"tool":"go","tool_version":"1.27.4","claim_type":"hull_and_exhaustive_pair_regressions","proof_files":["verification/phase26_regression_test.go"]}
+    {"tool":"go","tool_version":"1.27.4","claim_type":"hull_and_exhaustive_pair_regressions","proof_files":["verification/phase26_regression_test.go"]},
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"nan_orientation_and_rounding_error_model","proof_files":["verification/dafny/ieee754.dfy"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"nan_rejection_and_ieee_witnesses","proof_files":["verification/phase27_regression_test.go","verification/phase27_mutations.py"]}
   ],
   "assumptions": ["Exact integer models certify selected orientation and distance predicates; production floating-point calculations are compared with explicit tolerances."],
   "escape_hatches": []

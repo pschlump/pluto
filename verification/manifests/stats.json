@@ -15,7 +15,9 @@
     {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_selection_algebraic_merge_and_rational_quantile_model","proof_files":["verification/dafny/stats.dfy","verification/dafny/phase25_driver.dfy"],"differential_test":"verification/dafny/phase25_diff_test.go#TestPhase25Type7Differential"},
     {"tool":"go2lean","tool_version":"v0.1.3","claim_type":"direct_source_bounded_no_panic_no_hang_and_successful_exact_rank_postcondition","proof_files":["verification/go2lean/stats_int/stats_int.go"]},
     {"tool":"go","tool_version":"1.27.4","claim_type":"real_source_quantile_welford_paired_extrema_and_nan_regressions","proof_files":["verification/phase25_regression_test.go"]},
-    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"22_exact_source_mutations_killed","proof_files":["verification/phase25_mutations.py"]}
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"22_exact_source_mutations_killed","proof_files":["verification/phase25_mutations.py"]},
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"signed_extrema_nan_infinity_and_welford_rounding_step_model","proof_files":["verification/dafny/ieee754.dfy"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"nonfinite_accumulator_merge_and_bitwise_extrema_regressions","proof_files":["verification/phase27_regression_test.go","verification/phase27_mutations.py"]}
   ],
   "assumptions": ["Dafny Type-7 differential uses small integer-valued inputs and exact rational ranks; final Go floating-point conversion is compared with a 1e-9 tolerance.","go2lean v0.1.3 marks floating-point comparisons and arithmetic as partial/havoc; its route covers control flow, successful exact-rank results, and bounded search rather than floating-point value semantics.","Dafny partition termination is bounded by explicit fuel; it is not a proof about Go execution time or stack usage."],
   "escape_hatches": []

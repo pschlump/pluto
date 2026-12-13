@@ -1050,7 +1050,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     completeness vs `PointSet` (`kd_tree`); geohash bit-interleaving &
     conservative range completeness (`geo`).
 
-- [ ] **Phase 27 (`verify/phase-27-ieee754-error-bounds`)** — floating-point
+- [x] **Phase 27 (`verify/phase-27-ieee754-error-bounds`)** — floating-point
   assurance layer over Phases 25–26 (`stats`, `fft`, `gauss`, `geometry`,
   `g_lib`, `kd_tree`, `geo`).
   - *Routes:* Rocq/Flocq or Lean/Dafny IEEE-754 framework.

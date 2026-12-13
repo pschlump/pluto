@@ -165,12 +165,13 @@ with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
   translates complete (zero partial notes) and checks 8 slice/integer properties: **8/8 hold
   with 0 counterexamples** (20 properties; 18/20 exhausted; 2/2 wrapper mutants killed).
 
-* *Scope & assumptions:*
-  `Point2D`/`RectHV` are proved over exact mathematical reals here; IEEE-754 `float64`
-  rounding, NaN/±Inf handling, and the unfused `math.FMA(x, y, 0)` contraction pin belong to
-  Phase 27 (`verify/phase-27-ieee754-error-bounds`), with degenerate `CCW(a, b, b) == 0` and
-  NaN/inverted-rect witnesses pinned in
-  link:../verification/phase10_regressions_test.go[`verification/phase10_regressions_test.go`].
+* *Phase 27 IEEE-754 assurance:*
+  `verification/dafny/ieee754.dfy` proves NaN orientation, signed-zero extrema,
+  and recursive relative-error bounds. Real-Go tests pin 100 finite degenerate
+  `CCW(a, b, b) == 0` cases through the unfused `math.FMA(x, y, 0)` guard, plus
+  NaN/±Inf rectangle behavior. Twelve exact-source mutations are killed. The
+  formal error model uses exact reals; hardware overflow and rounding witnesses
+  are covered by `verification/phase27_regression_test.go`.
   Signed integer overflow in `Abs(MinInt)`/`Pow`, `Remove` (`reflect.DeepEqual`), map key
   ordering, `SortSlice`, `FormatSorted`, `Ptr`, and `DistanceTo` (`math.Sqrt`) are outside the
   proof model. Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
