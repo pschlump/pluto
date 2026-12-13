@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "package": "suffix_array",
+  "phase": 19,
+  "status": "verified_phase19",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "suffix_array/suffix_array.go", "sha256": "4da269bcae0e57c26628dd27c8ae9b8590199f83dd44c02300fc531b1caf0ae1"},
+    {"path": "suffix_array/lcs.go", "sha256": "17290ddda393cd25650eda333baa170a7c9cc8a6b8816751453e4a7bc9d189b4"}
+  ],
+  "covered_symbols": [
+    "NewSuffixArray", "Len", "Index", "Select", "LCP", "Rank", "LongestRepeatedSubstring",
+    "LCS", "secondRank", "pickSeparator"
+  ],
+  "properties": [
+    "sorted_suffix_order_is_a_complete_duplicate_free_permutation_under_byte_lexicographic_order",
+    "lcp_entries_are_exact_common_prefix_lengths_of_adjacent_sorted_suffixes_and_rank_is_the_inverse_permutation",
+    "longest_repeated_substring_is_the_maximum_adjacent_lcp_with_first_sorted_ties",
+    "lcs_chooses_an_unused_separator_and_the_maximum_cross_half_adjacent_lcp",
+    "lcs_reports_false_only_when_the_inputs_use_all_256_byte_values"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_sorted_suffix_lcp_and_lcs_model_with_differential_traces",
+      "proof_files": ["verification/dafny/suffix_array.dfy", "verification/dafny/phase19_driver.dfy"],
+      "differential_test": "verification/dafny/phase19_diff_test.go#TestPhase19SuffixArrayDiff",
+      "scope": "Proves 36 verification units over unbounded byte sequences: lexical transitivity/totality, insertion construction of a complete sorted suffix permutation, exact common-prefix and LCP tables, inverse rank, maximum adjacent-LCP repeated substrings, separator selection, and maximum cross-half adjacent-LCP common substrings. Differential traces cover 400 mixed binary texts plus 1,600 LCS input pairs."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "finite_suffix_order_ownership_and_bounded_navigation_proof",
+      "proof_files": ["verification/gobra/suffix_array/suffix_array.gobra"],
+      "scope": "Proves finite text/order slice ownership, equal lengths, suffix bounds and duplicate-free order; exact At indexing, bounded successful Rank search, and fuel-bounded Prefix comparison. Lexical sortedness, complete permutation, exact LCP maxima and LCS semantics are proved in Dafny and checked against production by differential tests."
+    }
+  ],
+  "assumptions": [
+    "The Dafny suffix sorter is a functional specification; production prefix doubling and Kasai construction are checked against it rather than claimed to be translation-validated implementation-by-implementation.",
+    "The Gobra Rank postcondition proves a bounded successful index; exact inverse-rank and sortedness properties reside in the Dafny model and differential checks.",
+    "Nil, zero-value, Select and out-of-range behavior are pinned by real-Go regressions rather than fully modeled in Dafny.",
+    "No runtime or allocation complexity claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

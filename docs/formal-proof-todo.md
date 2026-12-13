@@ -949,13 +949,22 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     and production tests rather than translation validation. See
     `verification/results/phase18-report.md`.
 
-- [ ] **Phase 19 (`verify/phase-19-strings-and-suffix-array`)** — 2 packages
+- [x] **Phase 19 (`verify/phase-19-strings-and-suffix-array`)** — 2 packages
   (~615 LOC): `substring`, `suffix_array`.
-  - *Routes:* Dafny + `go2lean`.
-  - *Properties:* leftmost-match semantics for KMP DFA, Boyer–Moore skip table,
-    and Las Vegas Rabin–Karp verification (`substring`); suffix permutation &
-    lexicographic order, Kasai LCP theorem, two-string LCS separator soundness
-    (`suffix_array`).
+  - *Routes:* Dafny 4.11.0 + Z3 4.16.0: 59 model verification units and 13
+    executable-driver units; Gobra v26.09 + Z3 4.16.0: both bounded memory and
+    arithmetic models verify with zero errors.
+  - *Properties:* KMP borders and transitions, Boyer–Moore rightmost skips,
+    Rabin–Karp rolling hashes and exact verification; complete sorted suffix
+    permutations, adjacent LCP and inverse rank, first-sorted repeated-substring
+    ties, and separator-based cross-half LCS.
+  - *Evidence:* 80 seeded 100-operation traces per all three searchers, 400
+    suffix-array texts, 1,600 LCS pairs, and exhaustive small-input regressions;
+    19/19 production mutants killed. SHA-256 manifests distinguish the unbounded
+    functional specifications from bounded Gobra contracts. Prefix doubling,
+    Kasai construction, production pointer/table loops, runtime, and allocation
+    behavior are differentially and exhaustively tested rather than claimed as
+    translation-validated. See `verification/results/phase19-report.md`.
 
 - [ ] **Phase 20 (`verify/phase-20-regex-and-automata`)** — 4 packages +
   `examples/grep` oracle (~1,780 LOC): `srcpos`, `regex_ast`, `nfa`, `dfa`.

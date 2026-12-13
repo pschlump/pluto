@@ -1,0 +1,81 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package substring_gobra
+
+type DFA struct {
+	states []int
+}
+
+pred (d *DFA) Mem() {
+	acc(&d.states) && len(d.states) == 512 &&
+	(forall i int :: 0 <= i && i < len(d.states) ==>
+		acc(&d.states[i]) && 0 <= d.states[i] && d.states[i] < 2)
+}
+
+requires d != nil && d.Mem()
+requires 0 <= state && state < 2 && 0 <= c && c < 256
+ensures d.Mem()
+ensures 0 <= res && res < 2
+ensures res == old(unfolding d.Mem() in d.states[state*256+c])
+decreases
+func (d *DFA) Step(state int, c int) (res int) {
+	unfold d.Mem()
+	res = d.states[state*256+c]
+	fold d.Mem()
+	return res
+}
+
+requires d != nil && d.Mem()
+requires 0 <= state && state < 2 && 0 <= c && c < 256
+requires 0 <= next && next < 2
+ensures d.Mem()
+ensures unfolding d.Mem() in d.states[state*256+c] == next
+ensures unfolding d.Mem() in len(d.states) == old(unfolding d.Mem() in len(d.states))
+decreases
+func (d *DFA) Set(state int, c int, next int) {
+	unfold d.Mem()
+	d.states[state*256+c] = next
+	fold d.Mem()
+}
+
+type BadChar struct {
+	last []int
+}
+
+pred (b *BadChar) Mem() {
+	acc(&b.last) && len(b.last) == 256 &&
+	(forall i int :: 0 <= i && i < len(b.last) ==>
+		acc(&b.last[i]) && -1 <= b.last[i])
+}
+
+requires b != nil && b.Mem()
+requires 0 <= c && c < 256 && 0 <= offset && offset < patternLength
+ensures b.Mem()
+ensures res >= 1
+ensures res == (offset - old(unfolding b.Mem() in b.last[c]) >= 1 ?
+	offset - old(unfolding b.Mem() in b.last[c]) : 1)
+decreases
+func (b *BadChar) Skip(c int, offset int, patternLength int) (res int) {
+	unfold b.Mem()
+	res = offset - b.last[c]
+	if res < 1 {
+		res = 1
+	}
+	fold b.Mem()
+	return res
+}
+
+requires mod > 0
+ensures res == (base*(h-outgoing*high)+digit) % mod
+decreases
+func Roll(h int, outgoing int, high int, digit int, base int, mod int) (res int) {
+	return (base*(h-outgoing*high)+digit) % mod
+}
+
+requires mod > 0
+ensures res == (base*h+digit) % mod
+decreases
+func AppendHash(h int, digit int, base int, mod int) (res int) {
+	return (base*h+digit) % mod
+}
