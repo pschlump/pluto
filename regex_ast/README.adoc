@@ -1,0 +1,13 @@
+= regex_ast
+
+A byte-oriented regular-expression parser and AST with source positions,
+classes, grouping, alternation, concatenation, and repetition.
+
+== Formal verification
+
+Phase 20 supplies a total functional Dafny parser and an unbounded derivative
+model of regex acceptance, longest prefixes, and end-of-input behavior. Gobra
+proves bounded class-slice safety and exact range/escape semantics. Eight
+thousand randomized parser traces compare canonical ASTs or exact error offsets
+with production. See `../verification/manifests/regex_ast.json` and
+`../verification/results/phase20-report.md` for assumptions and proof scope.

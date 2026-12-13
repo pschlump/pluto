@@ -10,9 +10,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -114,6 +114,11 @@ dafny:
 	dafny verify --verification-time-limit 120 --solver-path "$(Z3_416_EXE)" dafny/substring.dfy
 	dafny verify --verification-time-limit 120 --solver-path "$(Z3_416_EXE)" dafny/suffix_array.dfy
 	dafny verify --verification-time-limit 120 --solver-path "$(Z3_416_EXE)" dafny/phase19_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/srcpos.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/regex_ast.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/regex_parser.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/automata.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase20_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -172,6 +177,10 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/patricia_trie/patricia_trie.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/substring/substring.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/suffix_array/suffix_array.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/srcpos/srcpos.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/regex_ast/regex_ast.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/nfa/nfa.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dfa/dfa.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -199,6 +208,9 @@ phase18-mutations:
 
 phase19-mutations:
 	python3 phase19_mutations.py
+
+phase20-mutations:
+	python3 phase20_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

@@ -1,0 +1,13 @@
+= srcpos
+
+One-based line/column and zero-based byte-offset source positions, located
+errors, and ordered error lists.
+
+== Formal verification
+
+Phase 20 models exact byte-offset advancement, concatenation, newline/column
+updates, and clamped prefix mapping in Dafny. A bounded Gobra model proves
+slice memory safety, termination, and exact offsets. Randomized traces compare
+4,000 `Advance`/`Within` cases with the real Go implementation; deterministic
+regressions cover errors and error lists. See `../verification/manifests/srcpos.json`
+and `../verification/results/phase20-report.md` for the exact scope.

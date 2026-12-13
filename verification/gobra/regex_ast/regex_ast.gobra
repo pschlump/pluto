@@ -1,0 +1,53 @@
+package regex_ast
+
+requires acc(ranges) && len(ranges) % 2 == 0
+requires forall i int :: 0 <= i && i < len(ranges) ==>
+	0 <= ranges[i] && ranges[i] < 256 && (i % 2 == 1 ==> ranges[i-1] <= ranges[i])
+ensures acc(ranges)
+ensures res == (exists i int :: 0 <= i && i < len(ranges) / 2 &&
+	ranges[2*i] <= int(b) && int(b) <= ranges[2*i+1])
+decreases
+func RawClass(ranges []int, b byte) (res bool) {
+	i := 0
+	invariant acc(ranges)
+	invariant 0 <= i && i <= len(ranges) / 2
+	invariant forall j int :: 0 <= j && j < i ==>
+		int(b) < ranges[2*j] || ranges[2*j+1] < int(b)
+	decreases len(ranges)/2 - i
+	for i < len(ranges)/2 {
+		if ranges[2*i] <= int(b) && int(b) <= ranges[2*i+1] {
+			return true
+		}
+		i++
+	}
+	return false
+}
+
+requires acc(ranges) && len(ranges) % 2 == 0
+requires forall i int :: 0 <= i && i < len(ranges) ==>
+	0 <= ranges[i] && ranges[i] < 256 && (i % 2 == 1 ==> ranges[i-1] <= ranges[i])
+ensures acc(ranges)
+ensures res == ((exists i int :: 0 <= i && i < len(ranges) / 2 &&
+	ranges[2*i] <= int(b) && int(b) <= ranges[2*i+1]) != negated)
+decreases
+func ClassContains(ranges []int, negated bool, b byte) (res bool) {
+	raw := RawClass(ranges, b)
+	if negated {
+		return !raw
+	}
+	return raw
+}
+
+ensures c == 110 ==> res == 10
+ensures c == 116 ==> res == 9
+ensures c == 114 ==> res == 13
+ensures c == 48 ==> res == 0
+ensures c != 110 && c != 116 && c != 114 && c != 48 ==> res == c
+decreases
+func Escape(c byte) (res byte) {
+	if c == 110 { return 10 }
+	if c == 116 { return 9 }
+	if c == 114 { return 13 }
+	if c == 48 { return 0 }
+	return c
+}

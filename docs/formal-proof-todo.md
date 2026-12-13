@@ -966,7 +966,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     behavior are differentially and exhaustively tested rather than claimed as
     translation-validated. See `verification/results/phase19-report.md`.
 
-- [ ] **Phase 20 (`verify/phase-20-regex-and-automata`)** — 4 packages +
+- [x] **Phase 20 (`verify/phase-20-regex-and-automata`)** — 4 packages +
   `examples/grep` oracle (~1,780 LOC): `srcpos`, `regex_ast`, `nfa`, `dfa`.
   - *Routes:* Dafny / Lean for automata language equivalence; `go2lean` / Gobra
     for parser & simulator safety.
@@ -976,6 +976,17 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     byte-class compression, Hopcroft-style minimization preserving `Start`/`StartBOL`
     and lowest-rule tie-breaking (excluding informational `LiveRules`/`LivePos`),
     `MaxStates` guard, and NFA≡DFA language equivalence (`dfa`).
+  - *Evidence:* 70 Dafny verification units across source positions, regex
+    semantics/parser, finite automata and the executable driver; bounded Gobra
+    models for source positions, class/escape handling, sparse sets and DFA steps.
+    Eight thousand randomized parser traces, 3,200 NFA/DFA/minimized-DFA matches
+    and 4,000 source-position cases compare real Go with the models. Direct
+    regressions cover malformed patterns, cloning/repetition, BOL/EOF, multiple
+    rules and `MaxStates`; 20/20 production mutants killed. SHA-256 manifests
+    distinguish the unbounded functional/quotient models from bounded memory
+    proofs. Production parser, Thompson construction and refinement are
+    differentially tested rather than claimed translation-validated. See
+    `verification/results/phase20-report.md`.
 
 ---
 

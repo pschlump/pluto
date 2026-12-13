@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "package": "regex_ast",
+  "phase": 20,
+  "status": "verified_phase20",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "regex_ast/regex_ast.go", "sha256": "e67cc18dd8d14b2f5395b1a89eaa678232433c5b4b5fbfc3b38b4cf5957b51f6"}
+  ],
+  "covered_symbols": [
+    "Parse", "MustParse", "Node.String", "Clone", "Repeat", "Unanchored",
+    "parser.parseAlt", "parser.parseCat", "parser.parsePostfix", "parser.parseAtom",
+    "parser.parseEscape", "parser.parseClass", "parser.classByte"
+  ],
+  "properties": [
+    "parser_results_are_well_formed_and_offsets_remain_inside_the_pattern",
+    "literal_dot_class_empty_bol_and_eol_have_exact_derivative_semantics",
+    "plus_is_one_or_more_and_question_is_optional_for_nullable_and_eof_semantics",
+    "end_of_input_is_accepted_only_at_the_actual_input_end",
+    "longest_returns_an_accepting_prefix_and_excludes_every_longer_candidate"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_regex_derivative_and_functional_parser_model_with_differential_traces",
+      "proof_files": ["verification/dafny/regex_ast.dfy", "verification/dafny/regex_parser.dfy", "verification/dafny/phase20_driver.dfy"],
+      "differential_test": "verification/dafny/phase20_diff_test.go#TestPhase20ParserDiff",
+      "scope": "Proves 19 regex verification units and 12 parser units. The parser models alternation, concatenation, repeated postfix operators, groups, classes, ranges and escapes. Eight thousand randomized byte-pattern traces compare canonical ASTs or exact error offsets with production."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "finite_class_slice_and_escape_semantics_proof",
+      "proof_files": ["verification/gobra/regex_ast/regex_ast.gobra"],
+      "scope": "Proves slice memory safety and exact inclusive-range membership, negation, and escape-byte mappings. Arbitrary AST pointer ownership and parser loops are handled by the functional model and real-Go tests."
+    }
+  ],
+  "assumptions": [
+    "The parser is a separately compiled functional model, not generated Go; correspondence is established by differential traces rather than translation validation.",
+    "The derivative model uses binary left-associated Cat/Alt nodes; production variadic nodes are normalized without changing their language for trace comparison.",
+    "Clone, String, Repeat, Unanchored, source-position attachment and malformed-input behavior are pinned by real-Go regressions.",
+    "No runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}
