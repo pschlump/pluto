@@ -865,12 +865,21 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 #### Track B — Search trees, skip lists, tries & automata (Phases 14–20)
 
-- [ ] **Phase 14 (`verify/phase-14-bst-and-splay`)** — 2 packages (~2,100 LOC):
-  `binary_tree`, `splay_tree`.
-  - *Routes:* Gobra.
-  - *Properties:* recursive tree ownership, BST order invariant, node multiset
-    refinement, delete child-shape soundness, top-down splay restructuring
-    preserving in-order sequence.
+- [x] **Phase 14 (`verify/phase-14-bst-and-splay`)** — **complete (2026-12-12,
+  committed locally on worktree branch)** — `binary_tree`, `splay_tree`.
+  - *Routes:* Gobra `v26.09` + Z3 `4.16.0` (bounded ownership/rotation proofs),
+  exact Go differential models, and deterministic regressions.
+  - *Properties:* root/child ownership, BST order and node-set refinement,
+    DeleteMin inorder suffix, exact left/right rotation invariance, and full
+    top-down splay shape/inorder preservation in differential tests.
+  - *Results:* both Gobra proofs report 0 errors, 150 bounded-BST traces and
+    150 full-shape splay traces pass, and **12/12** production mutants die.
+    No production Go source changed.
+  - *Not modelled / caveats:* Gobra uses bounded three-node BST and two-node
+    splay specializations. The complete top-down splay loop is covered by exact
+    full-shape differential tests rather than a Gobra loop proof. Iterators,
+    clone/equality, JSON, and complexity claims are outside the proof models.
+    See `verification/results/phase14-report.md`.
 
 - [ ] **Phase 15 (`verify/phase-15-avl-and-tree-set`)** — 2 packages (~2,780 LOC):
   `avl_tree`, `tree_set`.

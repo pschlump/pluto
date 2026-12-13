@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–13; 55 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–14; 57 verified packages).
 
 ## Isolation contract
 
@@ -31,14 +31,14 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | Path | Role |
 |---|---|
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
-| `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `phase11-mutations`, `phase12-mutations`, `phase13-mutations`, `doctor`) |
+| `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `phase11-mutations`, `phase12-mutations`, `phase13-mutations`, `phase14-mutations`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
 | `dafny/` | Verified Dafny models (Phases 1–8; Phase 9: `hash_specs`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`; Phase 10: `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`, `iter_util`, `g_lib`; Phase 11: `bimap`, `linked_hash_map`, `multiset`; Phase 12: `multimap`; Phase 13: `table`, `immutable`), CLI drivers, and Go differential tests |
 | `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 48 packages (Phases 1–12 plus Phase 13: `table`, `immutable`), each Phase 7–13 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
-| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), `hash_tab` (Phase 9), `cuckoo` kick-chain rollback and `set_view.MutableView` live write-through ownership (Phase 10), and bounded `bimap`, `linked_hash_map`, and `multiset` models (Phase 11), and a bounded `multimap` live-view model (Phase 12), bounded `table` and defensive-copy `immutable` models (Phase 13), plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 55 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
-| `regressions_test.go`, `phase8_regressions_test.go`, `phase9_regressions_test.go`, `phase10_regressions_test.go`, `phase11_regressions_test.go`, `phase12_regressions_test.go`, `phase13_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md` through `phase13-report.md`) |
+| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), `hash_tab` (Phase 9), `cuckoo` kick-chain rollback and `set_view.MutableView` live write-through ownership (Phase 10), and bounded `bimap`, `linked_hash_map`, and `multiset` models (Phase 11), and a bounded `multimap` live-view model (Phase 12), bounded `table` and defensive-copy `immutable` models (Phase 13), and bounded `binary_tree`/`splay_tree` ownership and rotation proofs (Phase 14), plus Go-subset probes (`generics_spike/`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 57 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `regressions_test.go`, `phase8_regressions_test.go`, `phase9_regressions_test.go`, `phase10_regressions_test.go`, `phase11_regressions_test.go`, `phase12_regressions_test.go`, `phase13_regressions_test.go`, `phase14_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
+| `results/` | Phase reports (`phase0-report.md` through `phase14-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -52,10 +52,11 @@ make regressions  # run every phase's edge-case regressions, the go2lean wrapper
 make dafny        # verify all 65 Dafny files with pinned Z3 4.16.0
 make dafny-diff   # run Go differential tests against compiled Dafny models
 make go2lean      # compile, generate specs, and run search on all 48 packages
-make gobra        # verify common.gobra, the comparator probe, and 15 package proofs
+make gobra        # verify common.gobra, the comparator probe, and 17 package proofs
 make phase11-mutations # kill 24 one-at-a-time production mutations
 make phase12-mutations # kill 16 one-at-a-time production mutations
 make phase13-mutations # kill 16 one-at-a-time production mutations
+make phase14-mutations # kill 12 one-at-a-time production mutations
 make all          # run all of the above
 ```
 

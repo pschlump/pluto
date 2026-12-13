@@ -231,3 +231,10 @@ only when, the batch would actually store an element; an empty batch is
 tolerated everywhere.  Every other new method is a total function on the
 read side (`Slice` of nil is nil, `String` of nil is `[]`, `Equal` of nil
 is equality with an empty tree, `DeleteFunc` on nil returns false).
+
+== Formal verification
+
+Phase 14 verifies ownership and exact inorder preservation for core splay
+rotations with Gobra, plus full-shape differential tests of the complete
+ top-down algorithm. See `../verification/results/phase14-report.md` and
+`../verification/manifests/splay_tree.json` for the exact proof scope.

@@ -252,3 +252,10 @@ tolerated everywhere.  Every other new method is a total function on the
 read side (`Slice` of nil is nil, `String` of nil is `[]`, `Equal` of nil
 is equality with an empty tree, `DeleteFunc` on nil returns false).
 
+
+== Formal verification
+
+Phase 14 verifies root/child ownership, BST order, bounded insertion, and exact
+DeleteMin inorder-suffix behavior with Gobra and production differential tests.
+See `../verification/results/phase14-report.md` and
+`../verification/manifests/binary_tree.json` for the exact proof scope.

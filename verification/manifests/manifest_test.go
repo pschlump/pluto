@@ -94,6 +94,8 @@ func TestProofManifests(t *testing.T) {
 		"multimap",
 		// Phase 13
 		"table", "immutable",
+		// Phase 14
+		"binary_tree", "splay_tree",
 	}
 	seen := make(map[string]bool)
 
