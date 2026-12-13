@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "package": "skip_list",
+  "phase": 17,
+  "status": "verified_phase17",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "skip_list/skip_list.go", "sha256": "29fe4136ce2fe8ef5143af2a99abde964edfa54d615096b33c586c3f113adc95"},
+    {"path": "skip_list/capabilities.go", "sha256": "71e32d2c2d11965cd18266767a21a60a7eb67fc8f882a7a9ac2a32e7285db270"},
+    {"path": "skip_list/iter.go", "sha256": "a913cea9dc87a942afc478f21ed01fbd95ea10307cece031583aaa1860a8b959"},
+    {"path": "skip_list/json.go", "sha256": "bed36a321714035a03585662017fc15a1a5dbd0900f95f4ea70c9963c85c93d2"},
+    {"path": "skip_list/rank.go", "sha256": "f11f20cd9b16f139da225189b6f020fd93629a1986e5cb6a8571dc36bc98a594"},
+    {"path": "skip_list/range.go", "sha256": "1ca293557b67383477c29038b8ca605cfe5bdaaa24c6edc2e1db82ec6390b377"},
+    {"path": "skip_list/range_navigation.go", "sha256": "579f310e7ed5a2d3dbe30e6db65486d9715ca2f141de035356ab9d7a9b1f2d77"}
+  ],
+  "covered_symbols": [
+    "NewSkipList", "NewSkipListFunc", "Compare", "Insert", "Search", "Contains", "Delete",
+    "FindMin", "FindMax", "Rank", "AtIndex", "Ceil", "Floor", "Lower", "Higher",
+    "CountRange", "RangeOf", "DeleteRange", "DeleteByRank", "Len", "Length", "IsEmpty",
+    "Truncate", "Depth", "Dump", "Slice", "String", "StringFunc", "Clone", "Equal",
+    "All", "Backward", "InsertSlice", "InsertIter", "DeleteSlice", "DeleteFunc",
+    "ContainsSlice", "ContainsAny", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "sorted_sequence_insert_replaces_duplicates_and_delete_has_exact_membership",
+    "rank_and_index_are_exact_inverse_positions_for_present_keys",
+    "floor_ceil_lower_and_higher_have_exact_neighbor_semantics",
+    "closed_range_count_range_delete_range_and_delete_by_rank_have_exact_sorted_sequence_semantics",
+    "each_forward_span_counts_level_zero_positions_from_the_sentinel_through_the_nil_tail",
+    "a_complete_deterministic_span_chain_totals_node_count_plus_one"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_sorted_skip_list_query_range_update_and_deterministic_span_arithmetic_model",
+      "proof_files": ["verification/dafny/skip_list.dfy", "verification/dafny/phase17_driver.dfy"],
+      "differential_test": "verification/dafny/phase17_diff_test.go#TestPhase17SkipListDiff",
+      "scope": "Proves exact membership, rank/index, neighbor, closed-range and deletion semantics over arbitrary finite sorted sequences, and span-chain arithmetic independently of random tower heights. Runs 80 randomized 100-operation real-Go traces with full snapshots and positional/range queries."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_non_generic_linked_chain_ownership_and_positive_span_update_proof",
+      "proof_files": ["verification/gobra/skip_list/skip_list.gobra"],
+      "scope": "Proves bounded linked-chain ownership, exact stored length, positive spans, reading the first span, and absorbing a strictly smaller removed span without changing length."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; production generics are modeled as Dafny and Gobra ints.",
+    "Random tower heights affect performance and the selected chain, but are deliberately independent of the proved level-zero positional and span arithmetic.",
+    "The Dafny implementation is a separately compiled functional model; correspondence with production is established by seeded differential traces rather than translation validation.",
+    "The Gobra model is a bounded single-level chain; complete multi-level insertion and splice-out are exercised by differential, regression, and production invariant tests.",
+    "JSON, clone/equality, nil/zero-value behavior, and convenience methods are pinned by Go tests but are not all modeled formally.",
+    "No randomized level-distribution, worst-case runtime, or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

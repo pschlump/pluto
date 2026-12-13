@@ -916,13 +916,22 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     bounded to three nodes and two one-child rotation shapes. See
     `verification/results/phase16-report.md`.
 
-- [ ] **Phase 17 (`verify/phase-17-btree-and-skiplist`)** — 2 packages
-  (~2,310 LOC): `b_tree`, `skip_list`.
-  - *Routes:* Gobra + Dafny.
-  - *Properties:* multiway node occupancy (order ≥ 3), sorted keys/children,
-    bottom-up split/merge/rebalancing (`b_tree`); ordered level lists, span
-    consistency for `Rank`/`AtIndex`/`DeleteByRank` (deterministic transition
-    theorem separated from random tower heights, `skip_list`).
+- [x] **Phase 17 (`verify/phase-17-btree-and-skip-list`)** — **complete (2026-12-13,
+  committed locally on worktree branch)** — `b_tree`, `skip_list`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (unbounded functional models and
+    executable differential driver), Gobra `v26.09` (bounded sorted-sequence
+    and linked-chain proofs), and deterministic real-Go regressions.
+  - *Measured evidence:* B-tree 33 and skip-list 33 Dafny verification units,
+    0 errors; driver 12 units, 0 errors; both Gobra models 0 errors. Differential
+    testing covers 80 × 100 operations for every B-tree order 3–8 and 80 × 100
+    mixed skip-list operations. All 16 targeted production mutants were killed.
+  - *Scope:* B-tree order, occupancy, uniform leaf depth, split/promotion/local
+    merge, and exact sorted updates; skip-list rank/index, neighbors, closed
+    ranges, range/rank deletion, and span arithmetic. Complete production
+    pointer rebalancing and multi-level splice operations are differentially
+    tested rather than translation-validated. Random tower heights, iterators,
+    JSON, convenience methods, and complexity claims are outside the proof
+    models. See `verification/results/phase17-report.md`.
 
 - [ ] **Phase 18 (`verify/phase-18-tries`)** — 3 packages (~2,220 LOC):
   `trie`, `tst`, `patricia_trie`.

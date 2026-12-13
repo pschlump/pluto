@@ -1,0 +1,83 @@
+package btree
+
+ghost
+decreases
+pure func StrictlyIncreasing(keys seq[int]) bool {
+  return forall i int, j int :: 0 <= i && i < j && j < len(keys) ==> keys[i] < keys[j]
+}
+
+ghost
+decreases
+pure func seqInsert(keys seq[int], index int, key int) seq[int] {
+  return keys[0:index] ++ seq[int]{key} ++ keys[index:len(keys)]
+}
+
+ghost
+requires StrictlyIncreasing(keys)
+requires 0 <= index && index <= len(keys)
+requires index == 0 || keys[index-1] < key
+requires index == len(keys) || key < keys[index]
+ensures result == seqInsert(keys, index, key)
+ensures StrictlyIncreasing(result)
+ensures len(result) == len(keys) + 1
+decreases
+pure func Insert(keys seq[int], index int, key int) (result seq[int]) {
+  return seqInsert(keys, index, key)
+}
+
+ghost
+decreases
+pure func seqRemove(keys seq[int], index int) seq[int] {
+  return keys[0:index] ++ keys[index+1:len(keys)]
+}
+
+ghost
+requires StrictlyIncreasing(keys)
+requires 0 <= index && index < len(keys)
+ensures result == seqRemove(keys, index)
+ensures StrictlyIncreasing(result)
+ensures len(result) == len(keys) - 1
+decreases
+pure func Remove(keys seq[int], index int) (result seq[int]) {
+  return seqRemove(keys, index)
+}
+
+ghost
+requires StrictlyIncreasing(keys)
+requires 0 <= mid && mid < len(keys)
+ensures result == keys[0:mid]
+ensures StrictlyIncreasing(result)
+decreases
+pure func SplitLeft(keys seq[int], mid int) (result seq[int]) {
+  return keys[0:mid]
+}
+
+ghost
+requires StrictlyIncreasing(keys)
+requires 0 <= mid && mid < len(keys)
+ensures result == keys[mid]
+decreases
+pure func SplitMedian(keys seq[int], mid int) (result int) {
+  return keys[mid]
+}
+
+ghost
+requires StrictlyIncreasing(keys)
+requires 0 <= mid && mid < len(keys)
+ensures result == keys[mid+1:len(keys)]
+ensures StrictlyIncreasing(result)
+decreases
+pure func SplitRight(keys seq[int], mid int) (result seq[int]) {
+  return keys[mid+1:len(keys)]
+}
+
+ghost
+requires StrictlyIncreasing(leftKeys)
+requires StrictlyIncreasing(rightKeys)
+requires forall x int :: x elem leftKeys ==> x < median
+requires forall x int :: x elem rightKeys ==> median < x
+ensures result == leftKeys ++ seq[int]{median} ++ rightKeys
+decreases
+pure func Merge(leftKeys seq[int], median int, rightKeys seq[int]) (result seq[int]) {
+  return leftKeys ++ seq[int]{median} ++ rightKeys
+}

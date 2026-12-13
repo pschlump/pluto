@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "package": "b_tree",
+  "phase": 17,
+  "status": "verified_phase17",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "b_tree/b_tree.go", "sha256": "0e43f0faa0125a89ed9a7604a840e95384e87f28fdefc1789ada0b2b79af8931"},
+    {"path": "b_tree/capabilities.go", "sha256": "c41b113a961d49e75ff6c4c5e7b8cbd5784cee37624bf2bbf1dd51ce7203df98"},
+    {"path": "b_tree/iter.go", "sha256": "85e8fa2b3121e0835eab3ecca5befd3fbd6eef20ee7b3bb0a418e51f58a6ecc3"},
+    {"path": "b_tree/json.go", "sha256": "d19275d932aff03a065ceb94666ad490f1ff0d171d1dc0f21e4ef16857917069"}
+  ],
+  "covered_symbols": [
+    "NewBTree", "NewBTreeFunc", "Compare", "Insert", "Search", "Contains", "Delete",
+    "DeleteMin", "DeleteMax", "FindMin", "FindMax", "Len", "Length", "IsEmpty",
+    "Truncate", "Depth", "Dump", "Slice", "String", "StringFunc", "Clone", "Equal",
+    "All", "Backward", "InsertSlice", "InsertIter", "DeleteSlice", "DeleteFunc",
+    "ContainsSlice", "ContainsAny", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "arbitrary_finite_btree_values_have_strict_interleaved_inorder_and_occupancy_bounds",
+    "all_leaves_have_the_same_depth",
+    "split_preserves_interleaved_inorder_order_occupancy_and_uniform_leaf_depth",
+    "promoting_a_split_median_preserves_root_validity_and_exact_contents",
+    "merging_two_minimum_occupancy_siblings_with_their_separator_preserves_order_shape_and_contents",
+    "sorted_sequence_insert_replaces_duplicates_and_delete_has_exact_membership"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_btree_shape_split_promotion_merge_and_differential_sorted_update_model",
+      "proof_files": ["verification/dafny/b_tree.dfy", "verification/dafny/phase17_driver.dfy"],
+      "differential_test": "verification/dafny/phase17_diff_test.go#TestPhase17BTreeDiff",
+      "scope": "Proves strict order, node occupancy, uniform leaf depth, split and root-promotion preservation, and exact local merge semantics over arbitrary finite B-tree values. Sorted sequence updates drive 80 randomized 100-operation real-Go traces for each order from 3 through 8, including extrema and indexed forward/reverse iteration."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_non_generic_sorted_node_sequence_operation_proof",
+      "proof_files": ["verification/gobra/b_tree/b_tree.gobra"],
+      "scope": "Proves exact sequence results for insertion, removal, split-left, split-median, split-right and merge, plus strict ordering for insertion, removal and split slices. All functions have bodies; multiset and complete tree-shape arguments are proved in Dafny."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; production generics are modeled as Dafny and Gobra ints.",
+    "The complete pointer-based production insertion and deletion rebalancing algorithms are exercised by differential and production invariant tests; the formal proof establishes unbounded value invariants and local split/promotion/merge transformations, not a full translation proof of every production branch.",
+    "The merge proof covers the local case of two minimum-occupancy siblings plus their separator under 2*minimum+1 <= maximum.",
+    "The Dafny implementation is a separately compiled functional model; correspondence with production is established by seeded differential traces rather than translation validation.",
+    "The Gobra route models bounded sorted node-key sequences and does not claim pointer ownership for production B-tree nodes.",
+    "JSON, clone/equality, nil/zero-value behavior, and convenience methods are pinned by Go tests but are not all modeled formally.",
+    "No worst-case runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}
