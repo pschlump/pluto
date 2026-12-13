@@ -1,0 +1,121 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package rb_tree_gobra
+
+type Node struct {
+	data        int
+	red         bool
+	left, right *Node
+}
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+pred (t *Tree) Mem() {
+	acc(&t.root) && acc(&t.size) && 0 <= t.size && t.size <= 3 &&
+	(t.root == nil ==> t.size == 0) &&
+	(t.root != nil ==> t.size > 0 && acc(&t.root.data) && acc(&t.root.red) && acc(&t.root.left) && acc(&t.root.right) && !t.root.red &&
+		(t.root.left != nil ==> acc(&t.root.left.data) && acc(&t.root.left.red) && acc(&t.root.left.left) && acc(&t.root.left.right) &&
+			t.root.left.left == nil && t.root.left.right == nil) &&
+		(t.root.right != nil ==> acc(&t.root.right.data) && acc(&t.root.right.red) && acc(&t.root.right.left) && acc(&t.root.right.right) &&
+			t.root.right.left == nil && t.root.right.right == nil) &&
+		(t.root.left == nil && t.root.right == nil ==> t.size == 1) &&
+		((t.root.left == nil) != (t.root.right == nil) ==> t.size == 2) &&
+		(t.root.left != nil && t.root.right != nil ==> t.size == 3))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func LeftValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.left == nil ? seq[int]{} : seq[int]{t.root.left.data})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func RightValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.right == nil ? seq[int]{} : seq[int]{t.root.right.data})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Inorder(t *Tree) (res seq[int]) {
+	return LeftValues(t) ++ (unfolding t.Mem() in (t.root == nil ? seq[int]{} : seq[int]{t.root.data})) ++ RightValues(t)
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Ordered(t *Tree) bool {
+	return unfolding t.Mem() in
+		(t.root == nil || ((t.root.left != nil ==> t.root.left.data < t.root.data) &&
+			(t.root.right != nil ==> t.root.data < t.root.right.data)))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func RedBlack(t *Tree) bool {
+	return unfolding t.Mem() in t.root == nil ||
+		(!t.root.red &&
+			(t.root.left != nil && t.root.red ==> !t.root.left.red) &&
+			(t.root.right != nil && t.root.red ==> !t.root.right.red) &&
+			(t.root.left != nil && t.root.left.red && t.root.left.left != nil ==> !t.root.left.left.red) &&
+			(t.root.right != nil && t.root.right.red && t.root.right.right != nil ==> !t.root.right.right.red) &&
+			((t.root.left == nil) != (t.root.right == nil) ==>
+				(t.root.left != nil ==> t.root.left.red) && (t.root.right != nil ==> t.root.right.red)) &&
+			(t.root.left != nil && t.root.right != nil ==> t.root.left.red == t.root.right.red))
+}
+
+requires t != nil && t.Mem() && Ordered(t) && RedBlack(t)
+requires unfolding t.Mem() in t.root != nil && t.root.left != nil && t.root.right == nil
+ensures t.Mem() && Ordered(t) && RedBlack(t)
+ensures Inorder(t) == old(Inorder(t))
+decreases
+func (t *Tree) RotateRightRecolor() {
+	ghost oldValues := Inorder(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.left
+	assert pivot.data < oldRoot.data
+	oldRoot.left = pivot.right
+	pivot.right = oldRoot
+	pivot.red = false
+	oldRoot.red = true
+	t.root = pivot
+	assert pivot.left == nil && pivot.right == oldRoot
+	assert oldRoot.left == nil && oldRoot.right == nil
+	assert t.root == pivot && t.root.right == oldRoot
+	fold t.Mem()
+	assert Inorder(t) == oldValues
+	assert Ordered(t) && RedBlack(t)
+}
+
+requires t != nil && t.Mem() && Ordered(t) && RedBlack(t)
+requires unfolding t.Mem() in t.root != nil && t.root.right != nil && t.root.left == nil
+ensures t.Mem() && Ordered(t) && RedBlack(t)
+ensures Inorder(t) == old(Inorder(t))
+decreases
+func (t *Tree) RotateLeftRecolor() {
+	ghost oldValues := Inorder(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.right
+	assert oldRoot.data < pivot.data
+	oldRoot.right = pivot.left
+	pivot.left = oldRoot
+	pivot.red = false
+	oldRoot.red = true
+	t.root = pivot
+	assert pivot.right == nil && pivot.left == oldRoot
+	assert oldRoot.left == nil && oldRoot.right == nil
+	assert t.root == pivot && t.root.left == oldRoot
+	fold t.Mem()
+	assert Inorder(t) == oldValues
+	assert Ordered(t) && RedBlack(t)
+}

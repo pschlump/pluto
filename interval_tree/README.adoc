@@ -218,3 +218,19 @@ pluto's differences, per house convention:
 
 `IntervalFromRange`, `InsertRange`, and `OverlapsRange` accept only closed bounded
 `ranges.Range` values; open or unbounded inputs return ErrUnsupportedRange.
+
+== Formal verification
+
+Phase 16 adds an unbounded Dafny model of lexicographically ordered closed
+intervals, exact insertion/deletion, inclusive overlap and stabbing queries,
+and the `maxHi` subtree augmentation. It proves cache-correct left and right
+rotations. The compiled model is compared with real Go over 80 seeded
+90-operation traces, checking complete forward/reverse contents and exact
+query results after every operation.
+
+A bounded non-generic Gobra model proves ownership, ordering, and exact cached
+maxima for a root with up to two leaf children, including both one-child
+rotations. Full red-black fixup branches are covered by production invariant
+and differential tests. SHA-256 source pins, exact assumptions, and proof
+commands are in `verification/manifests/interval_tree.json` and
+`verification/results/phase16-report.md`.

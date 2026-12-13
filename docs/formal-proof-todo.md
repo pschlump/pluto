@@ -898,13 +898,23 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     outside the formal models and pinned by production/regression tests. See
     `verification/results/phase15-report.md`.
 
-- [ ] **Phase 16 (`verify/phase-16-rb-and-interval-trees`)** — 2 packages
-  (~2,170 LOC): `rb_tree`, `interval_tree`.
-  - *Routes:* Gobra + Dafny.
-  - *Properties:* all 5 CLRS red-black properties with parent pointers and
-    O(1)-space successor traversal (`rb_tree`); closed-interval `Hi >= Lo`
-    guard, `maxHi` augmentation & `fixMax` maintenance, overlap/stabbing search
-    completeness (`interval_tree`).
+- [x] **Phase 16 (`verify/phase-16-rb-and-interval`)** — **complete (2026-12-13,
+  committed locally on worktree branch)** — `rb_tree`, `interval_tree`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (unbounded functional models and
+    executable differential driver), Gobra `v26.09` (bounded ownership and
+    rotation proofs), and deterministic real-Go regressions.
+  - *Properties:* sorted red-black contents, equal black height, no red-red
+    edges, root color and recolored rotations; exact closed-interval overlap
+    and stabbing semantics plus `maxHi`-preserving rotations.
+  - *Results:* Dafny verifies 29 red-black and 18 interval proof units, both
+    Gobra models report 0 errors, 80 100-operation red-black traces and 80
+    90-operation interval traces pass, and **14/14** production mutants die.
+    No production Go source changed.
+  - *Not modelled / caveats:* full CLRS insertion/deletion fixup branches are
+    covered by production invariant and differential tests, with local formal
+    rotation proofs rather than full translation validation. Gobra models are
+    bounded to three nodes and two one-child rotation shapes. See
+    `verification/results/phase16-report.md`.
 
 - [ ] **Phase 17 (`verify/phase-17-btree-and-skiplist`)** — 2 packages
   (~2,310 LOC): `b_tree`, `skip_list`.

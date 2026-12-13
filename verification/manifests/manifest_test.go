@@ -98,6 +98,8 @@ func TestProofManifests(t *testing.T) {
 		"binary_tree", "splay_tree",
 		// Phase 15
 		"avl_tree", "tree_set",
+		// Phase 16
+		"rb_tree", "interval_tree",
 	}
 	seen := make(map[string]bool)
 
