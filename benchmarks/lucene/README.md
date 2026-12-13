@@ -77,18 +77,63 @@ For the pinned public relevance contract:
 go run ./benchmarks/lucene/relevance
 ```
 
-For an opt-in resumable soak campaign (stop with `touch benchmarks/lucene/.cache/soak/stop`):
+To enforce the named laptop's generous local workload budgets, set
+`BUDGETS=benchmarks/lucene/laptop-budgets.json` when running workloads.
+
+## Resumable soak
+
+Start an opt-in campaign from the repository root:
 
 ```sh
 ./benchmarks/lucene/run-soak.sh
 ```
 
-The watchdog pauses below 50% battery, resumes at 60%, polls every 30 seconds, and
-fails closed when macOS battery status is unavailable unless `BATTERY_ALLOW_UNKNOWN=1`.
-`SOAK_STATE`, `SOAK_CASES`, `SOAK_CAMPAIGN_HOURS`, and `SOAK_BATTERY_HELPER` are
-configurable. No multi-night result is implied by the runner's tests. To enforce the
-named laptop's generous local budgets, set
-`BUDGETS=benchmarks/lucene/laptop-budgets.json` when running workloads.
+A new campaign defaults to a fixed seed, a seven-day deadline, and 100 cases per
+bounded process. Cases are deterministic functions of the campaign seed and case
+number. The runner checkpoints progress and completed-case journals under
+`benchmarks/lucene/.cache/soak/`; restarting resumes the existing campaign without
+extending its deadline. A live-PID lock prevents two runners from sharing one state
+directory.
+
+Request a clean stop with:
+
+```sh
+touch benchmarks/lucene/.cache/soak/stop
+```
+
+The stop file is checked between cases. After the current case and checkpoint finish,
+the runner exits. Remove `stop` and invoke `run-soak.sh` again to resume before the
+campaign deadline. To start a separate campaign, use a different `SOAK_STATE`
+directory rather than copying an existing campaign.
+
+The watchdog requires 50% battery before starting a chunk, resumes charging at 60%,
+and polls every 30 seconds. Battery waits are not active soak time. On macOS,
+unavailable battery status pauses the runner unless `BATTERY_ALLOW_UNKNOWN=1` is set.
+`SOAK_STATE`, `SOAK_CASES`, `SOAK_CAMPAIGN_HOURS`, `SOAK_PAUSE_AT`,
+`SOAK_RESUME_AT`, `SOAK_POLL_SECONDS`, and `SOAK_BATTERY_HELPER` are configurable.
+Changing `SOAK_CAMPAIGN_HOURS` does not extend an existing campaign.
+
+`soak.json` contains completed cases, the next case, active execution seconds, and the
+last checkpoint. `campaign.json` records the seed, fixed deadline, and source revision.
+Failures are persisted immediately as deduplicated JSON files in `findings/`, each
+with the failing cases, error, revision, and a reproduction command. Replay any case
+without changing campaign state:
+
+```sh
+go run ./benchmarks/lucene/soak -seed 344878044239 -replay-case 6382431
+```
+
+Preserve every finding before cleaning a campaign. Once a clean run is summarized and
+its detailed journals are no longer needed, remove its ignored state and helper to
+reclaim disk space and make the next run a fresh campaign:
+
+```sh
+rm -rf benchmarks/lucene/.cache/soak
+rm -f benchmarks/lucene/.cache/bin/pluto-soak
+```
+
+The completed initial campaign and its limitations are recorded in
+`docs/search-hardening-evidence.md`.
 
 ## Recorded M0 smoke comparison
 

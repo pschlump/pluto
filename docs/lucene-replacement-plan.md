@@ -236,12 +236,12 @@ big-endian cross-compilation. Repair discards only uncommitted trailing data and
 writes a fresh checksummed snapshot before WAL rotation.
 
 Still open within M5: larger public relevance corpora/query logs, automated parity
-matrix generation, an actual long-running soak campaign, optional 32-bit and big-endian
+matrix generation, race-enabled soak coverage, optional 32-bit and big-endian
 runtime checks, and a formal semantic-versioning/migration policy. The initial pinned
-NFCorpus relevance runner, tested resumable battery-aware soak runner, process RSS
-measurements, and opt-in laptop regression budgets are implemented. `docs/search-hardening-evidence.md`
-lists results and acceptance contracts. CI is not required; cross-compilation is not
-presented as runtime evidence.
+NFCorpus relevance runner, a completed 6.38-million-case resumable soak campaign,
+process RSS measurements, and opt-in laptop regression budgets are implemented.
+`docs/search-hardening-evidence.md` lists results and acceptance contracts. CI is not
+required; cross-compilation is not presented as runtime evidence.
 
 ### M6: dedicated performance phase (4–8 weeks, then every release)
 
@@ -363,8 +363,8 @@ three-trial run measured concurrent add+refresh at 462.5/309.0 microseconds (pre
 its focused benchmark allocations fell from 49.7 to 13.9 MiB. Exact recall-1.0 vector
 latency/tails were 99.0/139.7 microseconds mean and 104.4/150.5 at p95. Post-
 construction query-workload RSS was 120.5/153.8 MiB. These remain fixture-specific,
-non-mmap results. Pinned NFCorpus relevance, the tested resumable soak runner, and
-opt-in laptop budgets are documented in `docs/search-hardening-evidence.md`.
+non-mmap results. Pinned NFCorpus relevance, the completed resumable soak campaign,
+and opt-in laptop budgets are documented in `docs/search-hardening-evidence.md`.
 
 The performance hypothesis is that generic typed storage, compact immutable
 snapshots, low-allocation query paths, and no JNI/service overhead can win useful

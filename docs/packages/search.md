@@ -114,7 +114,8 @@ ParseQuery, Standard analysis, wildcard compilation, and snapshot document decod
 short real fuzz runs passed. Search/HNSW/vector_search cross-compile for linux/386
 and linux/s390x; these builds are not runtime claims. `docs/lucene-parity-matrix.md`
 records semantic differences. `docs/search-hardening-evidence.md` lists the remaining
-M5 evidence, including the resumable battery-aware soak design and optional QEMU runs.
+M5 evidence, including the completed resumable battery-aware soak campaign and
+optional QEMU runs.
 
 M6's first measured pass precomputes immutable posting scores, compiles wildcard
 patterns with literal-prefix dictionary restriction, uses bounded zero/one/two-edit
