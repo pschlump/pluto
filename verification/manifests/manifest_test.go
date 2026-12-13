@@ -115,6 +115,8 @@ func TestProofManifests(t *testing.T) {
 		"dijkstra", "bellman_ford", "floyd_warshall", "mst",
 		// Phase 24
 		"global_mincut", "maxflow", "bipartite", "assignment_problem",
+		// Phase 25
+		"stats",
 	}
 	seen := make(map[string]bool)
 

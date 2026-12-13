@@ -103,6 +103,29 @@ func TestPairedMerge(t *testing.T) {
 	requireClose(t, leftSlope, oneSlope, 3e-4)
 }
 
+func TestPairedMergeContiguousSplit(t *testing.T) {
+	var onePass, left, right stats.PairedAccumulator
+	for index := 0; index < 50; index++ {
+		x := float64(index - 20)
+		y := 3*x + 2
+		onePass.Add(x, y)
+		if index < 17 {
+			left.Add(x, y)
+		} else {
+			right.Add(x, y)
+		}
+	}
+	left.Merge(right.Snapshot())
+	merged := left.Snapshot()
+	direct := onePass.Snapshot()
+	requireClose(t, merged.X.PopulationVariance(), direct.X.PopulationVariance(), 0)
+	requireClose(t, merged.Y.PopulationVariance(), direct.Y.PopulationVariance(), 0)
+	mergedSlope, _ := merged.LeastSquaresFit().Slope()
+	directSlope, _ := direct.LeastSquaresFit().Slope()
+	requireClose(t, directSlope, 3, 0)
+	requireClose(t, mergedSlope, directSlope, 0)
+}
+
 func TestMappingAndNaNTransformation(t *testing.T) {
 	vertical := stats.Mapping(2, 3).And(2, 9)
 	if !vertical.IsVertical() || !vertical.Inverse().IsHorizontal() {

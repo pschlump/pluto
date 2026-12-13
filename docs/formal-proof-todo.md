@@ -1031,7 +1031,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 #### Track D — Numerical, geometric, statistics & probabilistic structures (Phases 25–28)
 
-- [ ] **Phase 25 (`verify/phase-25-stats-and-quantiles`)** — 1 package (~750 LOC):
+- [x] **Phase 25 (`verify/phase-25-stats-and-quantiles`)** — 1 package (~750 LOC):
   `stats` (algebraic & selection layer).
   - *Routes:* Dafny + `go2lean`.
   - *Properties:* deterministic introselect order-statistics correctness and
