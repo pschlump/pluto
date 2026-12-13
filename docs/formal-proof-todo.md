@@ -933,13 +933,21 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     JSON, convenience methods, and complexity claims are outside the proof
     models. See `verification/results/phase17-report.md`.
 
-- [ ] **Phase 18 (`verify/phase-18-tries`)** — 3 packages (~2,220 LOC):
+- [x] **Phase 18 (`verify/phase-18-trie-tst-patricia`)** — 3 packages (~2,220 LOC):
   `trie`, `tst`, `patricia_trie`.
-  - *Routes:* Gobra + Dafny.
-  - *Properties:* string-keyed finite-map refinement, empty-key handling (`trie`
-    accepts, `tst` rejects), non-ASCII byte reconstruction, crit-bit
-    order-preserving prefix-free encoding, pruning, and Redis glob
-    `KeysThatMatch` (`patricia_trie`).
+  - *Routes:* Dafny 4.11.0 + Z3 4.16.0: 51 model verification units and 17
+    executable-driver units; Gobra v26.09 + Z3 4.16.0: all three bounded
+    pointer models verify with zero errors.
+  - *Properties:* raw-byte finite maps, empty-key handling, exact prefix/dot
+    queries, recursive trie and ternary updates, Patricia critical bits and
+    exact-leaf descent, Redis globs and the intentional empty-key C quirk.
+  - *Evidence:* 80 seeded 80-operation traces per real-Go package; deterministic
+    binary-key and glob regressions; 20/20 production mutants killed. Complete
+    SHA-256 manifests record the unbounded functional versus bounded pointer
+    scopes. Arbitrary production pointer recursion, all other-key TST update
+    preservation, runtime, and allocation claims are established by differential
+    and production tests rather than translation validation. See
+    `verification/results/phase18-report.md`.
 
 - [ ] **Phase 19 (`verify/phase-19-strings-and-suffix-array`)** — 2 packages
   (~615 LOC): `substring`, `suffix_array`.

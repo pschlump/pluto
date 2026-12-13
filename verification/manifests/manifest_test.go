@@ -102,6 +102,8 @@ func TestProofManifests(t *testing.T) {
 		"rb_tree", "interval_tree",
 		// Phase 17
 		"b_tree", "skip_list",
+		// Phase 18
+		"trie", "tst", "patricia_trie",
 	}
 	seen := make(map[string]bool)
 

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "package": "tst",
+  "phase": 18,
+  "status": "verified_phase18",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "tst/tst.go", "sha256": "64f5a7168034a65985d3a5b5cee566e3309598008f1aeede3fb2b484347af684"},
+    {"path": "tst/capabilities.go", "sha256": "32b7f68347509a6eaf091d4dd8f35500ff6fdb090cd3415222b6052f8afa461b"},
+    {"path": "tst/json.go", "sha256": "45d283aa0dc9e7c1133f7d255a1b90b469dc8b233c15cb54941ed1a3676304bf"}
+  ],
+  "covered_symbols": [
+    "Insert", "Search", "Contains", "Delete", "IsEmpty", "Length", "Len",
+    "LongestPrefixOf", "KeysWithPrefix", "KeysThatMatch", "All", "Keys", "Values",
+    "String", "StringFunc", "Equal", "Clone", "ContainsSlice", "ContainsAny",
+    "DeleteSlice", "InsertSlice", "InsertIter", "DeleteIter", "DeleteFunc",
+    "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "nonempty_byte_keys_follow_left_mid_right_navigation",
+    "recursive_insert_returns_the_inserted_value_at_lookup",
+    "recursive_delete_makes_the_deleted_key_absent",
+    "childless_valueless_nodes_can_be_pruned",
+    "prefix_dot_and_longest_prefix_queries_use_the_shared_exact_byte_sequence_model"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_ternary_trie_lookup_insert_delete_and_differential_model",
+      "proof_files": ["verification/dafny/tst.dfy", "verification/dafny/trie.dfy", "verification/dafny/phase18_driver.dfy"],
+      "differential_test": "verification/dafny/phase18_diff_test.go#TestPhase18TSTDiff",
+      "scope": "Proves 7 verification units over unbounded finite ternary nodes: lookup, inserted-key presence and deleted-key absence, with empty keys excluded by contracts. Eighty seeded 80-operation real-Go traces also compare complete snapshots and prefix, wildcard and longest-prefix queries against the shared exact association-list model."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_ternary_pointer_ownership_navigation_and_pruning_proof",
+      "proof_files": ["verification/gobra/tst/tst.gobra"],
+      "scope": "Proves ownership, exact value count, byte ordering, one/two-byte lookup, vacant-child insertion, root replacement, and child/root pruning for a root with left, mid and right leaf children. Arbitrary depth and other-key preservation are covered by Dafny and differential tests."
+    }
+  ],
+  "assumptions": [
+    "Keys are nonempty raw-byte sequences; the production empty-key rejection is tested in real Go.",
+    "The executable Dafny model is separately compiled; seeded differential traces establish correspondence rather than translation validation.",
+    "The Dafny lemmas prove inserted-key lookup and deleted-key absence; complete snapshot and query correspondence is established by the executable specification and differential tests.",
+    "Gobra verifies a bounded root-plus-leaf-children shape, not arbitrary production recursion.",
+    "JSON, iterators, clone/equality, nil behavior and convenience methods are pinned by Go tests but are not all modeled formally."
+  ],
+  "escape_hatches": []
+}

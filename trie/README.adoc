@@ -129,3 +129,16 @@ nil, and `DeleteSlice` on nil returns `false`.
 Not safe for concurrent use.  The twin
 link:../trie_ts/[pluto/trie_ts] guards the identical API with a
 `sync.RWMutex`.
+
+
+== Formal verification (Phase 18)
+
+The Phase 18 Dafny model proves exact finite byte-key updates, prefix and
+single-byte-dot query membership, longest-prefix completeness, and recursive
+R-way insert/lookup/delete lemmas over unbounded finite trees.  A bounded Gobra
+model separately proves pointer ownership, exact size, insertion, lookup, and
+leaf pruning for a binary-alphabet root with two leaf children.  Eighty seeded
+80-operation differential traces compare the real Go trie with the executable
+Dafny model.  Proof scope and source hashes are recorded in
+`verification/manifests/trie.json`; measured results are in
+`verification/results/phase18-report.md`.

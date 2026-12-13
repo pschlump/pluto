@@ -1,0 +1,136 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package trie_gobra
+
+type Node struct {
+	value         int
+	hasValue      bool
+	zero, one     *Node
+}
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+pred (t *Tree) Mem() {
+	acc(&t.root) && acc(&t.size) && 0 <= t.size && t.size <= 3 &&
+	(t.root == nil ==> t.size == 0) &&
+	(t.root != nil ==> acc(&t.root.value) && acc(&t.root.hasValue) && acc(&t.root.zero) && acc(&t.root.one) &&
+		(t.root.zero != nil ==> acc(&t.root.zero.value) && acc(&t.root.zero.hasValue) && acc(&t.root.zero.zero) && acc(&t.root.zero.one) &&
+			t.root.zero.zero == nil && t.root.zero.one == nil && t.root.zero.hasValue) &&
+		(t.root.one != nil ==> acc(&t.root.one.value) && acc(&t.root.one.hasValue) && acc(&t.root.one.zero) && acc(&t.root.one.one) &&
+			t.root.one.zero == nil && t.root.one.one == nil && t.root.one.hasValue) &&
+		(t.root.zero == nil && t.root.one == nil ==> t.size == (t.root.hasValue ? 1 : 0)) &&
+		((t.root.zero == nil) != (t.root.one == nil) ==> t.size == (t.root.hasValue ? 2 : 1)) &&
+		(t.root.zero != nil && t.root.one != nil ==> t.size == (t.root.hasValue ? 3 : 2)))
+}
+
+requires t != nil && t.Mem()
+ensures t.Mem()
+decreases
+func (t *Tree) SearchEmpty() (value int, found bool) {
+	unfold t.Mem()
+	if t.root == nil || !t.root.hasValue {
+		fold t.Mem()
+		return 0, false
+	}
+	value = t.root.value
+	fold t.Mem()
+	return value, true
+}
+
+requires t != nil && t.Mem() && (key == 0 || key == 1)
+ensures t.Mem()
+decreases
+func (t *Tree) SearchByte(key int) (value int, found bool) {
+	unfold t.Mem()
+	if t.root == nil {
+		fold t.Mem()
+		return 0, false
+	}
+	var child *Node
+	if key == 0 {
+		child = t.root.zero
+	} else {
+		child = t.root.one
+	}
+	if child == nil || !child.hasValue {
+		fold t.Mem()
+		return 0, false
+	}
+	value = child.value
+	fold t.Mem()
+	return value, true
+}
+
+requires t != nil && t.Mem()
+requires unfolding t.Mem() in t.root != nil
+ensures t.Mem()
+ensures unfolding t.Mem() in t.root != nil && t.root.value == value && t.root.hasValue
+decreases
+func (t *Tree) PutEmpty(value int) {
+	unfold t.Mem()
+	if !t.root.hasValue {
+		t.size = t.size + 1
+	}
+	t.root.value = value
+	t.root.hasValue = true
+	fold t.Mem()
+}
+
+requires t != nil && t.Mem() && (key == 0 || key == 1)
+requires unfolding t.Mem() in t.root != nil
+ensures t.Mem()
+ensures unfolding t.Mem() in t.size >= old(unfolding t.Mem() in t.size) && t.size <= old(unfolding t.Mem() in t.size) + 1
+decreases
+func (t *Tree) PutByte(key int, value int) {
+	unfold t.Mem()
+	var child *Node
+	if key == 0 {
+		child = t.root.zero
+	} else {
+		child = t.root.one
+	}
+	if child == nil {
+		child = &Node{}
+		if key == 0 {
+			t.root.zero = child
+		} else {
+			t.root.one = child
+		}
+		t.size = t.size + 1
+	} else if !child.hasValue {
+		t.size = t.size + 1
+	}
+	child.value = value
+	child.hasValue = true
+	fold t.Mem()
+}
+
+requires t != nil && t.Mem() && (key == 0 || key == 1)
+requires unfolding t.Mem() in t.root != nil
+ensures t.Mem()
+ensures unfolding t.Mem() in t.size == old(unfolding t.Mem() in t.size) || t.size == old(unfolding t.Mem() in t.size) - 1
+decreases
+func (t *Tree) DeleteByte(key int) {
+	unfold t.Mem()
+	var child *Node
+	if key == 0 {
+		child = t.root.zero
+	} else {
+		child = t.root.one
+	}
+	if child != nil && child.hasValue {
+		t.size = t.size - 1
+		child.hasValue = false
+		child.value = 0
+		if key == 0 {
+			t.root.zero = nil
+		} else {
+			t.root.one = nil
+		}
+	}
+	fold t.Mem()
+}

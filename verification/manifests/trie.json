@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "trie",
+  "phase": 18,
+  "status": "verified_phase18",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "trie/trie.go", "sha256": "3898ecbab528449b7aa5de754243199d6c9396e4bfd9af0ebd17b9e822505a93"},
+    {"path": "trie/capabilities.go", "sha256": "8f4df968825327c30826687aa5794e3cd4dfcc6790dc79a62f85fb6397b20a50"},
+    {"path": "trie/json.go", "sha256": "054fac9861cc5161ecafd20724f2c053f8244f1f210185ca65de4fe915d51d54"}
+  ],
+  "covered_symbols": [
+    "Insert", "Search", "Contains", "Delete", "IsEmpty", "Length", "Len",
+    "LongestPrefixOf", "KeysWithPrefix", "KeysThatMatch", "All", "Keys", "Values",
+    "String", "StringFunc", "Equal", "Clone", "ContainsSlice", "ContainsAny",
+    "DeleteSlice", "InsertSlice", "InsertIter", "DeleteIter", "DeleteFunc",
+    "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "byte_lexicographic_order_including_empty_keys_and_prefixes",
+    "association_list_insert_lookup_replacement_and_delete_absence",
+    "prefix_and_single_byte_dot_queries_have_exact_membership",
+    "longest_prefix_is_present_and_has_maximum_key_length",
+    "unbounded_recursive_rway_insert_returns_the_inserted_value",
+    "unbounded_recursive_rway_delete_makes_the_key_absent"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_rway_trie_and_exact_query_model_with_differential_traces",
+      "proof_files": ["verification/dafny/trie.dfy", "verification/dafny/phase18_driver.dfy"],
+      "differential_test": "verification/dafny/phase18_diff_test.go#TestPhase18TrieDiff",
+      "scope": "Proves 18 verification units over finite byte-sequence keys, including empty keys, exact association-list updates, prefix and dot matching, longest-prefix completeness, and recursive R-node insert/lookup/delete lemmas. Eighty seeded 80-operation real-Go traces compare snapshots, lookups, prefixes, wildcards and longest-prefix results."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_binary_alphabet_pointer_ownership_and_update_proof",
+      "proof_files": ["verification/gobra/trie/trie.gobra"],
+      "scope": "Proves ownership and exact size for a root with up to two leaf children, empty-key and one-byte lookup, replacement/insertion, and deletion with leaf pruning. The two-child model specializes the R-way node shape to a binary alphabet; arbitrary branching is proved in Dafny."
+    }
+  ],
+  "assumptions": [
+    "Dafny keys are finite sequences of integers constrained to bytes 0 through 255; production strings are interpreted as raw bytes, not Unicode code points.",
+    "The executable Dafny model is separately compiled; seeded differential tests establish behavioral correspondence rather than translation validation.",
+    "Gobra models a bounded binary-alphabet instance and does not claim verification of the production [256]*node array or unbounded recursive pruning.",
+    "JSON, iterators, clone/equality, nil behavior and convenience methods are pinned by Go tests but are not all modeled formally.",
+    "No runtime, allocation or memory-complexity claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}
