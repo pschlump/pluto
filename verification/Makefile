@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–19).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–21).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -10,9 +10,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -119,6 +119,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/regex_parser.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/automata.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase20_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/graph.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase21_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -181,6 +183,9 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/regex_ast/regex_ast.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/nfa/nfa.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dfa/dfa.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/graph/graph.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/digraph/digraph.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/symbol_graph/symbol_graph.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -211,6 +216,9 @@ phase19-mutations:
 
 phase20-mutations:
 	python3 phase20_mutations.py
+
+phase21-mutations:
+	python3 phase21_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

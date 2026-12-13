@@ -107,6 +107,8 @@ func TestProofManifests(t *testing.T) {
 		// Phase 19
 		"substring", "suffix_array",
 		"srcpos", "regex_ast", "nfa", "dfa",
+		// Phase 21
+		"graph", "digraph", "symbol_graph", "internal/testgraphs",
 	}
 	seen := make(map[string]bool)
 

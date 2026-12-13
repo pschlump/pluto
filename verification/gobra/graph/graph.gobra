@@ -1,0 +1,24 @@
+package graph
+
+requires len(adj0) == 1 && len(adj1) == 1
+requires acc(&adj0[0]) && acc(&adj1[0])
+requires adj0[0] == 1 && adj1[0] == 0
+ensures acc(&adj0[0]) && acc(&adj1[0])
+ensures result
+func TwoVertexReach(adj0 []int, adj1 []int) (result bool) {
+	return adj0[0] == 1 && adj1[0] == 0
+}
+
+requires len(adj0) == 1 && len(adj1) == 1
+requires acc(&adj0[0]) && acc(&adj1[0])
+requires adj0[0] == 1 && adj1[0] == 0
+ensures acc(&adj0[0]) && acc(&adj1[0])
+ensures dist0 == 0 && dist1 == 1
+func TwoVertexDistance(adj0 []int, adj1 []int) (dist0 int, dist1 int) {
+	dist0 = 0
+	dist1 = -1
+	if adj0[0] == 1 {
+		dist1 = 1
+	}
+	return dist0, dist1
+}

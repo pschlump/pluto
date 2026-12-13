@@ -992,7 +992,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 #### Track C — Graph algorithms & network optimization (Phases 21–24)
 
-- [ ] **Phase 21 (`verify/phase-21-basic-graphs`)** — 3 packages +
+- [x] **Phase 21 (`verify/phase-21-basic-graphs`)** — 3 packages +
   `internal/testgraphs` (~2,630 LOC): `graph`, `digraph`, `symbol_graph`.
   - *Routes:* Gobra for graph containers; Dafny for graph queries.
   - *Properties:* adjacency multiset, DFS/BFS reachability & shortest-edge BFS

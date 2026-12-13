@@ -1,6 +1,6 @@
 # Pluto Formal Verification (`verification/`)
 
-Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–20; 72 verified packages).
+Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0–21; 76 verified packages).
 
 ## Isolation contract
 
@@ -31,14 +31,14 @@ Isolated formal-verification workspace for `github.com/pschlump/pluto` (Phases 0
 | Path | Role |
 |---|---|
 | `tools.versions` | Pinned tool versions, commits, and cache paths |
-| `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `phase11-mutations` through `phase20-mutations`, `doctor`) |
+| `Makefile` | Reproducible targets (`all`, `manifests`, `regressions`, `dafny`, `dafny-diff`, `go2lean`, `gobra`, `gobra-probes`, `phase11-mutations` through `phase21-mutations`, `doctor`) |
 | `specs/` | Shared formal conventions (`README.md`, `common.dfy`, `bheap.dfy`, `common.gobra`) |
-| `dafny/` | Verified Dafny models (Phases 1–8; Phase 9: `hash_specs`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`; Phase 10: `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`, `iter_util`, `g_lib`; Phase 11: `bimap`, `linked_hash_map`, `multiset`; Phase 12: `multimap`; Phase 13: `table`, `immutable`; Phase 14: BST/splay; Phase 15: AVL/tree-set; Phase 16: red-black/interval trees; Phase 17: B-tree/skip-list; Phase 18: trie/TST/Patricia; Phase 19: substring/suffix-array; Phase 20: source positions/regex/automata), CLI drivers, and Go differential tests |
+| `dafny/` | Verified Dafny models (Phases 1–8; Phase 9: `hash_specs`, `hash_tab`, `hash_tab_dll`, `hash_tab_bt`, `hash_grow`; Phase 10: `cuckoo`, `hash_set`, `set_view`, `set_util`, `map_util`, `iter_util`, `g_lib`; Phase 11: `bimap`, `linked_hash_map`, `multiset`; Phase 12: `multimap`; Phase 13: `table`, `immutable`; Phase 14: BST/splay; Phase 15: AVL/tree-set; Phase 16: red-black/interval trees; Phase 17: B-tree/skip-list; Phase 18: trie/TST/Patricia; Phase 19: substring/suffix-array; Phase 20: source positions/regex/automata; Phase 21: basic graphs/digraphs), CLI drivers, and Go differential tests |
 | `go2lean/` | Direct-source concrete wrappers and Go postcondition specs for 48 packages (Phases 1–12 plus Phase 13: `table`, `immutable`), each Phase 7–13 wrapper with a `TestSpecsHold` that checks its own oracles against the library before go2lean runs, plus the `rangekinds/` oracle helpers and `TestWrapperOraclesAreSeparate`, which keeps each function under test from sharing a helper with its spec oracle |
-| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), `hash_tab` (Phase 9), `cuckoo` kick-chain rollback and `set_view.MutableView` live write-through ownership (Phase 10), and bounded `bimap`, `linked_hash_map`, and `multiset` models (Phase 11), and a bounded `multimap` live-view model (Phase 12), bounded `table` and defensive-copy `immutable` models (Phase 13), and bounded `binary_tree`/`splay_tree` ownership and rotation proofs (Phase 14), bounded AVL/red-black/interval/B-tree/skip-list models (Phases 15–17), trie/TST/Patricia and string/suffix models (Phases 18–19), and bounded source-position/regex/NFA/DFA models (Phase 20), plus Go-subset probes (`generics_spike/`) |
-| `manifests/` | Machine-readable proof manifests (`*.json`, 72 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
-| `regressions_test.go`, `phase8_regressions_test.go` through `phase20_regressions_test.go` | Deterministic regression tests pinning edge cases and counterexamples from verification |
-| `results/` | Phase reports (`phase0-report.md` through `phase20-report.md`) |
+| `gobra/` | Separation-logic proofs and Go differential tests for `sll`, `bag`, `queue_dll`, `dqueue`, and `dll` (Phases 1–3), `binomial_queue`'s `link`/`newNode`/`minRoot` (Phase 6), `hash_tab` (Phase 9), `cuckoo` kick-chain rollback and `set_view.MutableView` live write-through ownership (Phase 10), and bounded `bimap`, `linked_hash_map`, and `multiset` models (Phase 11), and a bounded `multimap` live-view model (Phase 12), bounded `table` and defensive-copy `immutable` models (Phase 13), and bounded `binary_tree`/`splay_tree` ownership and rotation proofs (Phase 14), bounded AVL/red-black/interval/B-tree/skip-list models (Phases 15–17), trie/TST/Patricia and string/suffix models (Phases 18–19), bounded source-position/regex/NFA/DFA models (Phase 20), and bounded graph/digraph/symbol-graph models (Phase 21), plus Go-subset probes (`generics_spike/`) |
+| `manifests/` | Machine-readable proof manifests (`*.json`, 76 packages) + automated SHA-256 & escape-hatch verifier (`manifest_test.go`) |
+| `regressions_test.go`, phase-specific `*_regression*_test.go` files | Deterministic regression tests pinning edge cases and counterexamples from verification |
+| `results/` | Phase reports (`phase0-report.md` through `phase21-report.md`) |
 | `../.github/workflows/verification.yml` | Linux CI workflow rerunning manifests, regressions, Dafny, `go2lean`, and Gobra on every PR/push |
 
 ## Quick run
@@ -49,10 +49,10 @@ From this directory (`verification/`):
 make doctor       # check local toolchain pins
 make manifests    # verify SHA-256 source hashes & zero escape hatches
 make regressions  # run every phase's edge-case regressions, the go2lean wrapper self-checks & the Gobra differential tests
-make dafny        # verify all 86 Dafny files with pinned Z3 4.16.0
+make dafny        # verify all 88 Dafny files with pinned Z3 4.16.0
 make dafny-diff   # run Go differential tests against compiled Dafny models
 make go2lean      # compile, generate specs, and run search on all 48 packages
-make gobra        # verify common.gobra, the comparator probe, and 31 package proofs
+make gobra        # verify common.gobra, the comparator probe, and 34 package proofs
 make phase11-mutations # kill 24 one-at-a-time production mutations
 make phase12-mutations # kill 16 one-at-a-time production mutations
 make phase13-mutations # kill 16 one-at-a-time production mutations
@@ -63,6 +63,7 @@ make phase17-mutations # kill 16 one-at-a-time production mutations
 make phase18-mutations # kill 20 one-at-a-time production mutations
 make phase19-mutations # kill 19 one-at-a-time production mutations
 make phase20-mutations # kill 20 one-at-a-time production mutations
+make phase21-mutations # kill 16 one-at-a-time production mutations
 make all          # run all of the above
 ```
 
