@@ -6,3 +6,10 @@ and JSON entry-array encoding.
 
 Updates retain position; deleted keys reinsert at the end. See
 `docs/packages/linked_hash_map.md` for the complete contract and twin behavior.
+
+== Formal verification
+
+Phase 11 verifies native/probing logical parity, first-insertion order, stable
+updates, and backward-shift deletion with Dafny, a bounded Gobra model, go2lean,
+and randomized differential tests. See `../verification/results/phase11-report.md`
+and `../verification/manifests/linked_hash_map.json` for the exact proof scope.

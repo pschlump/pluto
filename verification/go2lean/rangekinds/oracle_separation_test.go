@@ -60,7 +60,13 @@ var phase10Wrappers = []string{
 	"g_lib_int",
 }
 
-// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7–10
+var phase11Wrappers = []string{
+	"bimap_int",
+	"linked_hash_map_int",
+	"multiset_int",
+}
+
+// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7–11
 // wrapper is
 // reachable from both a function under test and a spec oracle.  go2lean's
 // mutation pass mutates the wrapper package's own functions and checks that
@@ -68,11 +74,12 @@ var phase10Wrappers = []string{
 // mutated in both at once, so such a mutant is invisible and the pass reports
 // a spec as insensitive when it is merely blind to its own guard.
 func TestWrapperOraclesAreSeparate(t *testing.T) {
-	all := make([]string, 0, len(phase7Wrappers)+len(phase8Wrappers)+len(phase9Wrappers)+len(phase10Wrappers))
+	all := make([]string, 0, len(phase7Wrappers)+len(phase8Wrappers)+len(phase9Wrappers)+len(phase10Wrappers)+len(phase11Wrappers))
 	all = append(all, phase7Wrappers...)
 	all = append(all, phase8Wrappers...)
 	all = append(all, phase9Wrappers...)
 	all = append(all, phase10Wrappers...)
+	all = append(all, phase11Wrappers...)
 	for _, pkg := range all {
 		path := filepath.Join("..", pkg, pkg+".go")
 		source, err := os.ReadFile(path)

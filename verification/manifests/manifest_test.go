@@ -88,6 +88,8 @@ func TestProofManifests(t *testing.T) {
 		"hash_tab", "hash_tab_dll", "hash_tab_bt", "hash_grow",
 		// Phase 10
 		"cuckoo", "hash_set", "set_view", "set_util", "map_util", "iter_util", "g_lib",
+		// Phase 11
+		"bimap", "linked_hash_map", "multiset",
 	}
 	seen := make(map[string]bool)
 

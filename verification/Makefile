@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–10).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–11).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -10,9 +10,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -30,7 +30,7 @@ manifests:
 	go test -v -count=1 ./manifests/
 
 regressions:
-	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/ ./gobra/hash_tab/ ./gobra/cuckoo/ ./gobra/set_view/
+	go test -v -count=1 . ./go2lean/... ./gobra/sll/ ./gobra/bag/ ./gobra/queue_dll/ ./gobra/dqueue/ ./gobra/dll/ ./gobra/binomial_queue/ ./gobra/hash_tab/ ./gobra/cuckoo/ ./gobra/set_view/ ./gobra/bimap/ ./gobra/linked_hash_map/ ./gobra/multiset/
 
 dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" specs/common.dfy
@@ -89,6 +89,10 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/iter_util.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/g_lib.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase10_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/bimap.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/linked_hash_map.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/multiset.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase11_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -105,7 +109,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 ranges_int range_set_int range_map_int \
                 crc_int hashing_int bitmap_int \
                 hash_tab_int hash_tab_dll_int hash_tab_bt_int hash_grow_int \
-                cuckoo_int hash_set_int set_view_int set_util_int map_util_int iter_util_int g_lib_int
+                cuckoo_int hash_set_int set_view_int set_util_int map_util_int iter_util_int g_lib_int \
+                bimap_int linked_hash_map_int multiset_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \
@@ -128,6 +133,12 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hash_tab/hash_tab.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/cuckoo/cuckoo.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/set_view/set_view.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bimap/bimap.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/linked_hash_map/linked_hash_map.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/multiset/multiset.gobra
+
+phase11-mutations:
+	python3 phase11_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

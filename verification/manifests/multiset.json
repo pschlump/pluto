@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "multiset",
+  "phase": 11,
+  "status": "verified_phase11",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "multiset/multiset.go", "sha256": "7953d18945d0ffd2efd3bb79204c903fd8a7d839910e71948ced17b789974d07"},
+    {"path": "multiset/hash.go", "sha256": "f3ad149d699df16619d38e5ab2cbf1a57e5c1542a51d7973680f1a3152de2fc5"},
+    {"path": "multiset/linked.go", "sha256": "bfce879364d858d59e3fc62fe9c6d16fd965219ca9736a4c994ef2bb7ed51136"},
+    {"path": "multiset/tree.go", "sha256": "59edc1365f2e50390e4e1d755921a22bd5f150748279558731636b497a3608c1"},
+    {"path": "multiset/table.go", "sha256": "46aea674328a2198886d2b23ade9b6cacfb47c6680464380f9d2a077a052e091"},
+    {"path": "multiset/linked_table.go", "sha256": "40da26f236fa913528a705a431e5c3574ea7de212f7038594d3edee85473f87e"},
+    {"path": "multiset/json.go", "sha256": "36547c92b15a18360aa0c21c813885f40c228981f134fe9172f7b43567951f39"},
+    {"path": "multiset/linked_json.go", "sha256": "99c1a1c0c6c6705548598f7baf32cb9925458355fe78196ca9a5d15dcbf4cd53"}
+  ],
+  "covered_symbols": [
+    "NewHashMultiset", "NewLinkedHashMultiset", "NewTreeMultiset", "Count", "Add",
+    "Remove", "SetCount", "DeleteAll", "Contains", "Len", "DistinctLen", "Clear",
+    "AddSlice", "RemoveSlice", "ContainsOccurrences", "Equal", "Clone", "Entries",
+    "Elements", "HighestCountFirst", "Union", "Sum", "Intersection", "Minus", "FindMin",
+    "FindMax", "Floor", "Ceil", "SubRange", "HeadRange", "TailRange", "checkedAddition",
+    "rotateLeft", "rotateRight", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "stored_counts_are_strictly_positive_and_Len_is_the_sum_of_occurrences",
+    "negative_counts_and_signed_int_total_overflow_panic_before_mutation",
+    "zero_Add_is_a_noop_and_Remove_saturates_by_deleting_at_zero",
+    "linked_multiset_preserves_first_insertion_order_and_appends_reinserted_values",
+    "tree_entries_are_sorted_and_SubRange_preserves_exact_counts_and_inclusive_exclusive_bounds",
+    "right_AVL_rotation_preserves_the_inorder_sequence",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": ["verification/dafny/multiset.dfy", "verification/dafny/phase11_driver.dfy"],
+      "differential_test": "verification/dafny/phase11_diff_test.go#TestPhase11MultisetDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_single_value_non_generic_int_separation_logic_model_plus_differential_test",
+      "proof_files": ["verification/gobra/multiset/multiset.gobra"],
+      "differential_test": "verification/gobra/multiset/diff_test.go#TestGobraMultisetDifferential",
+      "scope": "Proves field ownership, positive counts, exact totals, checked-addition failure atomicity, saturating removal, and clearing for a single-value state across Hash, LinkedHash, and Tree production variants."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": ["verification/go2lean/multiset_int/multiset_int.go"],
+      "translation_status": "All wrapper functions translate complete with deterministic equality and hash functions; random hash/maphash constructors are outside the wrappers.",
+      "bounds": "2/2 wrapper specs hold with 0 counterexamples and 0 moot/stuck (8 properties; all 8 exhausted; 8/11 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Signed-int overflow is bounded by MaxInt in the Dafny model; Go's checked panic and post-panic state are pinned in differential and regression tests.",
+    "The Dafny AVL result proves inorder preservation for the modeled right rotation and exact range filtering; it does not prove every cached height or balance factor in the full Go AVL implementation.",
+    "The Gobra proof covers one distinct value; Dafny covers the unbounded abstract count map and order sequence.",
+    "Nil/zero-value reads and writer panics, malformed/negative JSON rollback, batch panic atomicity, and all iterator/algebra variants are pinned by regression and production tests but not all are modeled.",
+    "Caller equality/hash and comparator contracts are assumed; no amortized hash-table or logarithmic-time claim is proved."
+  ],
+  "escape_hatches": []
+}

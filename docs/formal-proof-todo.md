@@ -792,14 +792,31 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     overflow, and `DistanceTo` (`math.Sqrt`). See
     `verification/results/phase10-report.md`.
 
-- [ ] **Phase 11 (`verify/phase-11-guava-maps-and-multisets`)** — 3 packages
-  (~3,030 LOC): `bimap`, `linked_hash_map`, `multiset`.
-  - *Routes:* Gobra + Dafny.
+- [x] **Phase 11 (`verify/phase-11-guava-maps-and-multisets`)** — **complete
+  (2026-12-12, committed locally on worktree branch)** — 3 packages:
+  `bimap`, `linked_hash_map`, `multiset`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (3 models + verified driver + Go
+    differential tests), Gobra `v26.09` + Z3 `4.16.0` (3 bounded ownership
+    models + Go differential tests), and `go2lean v0.1.3` + Lean `4.35.0`
+    (3 direct-source wrappers with `TestSpecsHold` and oracle separation).
   - *Properties:* coupled forward/inverse bijection, conflict rollback, and
-    non-detaching JSON replace (`bimap`); dual native-map vs backward-shift
-    probing parity & first-insertion order (`linked_hash_map`); positive-count
-    invariant, signed-`int` count overflow checks, intrusive-linked order, and
-    AVL `TreeMultiset` balance/range queries (`multiset`).
+    non-detaching JSON replace (`bimap`); native-map vs backward-shift probing
+    parity and first-insertion order (`linked_hash_map`); positive counts,
+    checked signed-`int` overflow, linked order, exact tree ranges, and
+    inorder-preserving AVL rotation (`multiset`).
+  - *Results:* Dafny 0 errors across all 4 files (72 verification conditions),
+    Gobra 0 errors across all 3 proofs, all Go differential suites pass, and
+    the one-at-a-time production mutation check kills **24/24** mutants.
+    `go2lean` holds for all 6 specs (20 properties, 0 counterexamples,
+    0 moot/stuck, 18/20 exhausted, 14/17 wrapper mutants killed). No
+    production Go source changed.
+  - *Not modelled / caveats:* Gobra uses bounded one-association bimap,
+    two-entry ordered-map, and single-value multiset specializations; Dafny
+    supplies the unbounded abstract maps/sequences. Random `hash/maphash`
+    values, native Go map internals, nil/zero-value behavior, malformed JSON,
+    full AVL cached heights/balance factors, and complexity claims are outside
+    the proofs and pinned where applicable by regressions. See
+    `verification/results/phase11-report.md`.
 
 - [ ] **Phase 12 (`verify/phase-12-multimap`)** — 1 multi-variant package
   (~2,050 LOC): `multimap`.
