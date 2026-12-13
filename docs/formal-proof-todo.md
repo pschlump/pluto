@@ -1039,7 +1039,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     Welford online/paired merge laws, `minFloat`/`maxFloat` NaN/±Inf parity with
     `math.Min`/`math.Max`, NaN pre-scan invariant.
 
-- [ ] **Phase 26 (`verify/phase-26-exact-numerical-and-geometry`)** — 5 packages
+- [x] **Phase 26 (`verify/phase-26-exact-numerical-and-geometry`)** — 5 packages
   (~2,400 LOC): `fft`, `gauss`, `geometry`, `kd_tree`, `geo` (exact/structural
   layer).
   - *Routes:* Dafny / Rocq.

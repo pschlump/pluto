@@ -117,6 +117,8 @@ func TestProofManifests(t *testing.T) {
 		"global_mincut", "maxflow", "bipartite", "assignment_problem",
 		// Phase 25
 		"stats",
+		// Phase 26
+		"fft", "gauss", "geometry", "kd_tree", "geo",
 	}
 	seen := make(map[string]bool)
 

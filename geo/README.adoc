@@ -179,3 +179,12 @@ false negatives), the independent interval-halving / law-of-cosines
 oracle model test (seed 42/7, 4000 steps), known city-pair distances,
 unit tables, wraparound and validation contracts.
 Runnable examples live in link:example_test.go[`example_test.go`].
+
+== Formal verification (Phase 26)
+
+`verification/dafny/numerical_geometry.dfy` proves bit spread/gather/interleave
+identities and touching-range coverage. `phase26_driver.dfy` and
+`phase26_diff_test.go` compare interleaving and geohash encoding with production.
+`verification/phase26_regression_test.go` checks decoded-cell containment,
+neighbors, and conservative range completeness; `phase26_mutations.py` covers bit
+planes, coordinate stepping, range normalization, and full-space fallback.

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "package": "fft",
+  "phase": 26,
+  "status": "verified_phase26",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"fft/fft.go","sha256":"4a5a3c2ed09c036fc163c70e1a0f1356a8390153775d27eada81b2e1fa9f0d5c"}
+  ],
+  "covered_symbols": ["FFT","IFFT","Convolve"],
+  "properties": ["fft_matches_direct_dft_on_integer_inputs","ifft_round_trips_with_documented_complex_tolerance","linear_convolution_matches_exact_integer_convolution"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exact_integer_linear_convolution","proof_files":["verification/dafny/numerical_geometry.dfy","verification/dafny/phase26_driver.dfy"],"differential_test":"verification/dafny/phase26_diff_test.go#TestPhase26ConvolutionDiff"},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"direct_dft_and_round_trip_regressions","proof_files":["verification/phase26_regression_test.go"]}
+  ],
+  "assumptions": ["Complex floating-point FFT arithmetic is checked against direct evaluation, not modeled as exact real arithmetic.","Convolution comparisons use exact integer inputs with outputs converted by documented floating-point rounding."],
+  "escape_hatches": []
+}

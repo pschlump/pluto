@@ -1,4 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–25).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–26).
+# Phase 26: fft, gauss, geometry, kd_tree, geo.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -10,9 +11,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -129,6 +130,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase24_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/stats.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase25_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/numerical_geometry.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase26_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -248,6 +251,9 @@ phase24-mutations:
 
 phase25-mutations:
 	python3 phase25_mutations.py
+
+phase26-mutations:
+	python3 phase26_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:
