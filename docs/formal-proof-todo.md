@@ -1000,7 +1000,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     order, Kosaraju/Tarjan/Gabow SCC partition equivalence, transitive closure,
     Eulerian cycle/path certificates, frozen name↔index bijection.
 
-- [ ] **Phase 22 (`verify/phase-22-generic-graph`)** — 1 multi-type package
+- [x] **Phase 22 (`verify/phase-22-generic-graph`)** — 1 multi-type package
   (~2,260 LOC): `generic_graph`.
   - *Routes:* Gobra for storage/arena ownership; Dafny for traversals/closure.
   - *Properties:* directed/undirected `Graph`, `ValueGraph`, and unique-edge

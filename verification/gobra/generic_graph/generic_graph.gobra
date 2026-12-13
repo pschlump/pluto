@@ -1,0 +1,60 @@
+package generic_graph
+
+requires len(a) == 1 && cap(a) == 1 && len(b) == 1 && cap(b) == 1
+requires acc(&a[0]) && acc(&b[0])
+requires a[0] == 10 && b[0] == 20
+ensures len(grownA) == 2 && len(grownB) == 2
+ensures acc(&grownA[0]) && acc(&grownA[1]) && acc(&grownB[0]) && acc(&grownB[1])
+ensures grownA[0] == 10 && grownA[1] == 11
+ensures grownB[0] == 20 && grownB[1] == 21
+func IndependentArenaGrowth(a []int, b []int) (grownA []int, grownB []int) {
+	grownA = append(perm(1), a, 11)
+	grownB = append(perm(1), b, 21)
+	grownB[0] = 22
+	assert grownA[0] == 10 && grownB[0] == 22
+	grownB[0] = 20
+	return grownA, grownB
+}
+
+requires len(active) == 3 && len(values) == 3
+requires forall i int :: {&active[i]} 0 <= i && i < 3 ==> acc(&active[i])
+requires forall i int :: {&values[i]} 0 <= i && i < 3 ==> acc(&values[i])
+requires active[0] && active[1] && active[2]
+ensures forall i int :: {&active[i]} 0 <= i && i < 3 ==> acc(&active[i])
+ensures forall i int :: {&values[i]} 0 <= i && i < 3 ==> acc(&values[i])
+ensures !active[1] && active[0] && active[2]
+ensures values[0] == old(values[0]) && values[2] == old(values[2])
+ensures next == 3
+func StableIDRemoval(active []bool, values []int) (next int) {
+	next = len(active)
+	active[1] = false
+	values[1] = 0
+	return next
+}
+
+requires len(out) == 2 && len(index) == 4
+requires forall i int :: {&out[i]} 0 <= i && i < 2 ==> acc(&out[i])
+requires forall i int :: {&index[i]} 0 <= i && i < 4 ==> acc(&index[i])
+requires out[0] == 7 && out[1] == 9 && target == 9
+requires index[0] == 1 && index[1] == 0 && index[2] == 2 && index[3] == 0
+ensures forall i int :: {&out[i]} 0 <= i && i < 2 ==> acc(&out[i])
+ensures forall i int :: {&index[i]} 0 <= i && i < 4 ==> acc(&index[i])
+ensures result == 1
+func IndexedFind(out []int, index []int, target int) (result int) {
+	pos := index[2]
+	if pos > 0 && out[pos-1] == target {
+		return pos - 1
+	}
+	return -1
+}
+
+requires acc(leftSlot) && acc(rightSlot) && acc(value0) && acc(value1)
+requires *leftSlot == 0 && *rightSlot == 0
+ensures acc(leftSlot) && acc(rightSlot) && acc(value0) && acc(value1)
+ensures *value0 == value && *value1 == old(*value1)
+func SharedUndirectedValueSlot(leftSlot *int, rightSlot *int, value0 *int, value1 *int, value int) {
+	if *leftSlot == 0 {
+		*value0 = value
+	}
+	assert *rightSlot == 0 && *value0 == value
+}

@@ -109,6 +109,8 @@ func TestProofManifests(t *testing.T) {
 		"srcpos", "regex_ast", "nfa", "dfa",
 		// Phase 21
 		"graph", "digraph", "symbol_graph", "internal/testgraphs",
+		// Phase 22
+		"generic_graph",
 	}
 	seen := make(map[string]bool)
 

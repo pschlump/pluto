@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "package": "generic_graph",
+  "phase": 22,
+  "status": "verified_phase22",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"generic_graph/config.go","sha256":"b91abb839dab8ae65c5e68f863cee1db198c3456a89f333d680c32939a66a36c"},
+    {"path":"generic_graph/graph.go","sha256":"3d859f4b60c0b544d7fda767f392cd568d8647faf0da4605cd920f6a4cf73a2e"},
+    {"path":"generic_graph/value_graph.go","sha256":"03bfee142f993509dbd7f5f6c0ef16e0bcedf51c9cfe87341161589fbb717145"},
+    {"path":"generic_graph/network.go","sha256":"d8bdc8fe76f1d783d7a45f8cfdbffa84f3770263333a56ae83d3aa35c52f2b8b"},
+    {"path":"generic_graph/traverser.go","sha256":"3452185005ed83a21d52a8e1523d09ccf63ca715fecbfd06a6bca1581ea51876"},
+    {"path":"generic_graph/transform.go","sha256":"2f9b92deec35bf5daafb2c7a2e904c65add187ff78e4619658828b7b4616576b"},
+    {"path":"generic_graph/immutable.go","sha256":"0a40e64cc48e191554a6e1048412522ad353b6529cd2d1d7da9f614b3a87180d"},
+    {"path":"generic_graph/adapter.go","sha256":"c4790e7871046c49bbd092cd6ecda27b81cb62089e70a15b383764e6797a93a0"},
+    {"path":"generic_graph/edge_log.go","sha256":"6dd724d751d9098173e4eea9d7b9f444d62ec914f832e8e34b087947bf56ce8d"}
+  ],
+  "covered_symbols": ["indexedSet.add","indexedSet.remove","Graph.AddEdge","Graph.RemoveNode","idArena.push","copyAdjacency","ValueGraph","Network.AddEdge","Network.RemoveEdge","Traverser.BreadthFirst","Traverser.DepthFirstPreOrder","Traverser.DepthFirstPostOrder","Graph.TransitiveClosure","ImmutableGraphOf","ImmutableValueGraphOf","ImmutableNetworkOf","Graph.Dense","Dijkstra"],
+  "properties": ["stable_node_and_edge_ids_are_never_reused","unique_endpoint_pair_graph_refinement","network_edge_identity_survives_inactive_incidence_entries","capped_arena_and_copy_windows_do_not_overlap","degree_threshold_index_lookup_preserves_membership","lazy_traversal_deduplicates_and_propagates_early_exit","closure_self_loop_strategies_match_path_and_cycle_semantics","immutable_snapshots_are_independent","dense_and_dijkstra_adapters_preserve_node_edge_and_path_meaning"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"unbounded_stable_id_network_window_and_closure_semantics_with_bounded_executable_oracle","proof_files":["verification/dafny/graph.dfy","verification/dafny/generic_graph.dfy","verification/dafny/phase22_driver.dfy"],"differential_test":"verification/dafny/phase22_diff_test.go#TestPhase22ClosureSemanticDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_arena_growth_id_index_and_shared_value_slot_memory_proof","proof_files":["verification/gobra/generic_graph/generic_graph.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_real_source_storage_traversal_snapshot_and_adapter_regressions","proof_files":["verification/phase22_regression_test.go"]}
+  ],
+  "assumptions": ["Dafny models immutable semantic snapshots; Go differential and mutation tests bind closure and storage behavior to production.","Gobra verifies fixed-size ownership scenarios; arbitrary-size indexing, arena use, snapshots, and adapters are exercised on real Go source.","Dense adapter IDs are temporary contiguous IDs, while stable internal IDs are checked through insertion order and non-reuse semantics."],
+  "escape_hatches": []
+}
