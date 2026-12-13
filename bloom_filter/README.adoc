@@ -26,3 +26,14 @@ from the frozen byte-slice filter in package bloom.
 
 Tests compare every bit and compact stream byte against Guava, measure FPP over
 disjoint non-members, exercise serialization corruption, and run race tests.
+
+
+== Phase 28 formal verification
+
+The Dafny probabilistic model proves bounded Guava probes and bit-set/merge
+preservation. The executable differential driver checks randomized 64-bit probe
+streams. Real-Go regressions compare complete PBF1 encodings with the public
+`hashing.HashObject` path, verify Guava round trips and malformed-input
+rejection, and compare partition merges with all-in-one filters. Bounded Gobra
+models cover probe and merge arithmetic; `phase28_mutations.py` mutates the
+exact production hashing, bit operations, codecs, and probe sink.

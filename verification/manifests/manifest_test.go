@@ -119,6 +119,8 @@ func TestProofManifests(t *testing.T) {
 		"stats",
 		// Phase 26
 		"fft", "gauss", "geometry", "kd_tree", "geo",
+		// Phase 28
+		"bloom", "bloom_filter", "hyperloglog",
 	}
 	seen := make(map[string]bool)
 

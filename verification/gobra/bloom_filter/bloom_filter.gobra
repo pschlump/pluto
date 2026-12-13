@@ -1,0 +1,19 @@
+package bloom_filter
+
+requires m > 0
+requires h1 <= 0x7fffffffffffffff
+ensures position < m
+ensures position == h1%m
+func FirstProbe(h1 uint64, m uint64) (position uint64) {
+	return h1%m
+}
+
+requires left <= 255 && right <= 255
+ensures merged == left || merged == right
+ensures left <= merged && right <= merged
+func MergeByte(left uint8, right uint8) (merged uint8) {
+	if left > right {
+		return left
+	}
+	return right
+}

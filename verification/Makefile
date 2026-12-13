@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–27).
-# Phase 27: IEEE-754 special values and rounding-error assurance.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–28).
+# Phase 28: probabilistic sketches, codecs, and estimator bounds.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -11,9 +11,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -133,6 +133,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/numerical_geometry.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase26_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/ieee754.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/probabilistic.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase28_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -207,6 +209,9 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/maxflow/maxflow.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bipartite/bipartite.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/assignment_problem/assignment_problem.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bloom/bloom.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bloom_filter/bloom_filter.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hyperloglog/hyperloglog.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -258,6 +263,9 @@ phase26-mutations:
 
 phase27-mutations:
 	python3 phase27_mutations.py
+
+phase28-mutations:
+	python3 phase28_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

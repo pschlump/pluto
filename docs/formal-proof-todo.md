@@ -1058,7 +1058,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     `math.FMA(x, y, 0)` planar predicate exactness (`g_lib`), Welford/FFT/Gauss
     rounding error bounds.
 
-- [ ] **Phase 28 (`verify/phase-28-probabilistic-structures`)** — 3 packages
+- [x] **Phase 28 (`verify/phase-28-probabilistic-structures`)** — 3 packages
   (~1,760 LOC): `bloom`, `bloom_filter`, `hyperloglog`.
   - *Routes:* Dafny / Gobra for deterministic layer; Lean/Rocq probability
     arguments for error bounds.

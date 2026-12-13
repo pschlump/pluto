@@ -162,3 +162,14 @@ false-positive-rate sweep, the bit-exact merge-of-a-partition check
 byte), serialization fuzz (random filters round-trip byte-stable;
 random single-byte mutations report only the three sentinels), the
 probe-range/guard checks, and the second-oracle hash cross-check.
+
+
+== Phase 28 formal verification
+
+`verification/dafny/probabilistic.dfy` proves bounded double-hash positions,
+all-set/no-false-negative transitions, and OR-merge preservation. The compiled
+`phase28_driver.dfy` cross-checks randomized probe sequences, and the Phase 28
+real-Go regressions independently reconstruct the frozen Murmur2/SuperFastHash
+encoding and check merge and codec rejection. `phase28_mutations.py` mutates the
+exact production source. Probabilistic FPP accuracy is checked empirically and
+through the saturation-power formula, not as a stochastic formal proof.
