@@ -1,0 +1,245 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package avl_tree_gobra
+
+type Node struct {
+	data           int
+	height         int
+	left, right    *Node
+}
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+pred (t *Tree) Mem() {
+	acc(&t.root) && acc(&t.size) && 0 <= t.size && t.size <= 3 &&
+	(t.root == nil ==> t.size == 0) &&
+	(t.root != nil ==> t.size > 0 && acc(&t.root.data) && acc(&t.root.height) && acc(&t.root.left) && acc(&t.root.right) &&
+		(t.root.left != nil ==> acc(&t.root.left.data) && acc(&t.root.left.height) && acc(&t.root.left.left) && acc(&t.root.left.right) &&
+			t.root.left.left == nil && t.root.left.right == nil && t.root.left.height == 1) &&
+		(t.root.right != nil ==> acc(&t.root.right.data) && acc(&t.root.right.height) && acc(&t.root.right.left) && acc(&t.root.right.right) &&
+			t.root.right.left == nil && t.root.right.right == nil && t.root.right.height == 1) &&
+		(t.root.left == nil && t.root.right == nil ==> t.size == 1 && t.root.height == 1) &&
+		((t.root.left == nil) != (t.root.right == nil) ==> t.size == 2 && t.root.height == 2) &&
+		(t.root.left != nil && t.root.right != nil ==> t.size == 3 && t.root.height == 3))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func LeftValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.left == nil ? seq[int]{} : seq[int]{t.root.left.data})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func RightValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.right == nil ? seq[int]{} : seq[int]{t.root.right.data})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Inorder(t *Tree) (res seq[int]) {
+	return LeftValues(t) ++ (unfolding t.Mem() in (t.root == nil ? seq[int]{} : seq[int]{t.root.data})) ++ RightValues(t)
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Ordered(t *Tree) bool {
+	return unfolding t.Mem() in
+		(t.root == nil || ((t.root.left != nil ==> t.root.left.data < t.root.data) &&
+			(t.root.right != nil ==> t.root.data < t.root.right.data)))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Balanced(t *Tree) bool {
+	return unfolding t.Mem() in t.root == nil ||
+		((t.root.left == nil || t.root.right == nil || t.root.height == 3) && t.root.height >= 1)
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func sizeOf(t *Tree) int { return unfolding t.Mem() in t.size }
+
+requires t != nil && t.Mem() && Ordered(t)
+ensures t.Mem() && Ordered(t) && Balanced(t)
+ensures added ==> sizeOf(t) == old(sizeOf(t))+1
+ensures !added ==> sizeOf(t) == old(sizeOf(t))
+ensures added ==> item elem Inorder(t)
+decreases
+func (t *Tree) Insert(item int) (added bool) {
+	ghost oldValues := Inorder(t)
+	unfold t.Mem()
+	oldSize := t.size
+	if t.root == nil {
+		t.root = &Node{data: item, height: 1}
+		t.size = 1
+		fold t.Mem()
+		assert Inorder(t) == seq[int]{item}
+		assert Ordered(t) && Balanced(t)
+		return true
+	}
+	if t.size == 3 && item != t.root.data && item != t.root.left.data && item != t.root.right.data {
+		fold t.Mem()
+		assert Inorder(t) == oldValues
+		assert Ordered(t) && Balanced(t)
+		return false
+	}
+	if (item < t.root.data && t.root.left != nil && item != t.root.left.data) ||
+		(item > t.root.data && t.root.right != nil && item != t.root.right.data) {
+		fold t.Mem()
+		assert Inorder(t) == oldValues
+		assert Ordered(t) && Balanced(t)
+		return false
+	}
+	if item == t.root.data {
+		fold t.Mem()
+		assert Inorder(t) == oldValues
+		assert Ordered(t) && Balanced(t)
+		return false
+	}
+	if item < t.root.data {
+		if t.root.left == nil {
+			t.root.left = &Node{data: item, height: 1}
+			t.size = t.size + 1
+			added = true
+		}
+	} else {
+		if t.root.right == nil {
+			t.root.right = &Node{data: item, height: 1}
+			t.size = t.size + 1
+			added = true
+		}
+	}
+	if t.root.left != nil && t.root.right != nil {
+		t.root.height = 3
+	} else {
+		t.root.height = 2
+	}
+	assert (added && t.size == oldSize+1) || (!added && t.size == oldSize)
+	fold t.Mem()
+	assert Ordered(t) && Balanced(t)
+	return added
+}
+
+requires t != nil && t.Mem() && Ordered(t)
+requires unfolding t.Mem() in t.root != nil
+ensures t.Mem() && Ordered(t) && Balanced(t)
+ensures len(old(Inorder(t))) > 0 && minimum == old(Inorder(t))[0]
+ensures Inorder(t) == old(Inorder(t))[1:]
+decreases
+func (t *Tree) DeleteMin() (minimum int) {
+	ghost oldValues := Inorder(t)
+	ghost rightValues := RightValues(t)
+	ghost leftValues := LeftValues(t)
+	unfold t.Mem()
+	rootData := t.root.data
+	hadLeft := t.root.left != nil
+	hadRight := t.root.right != nil
+	if t.root.left != nil {
+		minimum = t.root.left.data
+		t.root.left = nil
+		t.size = t.size - 1
+		if t.root.right == nil { t.root.height = 1 } else { t.root.height = 2 }
+		assert oldValues[1:] == seq[int]{t.root.data} ++ rightValues
+	} else if t.root.right != nil {
+		minimum = t.root.data
+		t.root = t.root.right
+		t.size = t.size - 1
+		assert oldValues[1:] == rightValues
+	} else {
+		minimum = t.root.data
+		t.root = nil
+		t.size = 0
+	}
+	fold t.Mem()
+	if hadLeft {
+		assert Inorder(t) == seq[int]{rootData} ++ rightValues
+	} else if hadRight {
+		assert Inorder(t) == rightValues
+	}
+	assert Inorder(t) == oldValues[1:]
+	assert Ordered(t) && Balanced(t)
+	return minimum
+}
+
+requires t != nil && t.Mem() && Ordered(t)
+requires unfolding t.Mem() in t.root != nil && t.root.left != nil && t.root.right == nil
+ensures t.Mem() && Ordered(t) && Balanced(t)
+ensures Inorder(t) == old(Inorder(t))
+decreases
+func (t *Tree) RotateRight() {
+	ghost oldValues := Inorder(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.left
+	assert pivot.data < oldRoot.data
+	assert oldRoot.right != nil ==> oldRoot.data < oldRoot.right.data
+	assert pivot != oldRoot.right
+	oldRoot.left = pivot.right
+	pivot.right = oldRoot
+	if oldRoot.left == nil && oldRoot.right == nil {
+		oldRoot.height = 1
+	} else if oldRoot.left != nil && oldRoot.right != nil {
+		oldRoot.height = 3
+	} else {
+		oldRoot.height = 2
+	}
+	pivot.height = oldRoot.height + 1
+	t.root = pivot
+	t.size = t.size
+	assert pivot.left == nil
+	assert pivot.right == oldRoot
+	assert oldRoot.right != nil ==> oldRoot.right.left == nil && oldRoot.right.right == nil
+	assert t.root == pivot
+	assert t.root.right == oldRoot
+	assert t.root.right != nil ==> t.root.right.left == nil && t.root.right.right == nil
+	fold t.Mem()
+	assert Inorder(t) == oldValues
+	assert Ordered(t) && Balanced(t)
+}
+
+requires t != nil && t.Mem() && Ordered(t)
+requires unfolding t.Mem() in t.root != nil && t.root.right != nil && t.root.left == nil
+ensures t.Mem() && Ordered(t) && Balanced(t)
+ensures Inorder(t) == old(Inorder(t))
+decreases
+func (t *Tree) RotateLeft() {
+	ghost oldValues := Inorder(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.right
+	assert oldRoot.data < pivot.data
+	assert oldRoot.left != nil ==> oldRoot.left.data < oldRoot.data
+	assert pivot != oldRoot.left
+	oldRoot.right = pivot.left
+	pivot.left = oldRoot
+	if oldRoot.left == nil && oldRoot.right == nil {
+		oldRoot.height = 1
+	} else if oldRoot.left != nil && oldRoot.right != nil {
+		oldRoot.height = 3
+	} else {
+		oldRoot.height = 2
+	}
+	pivot.height = oldRoot.height + 1
+	t.root = pivot
+	t.size = t.size
+	assert pivot.right == nil
+	assert pivot.left == oldRoot
+	assert oldRoot.left != nil ==> oldRoot.left.left == nil && oldRoot.left.right == nil
+	assert t.root == pivot
+	assert t.root.left == oldRoot
+	assert t.root.left != nil ==> t.root.left.left == nil && t.root.left.right == nil
+	fold t.Mem()
+	assert Inorder(t) == oldValues
+	assert Ordered(t) && Balanced(t)
+}

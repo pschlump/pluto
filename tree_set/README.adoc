@@ -162,3 +162,12 @@ store an element — an empty batch is tolerated everywhere.  Everything
 else treats a nil set and the zero value as an empty set: not-found
 answers, `Len` 0, empty iterations, and nil operands to the algebra and
 relations (which act as the empty set).
+
+
+== Formal verification
+
+Phase 15 proves finite-set union, intersection, difference, subset, proper-subset,
+and disjointness laws in Dafny. Randomized differential traces also compare real
+Go TreeSet operation sequences, navigation, closed ranges, and algebra with the
+compiled AVL/set model. See `../verification/results/phase15-report.md` and
+`../verification/manifests/tree_set.json` for the exact proof scope.

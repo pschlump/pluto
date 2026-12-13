@@ -96,6 +96,8 @@ func TestProofManifests(t *testing.T) {
 		"table", "immutable",
 		// Phase 14
 		"binary_tree", "splay_tree",
+		// Phase 15
+		"avl_tree", "tree_set",
 	}
 	seen := make(map[string]bool)
 

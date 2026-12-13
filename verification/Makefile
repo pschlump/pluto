@@ -1,4 +1,4 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–14).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–15).
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -10,9 +10,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -98,6 +98,9 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/table.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/immutable.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase13_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/avl_tree.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/tree_set.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase15_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -146,6 +149,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/immutable/immutable.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/binary_tree/binary_tree.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/splay_tree/splay_tree.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/avl_tree/avl_tree.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -158,6 +162,9 @@ phase13-mutations:
 
 phase14-mutations:
 	python3 phase14_mutations.py
+
+phase15-mutations:
+	python3 phase15_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

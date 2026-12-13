@@ -881,12 +881,22 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     clone/equality, JSON, and complexity claims are outside the proof models.
     See `verification/results/phase14-report.md`.
 
-- [ ] **Phase 15 (`verify/phase-15-avl-and-tree-set`)** — 2 packages (~2,780 LOC):
-  `avl_tree`, `tree_set`.
-  - *Routes:* Gobra + Dafny.
+- [x] **Phase 15 (`verify/phase-15-avl-and-tree-set`)** — **complete (2026-12-13,
+  committed locally on worktree branch)** — `avl_tree`, `tree_set`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (unbounded functional proofs and
+    executable differential driver), Gobra `v26.09` (bounded ownership proof),
+    and deterministic real-Go regressions.
   - *Properties:* BST order + cached height + `|balance| <= 1` across rotations,
     single-descent `Upsert`/`Remove`, linear-merge set ops, balanced midpoint
     build, `tree_set` algebra and `Floor`/`Ceil`/`Index`/`Range` riders.
+  - *Results:* Dafny verifies 39 proof units, Gobra reports 0 errors, 80 seeded
+    90-operation traces for each real Go tree type and 160 algebra trials pass,
+    and **12/12** production mutants die. No production Go source changed.
+  - *Not modelled / caveats:* Dafny is a separately compiled functional model,
+    not generated Go; the Gobra model is bounded to three nodes. Iterators,
+    clone/equality, JSON, nil/zero-value behavior, and complexity claims are
+    outside the formal models and pinned by production/regression tests. See
+    `verification/results/phase15-report.md`.
 
 - [ ] **Phase 16 (`verify/phase-16-rb-and-interval-trees`)** — 2 packages
   (~2,170 LOC): `rb_tree`, `interval_tree`.
