@@ -1018,7 +1018,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     spanning-tree cut/cycle optimality across lazy Prim, eager Prim, Kruskal,
     and Borůvka (`mst`).
 
-- [ ] **Phase 24 (`verify/phase-24-cuts-matching-and-flow`)** — 4 packages
+- [x] **Phase 24 (`verify/phase-24-cuts-matching-and-flow`)** — 4 packages
   (~1,440 LOC): `global_mincut`, `bipartite`, `maxflow`, `assignment_problem`.
   - *Routes:* Dafny + Gobra.
   - *Properties:* Stoer–Wagner phase contraction & cut minimality

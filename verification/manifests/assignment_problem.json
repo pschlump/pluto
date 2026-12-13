@@ -1,0 +1,13 @@
+{
+  "schema_version": 1, "package": "assignment_problem", "phase": 24, "status": "verified_phase24", "updated": "2026-12-13",
+  "source_files": [{"path":"assignment_problem/assignment_problem.go","sha256":"eb039600b2d4960b63b235abe9d6c454bd7711afb6c603fa0244ecba1b2dfc55"}],
+  "covered_symbols": ["NewAssignmentProblem"],
+  "properties": ["assignment_is_permutation", "minimum_total_weight", "dual_feasibility"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exhaustive_assignment_optimality","proof_files":["verification/dafny/optimization.dfy","verification/dafny/phase24_driver.dfy"],"differential_test":"verification/dafny/phase24_diff_test.go#TestPhase24AssignmentDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_assignment_cost_certificates","proof_files":["verification/gobra/assignment_problem/assignment_problem.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"permutation_dual_regressions_and_mutations","proof_files":["verification/phase24_regression_test.go","verification/phase24_mutations.py"]}
+  ],
+  "assumptions": ["Finite integer differential weights", "Square cost matrix"],
+  "escape_hatches": []
+}

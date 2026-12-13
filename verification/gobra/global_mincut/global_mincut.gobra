@@ -1,0 +1,34 @@
+package global_mincut
+
+requires w0 >= 0 && w1 >= 0 && w2 >= 0
+ensures best >= 0
+ensures best == w0+w1 || best == w0+w2 || best == w1+w2
+ensures best <= w0+w1 && best <= w0+w2 && best <= w1+w2
+func ThreeVertexMincut(w0 int, w1 int, w2 int) (best int) {
+	cut0 := w1+w2
+	cut1 := w0+w2
+	cut2 := w0+w1
+	best = cut0
+	if cut1 < best {
+		best = cut1
+	}
+	if cut2 < best {
+		best = cut2
+	}
+	return best
+}
+
+requires len(weight) == 3
+requires forall i int :: {&weight[i]} 0 <= i && i < 3 ==> acc(&weight[i])
+requires weight[0] == 4 && weight[1] == 3 && weight[2] == 7
+ensures forall i int :: {&weight[i]} 0 <= i && i < 3 ==> acc(&weight[i])
+ensures total == 7
+func FixedCrossing(weight []int) (total int) {
+	if weight[0] >= 0 {
+		total = weight[0]
+	}
+	if weight[1] >= 0 {
+		total = total+weight[1]
+	}
+	return total
+}

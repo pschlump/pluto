@@ -1,0 +1,32 @@
+package bipartite
+
+requires len(mate) == 4
+requires forall i int :: {&mate[i]} 0 <= i && i < 4 ==> acc(&mate[i])
+requires mate[0] == -1 && mate[1] == -1 && mate[2] == -1 && mate[3] == -1
+ensures forall i int :: {&mate[i]} 0 <= i && i < 4 ==> acc(&mate[i])
+ensures mate[0] == 2 && mate[2] == 0 && mate[1] == 3 && mate[3] == 1
+ensures cardinality == 2
+func TwoAugmentations(mate []int) (cardinality int) {
+	mate[0] = 2
+	mate[2] = 0
+	cardinality = cardinality+1
+	mate[1] = 3
+	mate[3] = 1
+	cardinality = cardinality+1
+	return cardinality
+}
+
+requires len(cover) == 4
+requires forall i int :: {&cover[i]} 0 <= i && i < 4 ==> acc(&cover[i])
+requires cover[0] && cover[1] && !cover[2] && !cover[3]
+ensures forall i int :: {&cover[i]} 0 <= i && i < 4 ==> acc(&cover[i])
+ensures covered && count == 2
+func EdgeCover(cover []bool) (covered bool, count int) {
+	covered = (cover[0] || cover[2]) && (cover[1] || cover[3])
+	count = 0
+	if cover[0] { count = count+1 }
+	if cover[1] { count = count+1 }
+	if cover[2] { count = count+1 }
+	if cover[3] { count = count+1 }
+	return covered, count
+}

@@ -129,3 +129,8 @@ size proves maximality.  On top of that:
 * `TestLargerGraphs` (sparse/square/dense/tall/wide shapes),
   `TestChainGraphs` (paths to 1000 vertices — multi-edge augmenting
   paths), and the greedy-lower-bound sanity check.
+
+
+== Formal verification (Phase 24)
+
+The Phase 24 Dafny model defines valid matching masks and proves exhaustive maximum-matching bounds and optimality. Both Kuhn and Hopcroft–Karp implementations are checked against it on 200 deterministic random graphs, with matching and König vertex-cover certificates on real Go output. A bounded Gobra model and exact-source mutations supplement the differential evidence; details are in `verification/results/phase24-report.md`.
