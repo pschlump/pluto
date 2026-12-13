@@ -68,7 +68,9 @@ var phase11Wrappers = []string{
 
 var phase12Wrappers = []string{"multimap_int"}
 
-// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7–12
+var phase13Wrappers = []string{"table_int", "immutable_int"}
+
+// TestWrapperOraclesAreSeparate checks that no helper of a Phase 7–13
 // wrapper is
 // reachable from both a function under test and a spec oracle.  go2lean's
 // mutation pass mutates the wrapper package's own functions and checks that
@@ -76,13 +78,14 @@ var phase12Wrappers = []string{"multimap_int"}
 // mutated in both at once, so such a mutant is invisible and the pass reports
 // a spec as insensitive when it is merely blind to its own guard.
 func TestWrapperOraclesAreSeparate(t *testing.T) {
-	all := make([]string, 0, len(phase7Wrappers)+len(phase8Wrappers)+len(phase9Wrappers)+len(phase10Wrappers)+len(phase11Wrappers)+len(phase12Wrappers))
+	all := make([]string, 0, len(phase7Wrappers)+len(phase8Wrappers)+len(phase9Wrappers)+len(phase10Wrappers)+len(phase11Wrappers)+len(phase12Wrappers)+len(phase13Wrappers))
 	all = append(all, phase7Wrappers...)
 	all = append(all, phase8Wrappers...)
 	all = append(all, phase9Wrappers...)
 	all = append(all, phase10Wrappers...)
 	all = append(all, phase11Wrappers...)
 	all = append(all, phase12Wrappers...)
+	all = append(all, phase13Wrappers...)
 	for _, pkg := range all {
 		path := filepath.Join("..", pkg, pkg+".go")
 		source, err := os.ReadFile(path)

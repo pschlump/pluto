@@ -839,15 +839,27 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     boundaries are pinned by regressions. See
     `verification/results/phase12-report.md`.
 
-- [ ] **Phase 13 (`verify/phase-13-table-and-immutable`)** — 2 large packages +
-  `internal/tableview` (~4,690 LOC; split into `verify/phase-13-b` if needed):
-  `table` (with `internal/tableview`), `immutable`.
-  - *Routes:* Gobra + Dafny.
-  - *Properties:* private `hashIndex`/`treeIndex` invariants, dense `ArrayTable`
-    fixed universe & `present` bitmap, transpose & live row/column/cell views
-    (`table`); defensive copy isolation, read-only index publication, shared
-    backing-slice/group non-exposure, and subview bounds across all 11
+- [x] **Phase 13 (`verify/phase-13-table-and-immutable`)** — **complete
+  (2026-12-12, committed locally on worktree branch)** — `table` (with
+  `internal/tableview`) and `immutable`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (2 models + driver + differential
+    tests), Gobra `v26.09` + Z3 `4.16.0` (bounded table ownership and immutable
+    List defensive-copy proofs), and `go2lean v0.1.3` + Lean `4.35.0` (3
+    concrete specs with `TestSpecsHold` and oracle separation).
+  - *Properties:* sparse/dense cell-map invariants, fixed universe and presence,
+    transpose and live views (`table`); defensive copies, subview bounds,
+    read-only indexes, and shared backing/group non-exposure across all 11
     collection families (`immutable`).
+  - *Results:* Dafny 0 errors (54 conditions), both Gobra proofs 0 errors,
+    210 table + 430 immutable differential cases pass, and **16/16** production
+    mutants die. `go2lean` holds for all 3 specs (9 properties, all exhausted,
+    0 counterexamples, 6/14 wrapper mutants killed). No production Go changed.
+  - *Not modelled / caveats:* Gobra uses bounded two-cell and List-specialized
+    models. Dense/hash-index and pointer-view wrappers were omitted after
+    go2lean index-out-of-range artefacts; real-Go differential and regression
+    tests cover them. Concrete probing/AVL layouts, payload deep immutability,
+    and complexity claims are outside the models. See
+    `verification/results/phase13-report.md`.
 
 ---
 

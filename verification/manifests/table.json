@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "table",
+  "phase": 13,
+  "status": "verified_phase13",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "table/table.go", "sha256": "c9f0b26245bb34c59ecf84c86b9829ffa3b70dafa6084607734424ab38b9881a"},
+    {"path": "table/hash_table.go", "sha256": "81cfd0a20b789dada48a5b3818b480ee36924efbda6abed8b854d91aede2d85e"},
+    {"path": "table/tree_table.go", "sha256": "09b32987abf808995e0a22fb83370f94c7c71986d169bbf1e745d1232d51a62f"},
+    {"path": "table/array_table.go", "sha256": "5bb623edd7bb74f65fdc3ab8efa7e6ac2fd5729718d33cdf5b3828ac77228812"},
+    {"path": "table/hash_index.go", "sha256": "81be64183f310ae1dcf585408c903f3c40683f5bdf83aa7744d89d051cdb0355"},
+    {"path": "table/tree_index.go", "sha256": "b68e3c2e11ba471ead3caeddd596318653aff64901f7f1cb0e9008ee73bdf11b"},
+    {"path": "table/views.go", "sha256": "9dc2856a296967bff10a11c180414a81164ad97a5bf5b158f5d1ddcc5ce3f548"},
+    {"path": "table/replace.go", "sha256": "875fbfe06828edf37f42c2e576818629fc7c00764a22c05e2ff4391a938227b4"},
+    {"path": "table/immutable.go", "sha256": "c46d2a04eaae2f9e08ee34d12537f23d5901a09799c9d48d0072600367c2ffcb"},
+    {"path": "table/json.go", "sha256": "55751b31d2d0dcf533f4bcc02c5fe0363bece8a8300d08f28e4899025299f758"},
+    {"path": "internal/tableview/views.go", "sha256": "bc246a1d183a3f21dd659db4ce7936d504270c5f4f7711eda7c5b5205b8f49b2"}
+  ],
+  "covered_symbols": [
+    "NewHashTable", "NewTreeTable", "NewArrayTable", "Put", "Get", "Delete", "Contains",
+    "ContainsRow", "ContainsColumn", "Len", "Clear", "Cells", "Row", "Column", "Rows",
+    "Columns", "RowKeys", "ColumnKeys", "Transpose", "Clone", "Replace", "Freeze",
+    "RowView", "ColumnView", "CellView", "hashIndex", "treeIndex", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "sparse_cell_coordinates_are_unique_and_empty_sparse_rows_are_removed",
+    "fixed_universe_ArrayTable_accepts_only_member_coordinates_and_tracks_presence_separately_from_zero_values",
+    "Put_Delete_and_Transpose_preserve_the_cell_map_and_fixed_universe",
+    "live_RowView_ColumnView_and_CellView_write_through_to_the_parent",
+    "Freeze_copies_cells_rows_columns_and_lookup_indexes",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": ["verification/dafny/table.dfy", "verification/dafny/phase13_driver.dfy"],
+      "differential_test": "verification/dafny/phase13_diff_test.go#TestPhase13TableDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_two_cell_non_generic_int_separation_logic_model_plus_differential_test",
+      "proof_files": ["verification/gobra/table/table.gobra"],
+      "differential_test": "verification/gobra/table/diff_test.go#TestGobraTableDifferential",
+      "scope": "Owns the bounded table and CellView fields and proves coordinate uniqueness, deletion, and live write-through. Dafny supplies the unbounded model."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": ["verification/go2lean/table_int/table_int.go"],
+      "translation_status": "TreeRoundTrip and its comparators translate and search cleanly. HashIndex, dense-universe, and pointer-view wrappers are omitted after go2lean v0.1.3 produced index-out-of-range model artefacts; Dafny/Gobra and real-Go regressions cover those routes.",
+      "bounds": "1/1 wrapper spec holds with 0 counterexamples and 0 moot/stuck (5 properties, all exhausted; 6/12 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller equality/hash functions agree and comparators implement a strict total order; random hash/maphash values and native Go map internals are not modelled.",
+    "Dafny abstracts hashIndex/treeIndex as the logical cell map and fixed-universe membership; it does not re-prove concrete probing or AVL layouts in this phase.",
+    "The Gobra proof is bounded to two cells; Dafny supplies the unbounded model.",
+    "Live views, freeze isolation, replacement/JSON atomicity, nil/zero behavior, and dense-universe boundaries are pinned by production tests and phase13_regressions_test.go.",
+    "No complexity claim is proved."
+  ],
+  "escape_hatches": []
+}

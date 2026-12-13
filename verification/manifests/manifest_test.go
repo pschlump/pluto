@@ -92,6 +92,8 @@ func TestProofManifests(t *testing.T) {
 		"bimap", "linked_hash_map", "multiset",
 		// Phase 12
 		"multimap",
+		// Phase 13
+		"table", "immutable",
 	}
 	seen := make(map[string]bool)
 

@@ -80,3 +80,10 @@ provide absence using a separate presence bitmap. The differential oracle uses
 Guava HashBasedTable for logical dense-cell changes and Guava ArrayTable for
 fixed-universe keys. Benchmarks use actual Guava ArrayTable indexed `set(null)`
 for removal streams and do not use its cell-set size afterward.
+
+== Formal verification
+
+Phase 13 verifies sparse and dense cell-map invariants, fixed-universe presence,
+transpose, live views, and freeze isolation with Dafny, a bounded Gobra model,
+go2lean, and differential tests. See `../verification/results/phase13-report.md`
+and `../verification/manifests/table.json` for the exact proof scope.
