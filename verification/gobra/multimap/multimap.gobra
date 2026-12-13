@@ -1,0 +1,173 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package multimap_gobra
+
+type Multi struct {
+	key0, value0 int
+	key1, value1 int
+	size         int
+	unique       bool
+}
+
+pred (m *Multi) Mem() {
+	acc(&m.key0) && acc(&m.value0) && acc(&m.key1) && acc(&m.value1) && acc(&m.size) && acc(&m.unique) &&
+	0 <= m.size && m.size <= 2 &&
+	(m.unique && m.size == 2 && m.key0 == m.key1 ==> m.value0 != m.value1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func sizeOf(m *Multi) int { return unfolding m.Mem() in m.size }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func uniqueOf(m *Multi) bool { return unfolding m.Mem() in m.unique }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func keyAt(m *Multi, index int) int {
+	return unfolding m.Mem() in (index == 0 ? m.key0 : m.key1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func valueAt(m *Multi, index int) int {
+	return unfolding m.Mem() in (index == 0 ? m.value0 : m.value1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func contains(m *Multi, key int, value int) bool {
+	return unfolding m.Mem() in ((m.size > 0 && m.key0 == key && m.value0 == value) ||
+		(m.size == 2 && m.key1 == key && m.value1 == value))
+}
+
+requires m != nil && m.Mem()
+requires sizeOf(m) < 2 || (uniqueOf(m) && contains(m, key, value))
+ensures m.Mem()
+ensures added == (!old(uniqueOf(m)) || !old(contains(m, key, value)))
+ensures added ==> sizeOf(m) == old(sizeOf(m))+1
+ensures !added ==> sizeOf(m) == old(sizeOf(m)) && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0))
+ensures old(sizeOf(m)) == 0 && added ==> keyAt(m, 0) == key && valueAt(m, 0) == value
+ensures old(sizeOf(m)) == 1 && added ==>
+	keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0)) && keyAt(m, 1) == key && valueAt(m, 1) == value
+decreases
+func (m *Multi) Put(key int, value int) (added bool) {
+	unfold m.Mem()
+	if m.unique && ((m.size > 0 && m.key0 == key && m.value0 == value) || (m.size == 2 && m.key1 == key && m.value1 == value)) {
+		fold m.Mem()
+		return false
+	}
+	if m.size == 0 {
+		m.key0, m.value0 = key, value
+	} else {
+		m.key1, m.value1 = key, value
+	}
+	m.size = m.size + 1
+	fold m.Mem()
+	return true
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures deleted == old(contains(m, key, value))
+ensures deleted ==> sizeOf(m) == old(sizeOf(m))-1
+ensures !deleted ==> sizeOf(m) == old(sizeOf(m)) && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0))
+ensures old(sizeOf(m)) == 2 && old(keyAt(m, 0)) == key && old(valueAt(m, 0)) == value && deleted ==>
+	sizeOf(m) == 1 && keyAt(m, 0) == old(keyAt(m, 1)) && valueAt(m, 0) == old(valueAt(m, 1))
+decreases
+func (m *Multi) Remove(key int, value int) (deleted bool) {
+	unfold m.Mem()
+	if m.size > 0 && m.key0 == key && m.value0 == value {
+		if m.size == 2 {
+			m.key0, m.value0 = m.key1, m.value1
+		}
+		m.size = m.size - 1
+		fold m.Mem()
+		return true
+	}
+	if m.size == 2 && m.key1 == key && m.value1 == value {
+		m.size = 1
+		fold m.Mem()
+		return true
+	}
+	fold m.Mem()
+	return false
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem() && sizeOf(m) == 0
+decreases
+func (m *Multi) Clear() {
+	unfold m.Mem()
+	m.size = 0
+	fold m.Mem()
+}
+
+type ValuesView struct {
+	parent *Multi
+	key    int
+}
+
+pred (v *ValuesView) Mem() {
+	acc(&v.parent) && acc(&v.key) && v.parent != nil && v.parent.Mem()
+}
+
+ghost
+requires v != nil && v.Mem()
+decreases
+pure func viewSize(v *ValuesView) int { return unfolding v.Mem() in unfolding v.parent.Mem() in v.parent.size }
+
+ghost
+requires v != nil && v.Mem()
+decreases
+pure func viewUnique(v *ValuesView) bool { return unfolding v.Mem() in unfolding v.parent.Mem() in v.parent.unique }
+
+ghost
+requires v != nil && v.Mem()
+decreases
+pure func viewContains(v *ValuesView, value int) bool {
+	return unfolding v.Mem() in unfolding v.parent.Mem() in
+		((v.parent.size > 0 && v.parent.key0 == v.key && v.parent.value0 == value) ||
+		 (v.parent.size == 2 && v.parent.key1 == v.key && v.parent.value1 == value))
+}
+
+requires v != nil && v.Mem()
+requires viewSize(v) < 2 || (viewUnique(v) && viewContains(v, value))
+ensures v.Mem()
+ensures added == (!old(viewUnique(v)) || !old(viewContains(v, value)))
+ensures added ==> viewSize(v) == old(viewSize(v))+1
+decreases
+func (v *ValuesView) Add(value int) (added bool) {
+	unfold v.Mem()
+	added = v.parent.Put(v.key, value)
+	fold v.Mem()
+	return added
+}
+
+requires v != nil && v.Mem()
+ensures v.Mem()
+ensures deleted == old(viewContains(v, value))
+ensures deleted ==> viewSize(v) == old(viewSize(v))-1
+decreases
+func (v *ValuesView) Remove(value int) (deleted bool) {
+	unfold v.Mem()
+	deleted = v.parent.Remove(v.key, value)
+	fold v.Mem()
+	return deleted
+}
+
+requires v != nil && v.Mem()
+ensures v.Mem() && viewSize(v) == 0
+decreases
+func (v *ValuesView) Clear() {
+	unfold v.Mem()
+	v.parent.Clear()
+	fold v.Mem()
+}

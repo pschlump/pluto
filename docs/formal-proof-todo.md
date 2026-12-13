@@ -818,13 +818,26 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     the proofs and pinned where applicable by regressions. See
     `verification/results/phase11-report.md`.
 
-- [ ] **Phase 12 (`verify/phase-12-multimap`)** — 1 multi-variant package
-  (~2,050 LOC): `multimap`.
-  - *Routes:* Gobra + Dafny.
-  - *Properties:* non-empty-collection key invariant across all 5 variants
-    (List, Set, SortedSet, LinkedList, LinkedHash), global vs per-key order,
-    overflow-safe `PutAll`/`ReplaceValues`, representative semantics, live
-    `ValuesView`/`MapView` write-through consistency.
+- [x] **Phase 12 (`verify/phase-12-multimap`)** — **complete (2026-12-12,
+  committed locally on worktree branch)** — 1 multi-variant package:
+  `multimap`.
+  - *Routes:* Dafny `4.11.0` + Z3 `4.16.0` (unbounded model + driver + Go
+    differential tests), Gobra `v26.09` + Z3 `4.16.0` (bounded parent/view
+    ownership + Go differential tests), and `go2lean v0.1.3` + Lean `4.35.0`
+    (concrete wrapper with `TestSpecsHold` and oracle separation).
+  - *Properties:* non-empty-collection key invariant across all 5 variants,
+    global vs per-key order, overflow-safe `PutAll`/`ReplaceValues`,
+    representative semantics, and live `ValuesView`/`MapView` consistency.
+  - *Results:* Dafny 0 errors (37 conditions), Gobra 0 errors, 300 differential
+    traces pass, and the seeded production check kills **16/16** mutants.
+    `go2lean` holds for all 4 specs (12 properties, 0 counterexamples,
+    0 moot/stuck, 8 exhausted + 1 `exhausted_assuming`, 10/11 wrapper mutants
+    killed). No production Go source changed.
+  - *Not modelled / caveats:* Gobra is bounded to two associations. Concrete
+    open-addressing/AVL representations, near-overflow allocation paths, and
+    complexity claims are outside the models; representative and snapshot
+    boundaries are pinned by regressions. See
+    `verification/results/phase12-report.md`.
 
 - [ ] **Phase 13 (`verify/phase-13-table-and-immutable`)** — 2 large packages +
   `internal/tableview` (~4,690 LOC; split into `verify/phase-13-b` if needed):
