@@ -86,3 +86,11 @@ link:../dijkstra_ts/[`dijkstra_ts`] graphs: the constructors snapshot
 the adjacency under the graph's lock and then compute lock-free on the
 snapshot.  `Lock`/`Unlock` here are no-ops kept for API compatibility
 with the twin.
+
+== Formal verification
+
+Phase 23 pins the Bellman-Ford and DAG source files in
+`verification/manifests/bellman_ford.json`. Dafny differential tests cover signed
+DAG shortest paths and longest paths by weight negation. Real-Go regressions
+validate continuous negative-weight cycle certificates and reachability scope;
+Gobra covers bounded signed relaxation. See `verification/results/phase23-report.md`.

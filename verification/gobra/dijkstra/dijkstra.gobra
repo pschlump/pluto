@@ -1,0 +1,29 @@
+package dijkstra
+
+requires distV == 5 && distW == 10 && weight >= 0
+ensures result == distW || result == distV + weight
+ensures result <= distW && result <= distV + weight
+ensures updated == (distV + weight < distW)
+func RelaxNonnegative(distV int, distW int, weight int) (result int, updated bool) {
+	result = distW
+	if distV + weight < distW {
+		result = distV + weight
+		updated = true
+	}
+	return result, updated
+}
+
+requires v == 2 && otherV == 4 && weight == 7
+ensures other == 4
+ensures eV == 2 && eW == 4 && eWeight == 7
+func UndirectedEndpoint(v int, otherV int, weight int) (other int, eV int, eW int, eWeight int) {
+	eV = v
+	eW = otherV
+	eWeight = weight
+	if v == eV {
+		other = eW
+	} else {
+		other = eV
+	}
+	return other, eV, eW, eWeight
+}

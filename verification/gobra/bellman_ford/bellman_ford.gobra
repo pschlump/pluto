@@ -1,0 +1,33 @@
+package bellman_ford
+
+requires distV == 8 && distW == 4 && weight == -3
+ensures result == 4
+ensures !updated
+func SignedRelaxation(distV int, distW int, weight int) (result int, updated bool) {
+	result = distW
+	if distV + weight < distW {
+		result = distV + weight
+		updated = true
+	}
+	return result, updated
+}
+
+requires from0 == 0 && to0 == 1 && weight0 == -4
+requires from1 == 1 && to1 == 0 && weight1 == 1
+ensures negative && continuous && total == -3
+func NegativeCycleCertificate(from0 int, to0 int, weight0 int, from1 int, to1 int, weight1 int) (negative bool, continuous bool, total int) {
+	total = weight0 + weight1
+	continuous = to0 == from1 && to1 == from0
+	negative = total < 0
+	return negative, continuous, total
+}
+
+requires d0 == 0 && d1 == 6 && d2 == 3 && edgeWeight == 4
+ensures longest == 7
+func LongestDAGRelax(d0 int, d1 int, d2 int, edgeWeight int) (longest int) {
+	longest = d1
+	if d2 + edgeWeight > longest {
+		longest = d2 + edgeWeight
+	}
+	return longest
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "package": "dijkstra",
+  "phase": 23,
+  "status": "verified_phase23",
+  "updated": "2026-12-13",
+  "source_files": [{"path":"dijkstra/dijkstra.go","sha256":"d935dff020cffe11f8adb7ea88bef174b93af414c3b460b07c83b49e59e427f8"}],
+  "covered_symbols": ["EdgeWeightedDigraph.AddEdge","EdgeWeightedGraph.AddEdge","NewDijkstraSP","NewDijkstraUndirectedSP","NewDijkstraAllPairsSP","DijkstraSP.PathTo"],
+  "properties": ["nonnegative_relaxation_computes_bounded_least_distances","source_first_paths_are_continuous_and_sum_to_distance","undirected_adjacency_relaxes_both_directions","queries_are_immutable_snapshots"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_all_pairs_shortest_distance_semantics_and_differential_traces","proof_files":["verification/dafny/weighted_graphs.dfy","verification/dafny/phase23_driver.dfy"],"differential_test":"verification/dafny/phase23_diff_test.go#TestPhase23NonnegativeShortestPathDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_nonnegative_relaxation_and_endpoint_memory_proof","proof_files":["verification/gobra/dijkstra/dijkstra.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_shortest_path_certificate_regressions","proof_files":["verification/phase23_regression_test.go"]}
+  ],
+  "assumptions": ["Differential distances use integer weights and graphs without negative cycles.","Dijkstra is exercised only within its nonnegative-weight precondition."],
+  "escape_hatches": []
+}

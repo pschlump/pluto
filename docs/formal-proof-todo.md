@@ -1009,7 +1009,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     BFS/DFS, transitive closure, immutable snapshot safety, dense/Dijkstra
     adapter soundness.
 
-- [ ] **Phase 23 (`verify/phase-23-shortest-paths-and-mst`)** — 4 packages
+- [x] **Phase 23 (`verify/phase-23-shortest-paths-and-mst`)** — 4 packages
   (~1,910 LOC): `dijkstra`, `bellman_ford`, `floyd_warshall`, `mst`.
   - *Routes:* Dafny.
   - *Properties:* non-negative weight validation & shortest-path optimality

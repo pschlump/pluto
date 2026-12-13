@@ -111,6 +111,8 @@ func TestProofManifests(t *testing.T) {
 		"graph", "digraph", "symbol_graph", "internal/testgraphs",
 		// Phase 22
 		"generic_graph",
+		// Phase 23
+		"dijkstra", "bellman_ford", "floyd_warshall", "mst",
 	}
 	seen := make(map[string]bool)
 
