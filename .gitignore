@@ -17,4 +17,5 @@ verification/dafny/phase*_driver.dll
 verification/dafny/phase*_driver.pdb
 verification/dafny/phase*_driver.runtimeconfig.json
 verification/specs/states/
+verification/states/
 verification/specs/*_TTrace_*

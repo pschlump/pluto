@@ -1187,7 +1187,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     block discipline (`b_tree_disk_ts`); extendible hash directory doubling,
     overflow chains, and split `collect` deadlock freedom (`hash_index_disk_ts`).
 
-- [ ] **Phase 42 (`verify/phase-42-disk-database`)** — 1 composite crash-safe
+- [x] **Phase 42 (`verify/phase-42-disk-database`)** — 1 composite crash-safe
   store (~960 LOC): `database_disk_ts`.
   - *Routes:* TLA+/PlusCal + Goose/Perennial.
   - *Properties:* multi-file `.rec` + `.eq` + `.ord` composition, fsync
