@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 43
+		"aho_corasick", "bm25", "edit_distance", "rank_fusion",
 		// Phase 42
 		"database_disk_ts",
 		// Phase 41

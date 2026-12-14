@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "package": "edit_distance",
+  "phase": 43,
+  "status": "verified_phase43",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "edit_distance/edit_distance.go",
+      "sha256": "cdd458b257d10b9154e056300d40212bd458ef5ffbfa69a87f444097efe434d2"
+    }
+  ],
+  "covered_symbols": [
+    "ByteStrings",
+    "Bytes",
+    "Runes"
+  ],
+  "properties": [
+    "exact string matching and ranking arithmetic",
+    "stable ordering and bounded top-k",
+    "chunk-stream equivalence"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/lexical_ranking.dfy",
+        "verification/phase43_regression_test.go"
+      ],
+      "differential_test": "TestPhase43"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

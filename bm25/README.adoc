@@ -58,3 +58,11 @@ Memory is proportional to documents, vocabulary, and postings.
 This is not Lucene: mutable updates, phrase positions, Boolean syntax, stored
 fields, highlighting, facets, BM25F, persistence, and distributed search are
 outside this package. See `examples/search` for a small Lucene-inspired workflow.
+
+== Formal Verification
+
+Phase 43 pins the production sources in `verification/manifests/bm25.json`.
+The DAFNY model covers exact string matching and ranking arithmetic, stable ordering and bounded top-k, chunk-stream equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

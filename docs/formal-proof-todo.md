@@ -1204,7 +1204,7 @@ saved branches remain stable. Each package still needs its own proof manifest,
 README *Formal Verification* section, differential connection to real Go, and
 full phase gate before any box below is checked.
 
-- [ ] **Phase 43 (`verify/phase-43-lexical-string-and-ranking`)** — 4 packages:
+- [x] **Phase 43 (`verify/phase-43-lexical-string-and-ranking`)** — 4 packages:
   `aho_corasick`, `bm25`, `edit_distance`, `rank_fusion`.
   - *Routes:* Dafny + `go2lean` for pure algorithms; Gobra for immutable
     publication and slice ownership; reuse the existing substring specs.

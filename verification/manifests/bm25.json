@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "bm25",
+  "phase": 43,
+  "status": "verified_phase43",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "bm25/analyzer.go",
+      "sha256": "298612dc09a447a33778751294b84494feff5d5aa3c7080290cde0fcf631a709"
+    },
+    {
+      "path": "bm25/bm25.go",
+      "sha256": "20f029932818242dc8861907100cd13570e7cff4923e0606256c31a51f364672"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Analyzer",
+    "AverageDocumentLength",
+    "Config",
+    "DefaultConfig",
+    "Document",
+    "Explain",
+    "Explanation",
+    "Hit",
+    "Index",
+    "Len",
+    "Less",
+    "New",
+    "Pop",
+    "Push",
+    "Search",
+    "Swap",
+    "TermExplanation",
+    "UnicodeWords",
+    "VocabularySize"
+  ],
+  "properties": [
+    "exact string matching and ranking arithmetic",
+    "stable ordering and bounded top-k",
+    "chunk-stream equivalence"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/lexical_ranking.dfy",
+        "verification/phase43_regression_test.go"
+      ],
+      "differential_test": "TestPhase43"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
