@@ -16,4 +16,8 @@ method Main()
     print "distance ", i, " ", AstarVector.SquaredDistance(a[i], b[i]), "\n";
     i := i + 1;
   }
+  print "nearest ", AstarVector.NearestIndex([9], [[0], [10]]), "\n";
+  print "tie ", AstarVector.NearestIndex([5], [[0], [10]]), "\n";
+  var decoded := AstarVector.DecodeCenter([[0], [10]], 1);
+  print "decode ", decoded[0], "\n";
 }

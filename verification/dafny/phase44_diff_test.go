@@ -44,6 +44,23 @@ func TestPhase44SearchAndDistance(t *testing.T) {
 		}
 		want = append(want, fmt.Sprintf("distance %d %d", i, int(distance*distance)))
 	}
+	quantizer, err := vector_search.TrainProductQuantizer([][]float64{{0}, {10}}, 1, 2, 1, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nearest, err := quantizer.Encode([]float64{9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tie, err := quantizer.Encode([]float64{5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := quantizer.Decode([]byte{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = append(want, fmt.Sprintf("nearest %d", nearest[0]), fmt.Sprintf("tie %d", tie[0]), fmt.Sprintf("decode %d", int(decoded[0])))
 	if len(lines) != len(want) {
 		t.Fatalf("got %d lines, want %d", len(lines), len(want))
 	}

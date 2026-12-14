@@ -32,7 +32,8 @@
   "properties": [
     "frontier ordering and path validity",
     "admissible-heuristic optimality",
-    "exact distance and stable top-k"
+    "exact distance and stable top-k",
+    "product-quantizer nearest-centroid selection, bounded codes, and decoding"
   ],
   "routes": [
     {

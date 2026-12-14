@@ -30,7 +30,7 @@ non-finite vectors, and malformed codes return errors.
 == Formal Verification
 
 Phase 44 pins the production sources in `verification/manifests/vector_search.json`.
-The DAFNY model covers frontier ordering and path validity, admissible-heuristic optimality, exact distance and stable top-k. Real-Go regression and
-mutation tests connect the model to this package; the exact bounds and trusted
+The DAFNY model covers frontier ordering and path validity, admissible-heuristic optimality, exact distance and stable top-k, nearest-centroid selection with first-center tie-breaking, bounded product codes, and decoding. Real-Go regression and
+mutation tests connect the model to this package, including deterministic Lloyd training and asymmetric distance; the exact bounds and trusted
 base are recorded in the manifest. Run `make -C verification all` to check the
 proofs, manifests, and cumulative regressions.

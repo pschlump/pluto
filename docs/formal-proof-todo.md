@@ -1230,6 +1230,10 @@ full phase gate before any box below is checked.
     (`astar`); dimension/error checks, exhaustive candidate scoring, stable
     distance ordering, and top-k completeness (`vector_search`). Prove Euclidean
     and cosine formulas separately, including zero-vector cosine rejection.
+    Product quantization additionally covers configuration/dimension checks,
+    deterministic first-centroid tie-breaking, one-byte cluster bounds, decoded
+    shape/ownership, Lloyd means and empty-cluster replacement, and asymmetric
+    distance equivalence to distance against the decoded vector.
 
 - [x] **Phase 45 (`verify/phase-45-roaring`)** — 1 package: `roaring`.
   - *Routes:* Dafny bit-vector/set model plus Gobra for slice ownership.

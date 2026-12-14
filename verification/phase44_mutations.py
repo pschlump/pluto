@@ -11,6 +11,12 @@ MUTATIONS = [
     ("astar-reopening", "astar/astar.go", "if exists && candidate >= old {", "if exists && candidate > old {"),
     ("vector-stable-order", "vector_search/vector_search.go", "return hits[a].Distance < hits[b].Distance", "return hits[a].Distance <= hits[b].Distance"),
     ("vector-top-k", "vector_search/vector_search.go", "return hits[:min(k, len(hits))], nil", "return hits[:min(k+1, len(hits))], nil"),
+    ("quantizer-nearest-tie", "vector_search/quantize.go", "for cluster, center := range q.centers[subvector] {\n\t\t\tdistance := squaredDistance(part, center)\n\t\t\tif distance < best {", "for cluster, center := range q.centers[subvector] {\n\t\t\tdistance := squaredDistance(part, center)\n\t\t\tif distance <= best {"),
+    ("quantizer-code-bound", "vector_search/quantize.go", "if int(value) >= q.clusters {", "if int(value) > 256 {"),
+    ("quantizer-code-value", "vector_search/quantize.go", "code[subvector] = byte(nearest)", "code[subvector] = byte(nearest + 1)"),
+    ("quantizer-decode-size", "vector_search/quantize.go", "vector := make([]float64, q.dim)", "vector := make([]float64, q.dim + 1)"),
+    ("quantizer-dimension-split", "vector_search/quantize.go", "if dim == 0 || dim%subvectors != 0 {", "if dim == 0 {"),
+    ("quantizer-lloyd-mean", "vector_search/quantize.go", "centers[cluster][dimension] = sums[cluster][dimension] / float64(counts[cluster])", "centers[cluster][dimension] = sums[cluster][dimension]"),
 ]
 
 for name, rel, old, new in MUTATIONS:

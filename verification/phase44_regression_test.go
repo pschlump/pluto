@@ -39,3 +39,52 @@ func TestPhase44StableVectorTopK(t *testing.T) {
 		t.Fatalf("unexpected hits: %v", hits)
 	}
 }
+
+func TestPhase44ProductQuantizer(t *testing.T) {
+	vectors := [][]float64{{0}, {2}, {10}, {12}}
+	quantizer, err := vector_search.TrainProductQuantizer(vectors, 1, 2, 1, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := quantizer.Encode([]float64{9})
+	if err != nil || !reflect.DeepEqual(code, []byte{1}) {
+		t.Fatalf("nearest code = %v, %v", code, err)
+	}
+	tie, err := quantizer.Encode([]float64{4})
+	if err != nil || !reflect.DeepEqual(tie, []byte{0}) {
+		t.Fatalf("tie code = %v, %v", tie, err)
+	}
+	decoded, err := quantizer.Decode(code)
+	if err != nil || !reflect.DeepEqual(decoded, []float64{8}) {
+		t.Fatalf("Lloyd mean decode = %v, %v", decoded, err)
+	}
+	decoded[0] = 99
+	again, err := quantizer.Decode(code)
+	if err != nil || !reflect.DeepEqual(again, []float64{8}) {
+		t.Fatalf("decode retained caller mutation: %v, %v", again, err)
+	}
+	repeated, err := vector_search.TrainProductQuantizer(vectors, 1, 2, 1, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeatedCode, err := repeated.Encode([]float64{9})
+	if err != nil || !reflect.DeepEqual(repeatedCode, code) {
+		t.Fatalf("deterministic code = %v, %v", repeatedCode, err)
+	}
+	invalid := [][][]float64{nil, {{0}, {1}}, {{0, 0}, {1, 1}}}
+	if _, err := vector_search.TrainProductQuantizer(invalid[0], 1, 2, 1, 42); err == nil {
+		t.Fatal("empty training set accepted")
+	}
+	if _, err := vector_search.TrainProductQuantizer(invalid[1], 0, 2, 1, 42); err == nil {
+		t.Fatal("zero subvectors accepted")
+	}
+	if _, err := vector_search.TrainProductQuantizer(invalid[1], 1, 1, 1, 42); err == nil {
+		t.Fatal("one cluster accepted")
+	}
+	if _, err := vector_search.TrainProductQuantizer(invalid[1], 1, 257, 1, 42); err == nil {
+		t.Fatal("257 clusters accepted")
+	}
+	if _, err := vector_search.TrainProductQuantizer(invalid[2], 3, 2, 1, 42); err == nil {
+		t.Fatal("indivisible dimensions accepted")
+	}
+}
