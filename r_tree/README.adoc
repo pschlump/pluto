@@ -22,3 +22,11 @@ Overlap-heavy queries can be O(n); no universal logarithmic guarantee is claimed
 Use `r_tree_ts` for RWMutex synchronization and snapshot iterators. Random model
 tests cover queries, duplicate deletion, invalid geometry, balanced heights,
 node bounds, and underflow-driven rebuilds.
+
+== Formal Verification
+
+Phase 49 pins the production sources in `verification/manifests/r_tree.json`.
+The DAFNY model covers finite ordered geometry and inclusive overlap, split occupancy and entry preservation, exact deletion, condensation, and insertion order. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -1,0 +1,49 @@
+package r_tree
+
+type Rect struct {
+	xmin int
+	ymin int
+	xmax int
+	ymax int
+}
+
+ghost
+decreases 0
+pure func (r Rect) Valid() bool {
+	return r.xmin <= r.xmax && r.ymin <= r.ymax
+}
+
+ghost
+decreases 0
+requires a.Valid() && b.Valid()
+ensures result == (a.xmin <= b.xmax && b.xmin <= a.xmax && a.ymin <= b.ymax && b.ymin <= a.ymax)
+pure func Intersects(a Rect, b Rect) (result bool) {
+	return a.xmin <= b.xmax && b.xmin <= a.xmax && a.ymin <= b.ymax && b.ymin <= a.ymax
+}
+
+ghost
+decreases 0
+requires a.Valid() && b.Valid()
+ensures result.xmin <= result.xmax && result.ymin <= result.ymax
+ensures result.xmin <= a.xmin && a.xmax <= result.xmax && result.ymin <= a.ymin && a.ymax <= result.ymax
+ensures result.xmin <= b.xmin && b.xmax <= result.xmax && result.ymin <= b.ymin && b.ymax <= result.ymax
+pure func Combine(a Rect, b Rect) (result Rect) {
+	return Rect{
+		xmin: min(a.xmin, b.xmin),
+		ymin: min(a.ymin, b.ymin),
+		xmax: max(a.xmax, b.xmax),
+		ymax: max(a.ymax, b.ymax),
+	}
+}
+
+ghost
+decreases 0
+pure func min(a int, b int) int {
+	return a < b ? a : b
+}
+
+ghost
+decreases 0
+pure func max(a int, b int) int {
+	return a > b ? a : b
+}

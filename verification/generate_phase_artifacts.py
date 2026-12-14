@@ -28,6 +28,7 @@ PHASES = {
     46: (["bk_tree", "minhash"], ["metric pruning completeness and result order", "deterministic minima and immutable signatures", "band membership and stable candidate order"], ["verification/dafny/metric_minhash.dfy", "verification/gobra/bk_tree/bk_tree.gobra", "verification/gobra/minhash/minhash.gobra"]),
     47: (["cuckoo_filter"], ["alternate-bucket involution and nonzero fingerprints", "duplicate limit and count conservation", "bounded relocation and exact rollback"], ["verification/dafny/cuckoo_filter.dfy", "verification/gobra/cuckoo_filter/cuckoo_filter.gobra"]),
     48: (["count_min", "ddsketch"], ["minimum counters and overflow-safe updates", "merge totality and equivalence", "nearest-rank bucket selection"], ["verification/dafny/countmin_ddsketch.dfy", "verification/gobra/count_min/count_min.gobra", "verification/gobra/ddsketch/ddsketch.gobra"]),
+    49: (["r_tree"], ["finite ordered geometry and inclusive overlap", "split occupancy and entry preservation", "exact deletion, condensation, and insertion order"], ["verification/dafny/r_tree.dfy", "verification/gobra/r_tree/r_tree.gobra"]),
 }
 
 

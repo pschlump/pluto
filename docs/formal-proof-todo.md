@@ -1274,7 +1274,7 @@ full phase gate before any box below is checked.
     merge (`ddsketch`). State the nonzero relative-error theorem separately from
     interpolated quantiles and ranks immediately around zero.
 
-- [ ] **Phase 49 (`verify/phase-49-r-tree`)** — 1 package: `r_tree`.
+- [x] **Phase 49 (`verify/phase-49-r-tree`)** — 1 package: `r_tree`.
   - *Routes:* Gobra for recursive ownership + Dafny for geometry/split/query
     models; IEEE-754 analysis for coordinate arithmetic.
   - *Properties:* common leaf depth, non-root occupancy 6..16, root condensation,
