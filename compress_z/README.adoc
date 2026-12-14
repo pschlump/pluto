@@ -93,3 +93,12 @@ no `_ts` twin (the `lzw`/`deflate` precedent).
   The BSD uncompress/gzip tools reject maxbits below 12 with EFTYPE —
   including their own `-b9..-b11` output; that is their limitation,
   not the format's.
+
+
+== Formal verification (Phase 29)
+
+The Dafny model pins CLEAR reset state and widening arithmetic. Real-Go tests
+exercise every maximum width, an independently packed CLEAR stream, malformed
+headers/codes, and byte-at-a-time streaming equivalence with whole-buffer
+encoding. go2lean checks bounded direct-source round trips; exact-source
+mutations cover alignment, dictionary updates, and stream state.

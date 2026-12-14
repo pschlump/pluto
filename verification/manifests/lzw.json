@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"lzw","phase":29,"status":"verified_phase29","updated":"2026-12-13",
+  "source_files":[{"path":"lzw/lzw.go","sha256":"b1b36d546add48ad5049b521fa5388e875e39edc600b4ad2c0a82a4747772c4a"},{"path":"lzw/bits.go","sha256":"ac45465cc5df9d38b34783f496dc00a26a47cd81ea4a6cd00aaeeac33202a702"}],
+  "covered_symbols":["Compress","Expand","bitWriter.writeBits","bitReader.readBits"],
+  "properties":["msb_first_bit_round_trip","encoder_decoder_widening_lockstep","kwkwk_dictionary_relation","missing_eof_and_bad_code_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bit_value_round_trip_and_widening_lockstep","proof_files":["verification/dafny/codecs.dfy","verification/dafny/phase29_driver.dfy"],"differential_test":"verification/dafny/phase29_diff_test.go#TestPhase29WideningDifferential"},
+    {"tool":"go2lean","tool_version":"v0.1.3","claim_type":"direct_source_bounded_round_trip_no_panic_no_hang","proof_files":["verification/go2lean/lzw_int/lzw_int.go"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"real_source_width_crossings_round_trips_and_hostile_inputs","proof_files":["verification/phase29_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"39_exact_source_mutations_killed_across_classic_codecs","proof_files":["verification/phase29_mutations.py"]}
+  ],"assumptions":["Dafny proves counter/width arithmetic and bit algebra; full arbitrary-length LZW compression equivalence is exercised by bounded direct-source search and deterministic Go oracles."],"escape_hatches":[]
+}

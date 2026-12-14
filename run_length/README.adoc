@@ -71,3 +71,12 @@ back := run_length.Expand(blob)                 // [0x00 0x0f]
 package-level state and never modify their input, so they are safe for
 concurrent use with no synchronization.  There is no `_ts` twin —
 there is nothing for a lock to protect.
+
+
+== Formal verification (Phase 29)
+
+`verification/dafny/codecs.dfy` proves run-expansion length and whole-byte
+properties. The compiled Phase 29 driver differentially checks run decoding;
+go2lean searches direct-source round trips. Deterministic Go tests pin polarity,
+long-run splitting, input preservation, and malformed counts. Exact-source
+mutation testing covers the encoder and decoder transitions.

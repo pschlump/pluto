@@ -1072,7 +1072,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 #### Track E — Compression codecs (Phases 29–34)
 
-- [ ] **Phase 29 (`verify/phase-29-classic-codecs`)** — 4 packages (~1,490 LOC):
+- [x] **Phase 29 (`verify/phase-29-classic-codecs`)** — 4 packages (~1,490 LOC):
   `run_length`, `huffman`, `lzw`, `compress_z`.
   - *Routes:* Dafny + `go2lean`.
   - *Properties:* bitstream grammar, encoder/decoder round-trip, 511-node

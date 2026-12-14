@@ -119,3 +119,11 @@ immutable result).
 * The algs4 comment about Java's post-7u6 `substring` making
   compression quadratic does not apply here: Go string slicing is O(1)
   and the TST match does not copy.
+
+
+== Formal verification (Phase 29)
+
+The Dafny codec model proves MSB-first bit/value round trips and the one-step
+encoder/decoder widening relation. Differential boundary checks, go2lean
+round-trip search, real-Go width-crossing corpora, truncation tests, and
+exact-source mutations cover KwKwK, EOF, dictionary, and widening behavior.
