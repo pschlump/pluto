@@ -1087,7 +1087,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     framing (`gzip`), RFC 1950 FCHECK/FDICT/Adler-32 framing (`zlib`),
     hostile-input bounds.
 
-- [ ] **Phase 31 (`verify/phase-31-lz4-and-bzip2`)** — 2 packages (~2,320 LOC):
+- [x] **Phase 31 (`verify/phase-31-lz4-and-bzip2`)** — 2 packages (~2,320 LOC):
   `lz4`, `bzip2`.
   - *Routes:* Layered Dafny models + direct safety proofs.
   - *Properties:* LZ4 v1.6.5 header/block/content checksums, sequence offset

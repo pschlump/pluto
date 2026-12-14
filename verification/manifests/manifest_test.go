@@ -125,6 +125,8 @@ func TestProofManifests(t *testing.T) {
 		"run_length", "huffman", "lzw", "compress_z",
 		// Phase 30
 		"deflate", "gzip", "zlib",
+		// Phase 31
+		"lz4", "bzip2",
 	}
 	seen := make(map[string]bool)
 
