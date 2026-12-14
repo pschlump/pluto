@@ -1284,7 +1284,7 @@ full phase gate before any box below is checked.
     Touching-boundary semantics, invalid geometry, duplicate entries, custom
     equality, and potential O(n) queries/deletion are explicit contract parts.
 
-- [ ] **Phase 50 (`verify/phase-50-hnsw`)** — 1 package: `hnsw`.
+- [x] **Phase 50 (`verify/phase-50-hnsw`)** — 1 package: `hnsw`.
   - *Routes:* Dafny for layered graph/search models; Gobra for mutable graph
     ownership; IEEE-754 and probability/recall evaluation as separate layers.
   - *Properties:* node/ID bijection, vector copying, level/link slice bounds,

@@ -34,3 +34,11 @@ The index is mutable and not safe for concurrent use. Deletion, persistence,
 filtering, embedding models, and distributed service behavior are deferred.
 Tests include defensive copies, determinism, validation, and 100 seeded clustered
 queries measured against exact k-NN; benchmarks report recall, not only speed.
+
+== Formal Verification
+
+Phase 50 pins the production sources in `verification/manifests/hnsw.json`.
+The DAFNY model covers node/ID bijection and bounded layered links, greedy progress and bounded best-first retention, diversified neighbors and stable query order. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
