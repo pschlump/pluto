@@ -7,3 +7,11 @@ ordinary methods deadlock if called while the write lock is held.
 
 Nil/zero filters read empty and return false for writes. No iteration or merge
 is provided. Run `go test -race ./cuckoo_filter_ts` for concurrent coverage.
+
+== Formal Verification
+
+Phase 51 pins the production sources in `verification/manifests/cuckoo_filter_ts.json`.
+The TLA model covers RWMutex exclusion and snapshot isolation, Lock/Nl compound ownership, operand-at-a-time algebra without lock cycles. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

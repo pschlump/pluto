@@ -1295,7 +1295,7 @@ full phase gate before any box below is checked.
     remains an empirical distribution/parameter property. Custom distances must
     be deterministic, total, nonnegative, and finite for valid vectors.
 
-- [ ] **Phase 51 (`verify/phase-51-new-ts-twins`)** — 3 `_ts` packages:
+- [x] **Phase 51 (`verify/phase-51-new-ts-twins`)** — 3 `_ts` packages:
   `roaring_ts`, `cuckoo_filter_ts`, `r_tree_ts`.
   - *Routes:* TLA+ lock/snapshot protocols + Gobra `sync.RWMutex` wrappers.
   - *Properties:* underlying sequential invariants, race freedom,

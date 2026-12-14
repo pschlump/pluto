@@ -1,0 +1,55 @@
+package ts_new_twins
+
+import "sync"
+
+pred twinInvariant(bits *uint32, fingerprints *int, entries *int) {
+	acc(bits) && acc(fingerprints) && acc(entries) &&
+	0 <= *fingerprints && *fingerprints <= 2 &&
+	0 <= *entries && *entries <= 2
+}
+
+requires acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+ensures acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+func RoaringAdd(lock *sync.Mutex, bits *uint32, fingerprints *int, entries *int) {
+	lock.Lock()
+	unfold twinInvariant{bits, fingerprints, entries}()
+	*bits = *bits | 1
+	fold twinInvariant{bits, fingerprints, entries}()
+	lock.Unlock()
+}
+
+requires acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+ensures acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+func CuckooInsert(lock *sync.Mutex, bits *uint32, fingerprints *int, entries *int) {
+	lock.Lock()
+	unfold twinInvariant{bits, fingerprints, entries}()
+	if *fingerprints < 2 {
+		*fingerprints = *fingerprints + 1
+	}
+	fold twinInvariant{bits, fingerprints, entries}()
+	lock.Unlock()
+}
+
+requires acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+ensures acc(lock.LockP(), _) && lock.LockInv() == twinInvariant{bits, fingerprints, entries}
+func RTreeInsert(lock *sync.Mutex, bits *uint32, fingerprints *int, entries *int) {
+	lock.Lock()
+	unfold twinInvariant{bits, fingerprints, entries}()
+	if *entries < 2 {
+		*entries = *entries + 1
+	}
+	fold twinInvariant{bits, fingerprints, entries}()
+	lock.Unlock()
+}
+
+func Client() {
+	bits@ := uint32(0)
+	fingerprints@ := 0
+	entries@ := 0
+	lock@ := sync.Mutex{}
+	fold twinInvariant{&bits, &fingerprints, &entries}()
+	(&lock).SetInv(twinInvariant{&bits, &fingerprints, &entries})
+	go RoaringAdd(&lock, &bits, &fingerprints, &entries)
+	go CuckooInsert(&lock, &bits, &fingerprints, &entries)
+	go RTreeInsert(&lock, &bits, &fingerprints, &entries)
+}
