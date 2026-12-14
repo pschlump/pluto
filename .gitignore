@@ -19,3 +19,4 @@ verification/dafny/phase*_driver.runtimeconfig.json
 verification/specs/states/
 verification/states/
 verification/specs/*_TTrace_*
+bin
