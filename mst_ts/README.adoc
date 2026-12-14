@@ -82,3 +82,11 @@ list and not the other's, so the result is a valid MST of *some* recent
 state of the graph, computed race-free.  The result objects are
 immutable after construction and safe for concurrent reads.  Run the
 tests with `-race`.
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/mst_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

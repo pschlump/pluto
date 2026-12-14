@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "package": "kd_tree_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "kd_tree_ts/kd_tree.go",
+      "sha256": "cb92038c7630ce9691b210e7116cc641fc2cb2088d16ade2e67c03a8f11ab431"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Contains",
+    "Insert",
+    "IsEmpty",
+    "KdTree",
+    "Len",
+    "Lock",
+    "Nearest",
+    "NearestK",
+    "NewKdTree",
+    "NlContains",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlNearest",
+    "NlNearestK",
+    "NlRange",
+    "Range",
+    "Unlock"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

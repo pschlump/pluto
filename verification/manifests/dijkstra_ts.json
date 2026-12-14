@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "package": "dijkstra_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "dijkstra_ts/dijkstra_ts.go",
+      "sha256": "6c24806c7e00db273ad516300da982b0c40e026e77efc0fcae8190c4debfe431"
+    }
+  ],
+  "covered_symbols": [
+    "AddEdge",
+    "Adj",
+    "DijkstraAllPairsSP",
+    "DijkstraSP",
+    "DijkstraUndirectedSP",
+    "DirectedEdge",
+    "Dist",
+    "DistTo",
+    "E",
+    "Edge",
+    "EdgeWeightedDigraph",
+    "EdgeWeightedGraph",
+    "HasPath",
+    "HasPathTo",
+    "Lock",
+    "NewDijkstraAllPairsSP",
+    "NewDijkstraSP",
+    "NewDijkstraUndirectedSP",
+    "NewEdgeWeightedDigraph",
+    "NewEdgeWeightedGraph",
+    "Other",
+    "Path",
+    "PathTo",
+    "Unlock",
+    "V"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

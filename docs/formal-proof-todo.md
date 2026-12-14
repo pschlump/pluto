@@ -1158,7 +1158,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     discipline (no nested locks in `avl_tree_ts` set ops, `sparse_vector_ts`,
     `range_set_ts`), snapshot iterators.
 
-- [ ] **Phase 39 (`verify/phase-39-ts-hashes-guava-and-graphs`)** — 20 `_ts`
+- [x] **Phase 39 (`verify/phase-39-ts-hashes-guava-and-graphs`)** — 20 `_ts`
   packages (split into `verify/phase-39-b` if needed): `hash_tab_ts`,
   `hash_tab_bt_ts`, `hash_tab_dll_ts`, `hash_grow_ts`, `hash_set_ts`,
   `cuckoo_ts`, `cuckoo_grow15_ts`, `sharded_hash_ts`, `bimap_ts`,

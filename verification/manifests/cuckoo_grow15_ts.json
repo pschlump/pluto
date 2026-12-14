@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "package": "cuckoo_grow15_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "cuckoo_grow15_ts/capabilities.go",
+      "sha256": "ca0999c056a0e5ef812ce0eb11be9f8e59557746c403f731c222e536804b3dbe"
+    },
+    {
+      "path": "cuckoo_grow15_ts/hash_tab.go",
+      "sha256": "c0424491c9e7f8a3b9b5c0338f3ef34033d5b29a9c1b50ca56e00890a789c71b"
+    },
+    {
+      "path": "cuckoo_grow15_ts/iter.go",
+      "sha256": "a99765c88d4f5685e3b18a98a836d4ae140f3624fac1adce336a479768a01e3f"
+    },
+    {
+      "path": "cuckoo_grow15_ts/json.go",
+      "sha256": "96d52fe40db567cb03065cfc91b414cf643afce4ad4d386649561b097570d95f"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Capacity",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "HashTab",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Saturation",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -89,3 +89,11 @@ link:../dijkstra_ts/[`dijkstra_ts`] — calling any of *their* public
 methods while their `Lock` is held deadlocks (see that package's docs).
 The query object here is immutable, so its `Lock`/`Unlock` are no-ops
 kept for API parity with the plain package.  Run the tests with `-race`.
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/floyd_warshall_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -305,3 +305,11 @@ and beats the single-lock tables even at 1 stripe.  It also matches the
 manual 16-independent-tables arrangement per-op — while providing the one
 thing that arrangement cannot: a single SCAN cursor space.  A full scan
 of 100k elements costs ~1.15 ms (~11.5 ns/element).
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/sharded_hash_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
