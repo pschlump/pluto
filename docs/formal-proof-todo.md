@@ -1128,7 +1128,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     wrap (`lfu`); W-TinyLFU 4-bit Count-Min aging, strict frequency admission,
     1% window + SLRU weighted-size conservation (`tiny_lfu`).
 
-- [ ] **Phase 36 (`verify/phase-36-concurrent-cache-and-intern`)** — 2 inherently
+- [x] **Phase 36 (`verify/phase-36-concurrent-cache-and-intern`)** — 2 inherently
   concurrent packages (~1,720 LOC): `cache`, `intern`.
   - *Routes:* TLA+/PlusCal protocol models + Gobra / Goose.
   - *Properties:* `cache` lock-free open-addressing reads, `entryLive`

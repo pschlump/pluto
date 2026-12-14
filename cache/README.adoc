@@ -63,3 +63,11 @@ concurrency level below 1.
 Operation-driven cleanup is the baseline; no goroutine runs per cache by default.
 Refresh uses short-lived executor tasks. Weak/soft references and existing cache
 serialization formats are unchanged and out of scope.
+
+== Formal Verification
+
+Phase 36 pins the production sources in `verification/manifests/cache.json`.
+The TLA model covers bounded concurrent protocol safety, single-flight and representative uniqueness, snapshot and expiration invariants. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
