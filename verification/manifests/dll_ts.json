@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "package": "dll_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "dll_ts/capabilities.go",
+      "sha256": "29d2c211aabbfa73c47722ed844b852a300725400eb4cc6f2bf3bcbd7b16a916"
+    },
+    {
+      "path": "dll_ts/dll.go",
+      "sha256": "b294fd8258ac2b9f5e510867374bcc2f9052404ac8d8e02af9382d37eace38f6"
+    },
+    {
+      "path": "dll_ts/json.go",
+      "sha256": "fc450c4bc039bfc53308253c91278520cfa6f30423cc07db25a4f31fcbfb16a8"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "AppendAtTail",
+    "ApplyFunction",
+    "Backward",
+    "Clone",
+    "Concat",
+    "Current",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFound",
+    "DeleteSearch",
+    "Dll",
+    "DllElement",
+    "DllIter",
+    "Done",
+    "Dump",
+    "Enqueue",
+    "Equal",
+    "Front",
+    "GetData",
+    "Index",
+    "IndexFromTail",
+    "InsertBeforeHead",
+    "IsEmpty",
+    "IterateOver",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewDll",
+    "NewDllFunc",
+    "Next",
+    "Peek",
+    "PeekTail",
+    "Pop",
+    "PopTail",
+    "Pos",
+    "Prev",
+    "Push",
+    "Rear",
+    "Reverse",
+    "ReverseList",
+    "ReverseSearch",
+    "ReverseWalk",
+    "Search",
+    "SetData",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Trim",
+    "TrimTail",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Value",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

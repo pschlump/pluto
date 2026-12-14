@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–36).
-# Phase 36: cache single-flight/expiration and intern representative uniqueness.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–37).
+# Phase 37: linear container locking, snapshots, and compound operations.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -155,6 +155,7 @@ dafny-diff:
 
 tla:
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/cache_intern.tla
+	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/ts_linear.tla
 
 GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 stack_int queue_int evicting_queue_int bag_int \
@@ -311,6 +312,9 @@ phase35-mutations:
 
 phase36-mutations:
 	python3 phase36_mutations.py
+
+phase37-mutations:
+	python3 phase37_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

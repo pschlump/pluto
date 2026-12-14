@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 37
+		"stack_ts", "stack_sll_ts", "queue_ts", "bag_ts", "dqueue_ts", "evicting_queue_ts", "sll_ts", "dll_ts", "quicklist_ts", "stream_ts", "union_find_ts", "heap_ts", "heap_sort_ts", "priority_queue_ts", "multiway_pq_ts", "min_max_pq_ts", "index_pq_ts",
 		// Phase 36
 		"cache", "intern",
 	}

@@ -103,3 +103,11 @@ link:example_test.go[`example_test.go`].  `Len` is an alias for `Length`,
 matching the other pluto packages.  The link:../queue/[queue README]
 documents the full API usage and the slice-window memory behavior; they
 apply unchanged.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/queue_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

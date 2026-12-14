@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "package": "sll_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "sll_ts/capabilities.go",
+      "sha256": "6fe0b5053e2ec47c61e567aab521549afd545f32db9914c5d5379a3f0e19dbe9"
+    },
+    {
+      "path": "sll_ts/json.go",
+      "sha256": "1e94fe4d0a126cce793e6c314761e427bb2e0038e6bceaa453bfa438a4a6f7cd"
+    },
+    {
+      "path": "sll_ts/sll.go",
+      "sha256": "86fff69c1f549c912c29177b405c538c0469547cf3cdada5bf8c9010102f31e8"
+    }
+  ],
+  "covered_symbols": [
+    "Clone",
+    "Current",
+    "Delete",
+    "DeleteFound",
+    "Done",
+    "Dump",
+    "Equal",
+    "Front",
+    "GetData",
+    "InsertAfterTail",
+    "InsertBeforeHead",
+    "IsEmpty",
+    "IterateOver",
+    "Len",
+    "Length",
+    "MarshalJSON",
+    "NewSll",
+    "NewSllFunc",
+    "Next",
+    "Peek",
+    "Pop",
+    "Pos",
+    "Push",
+    "Reverse",
+    "Search",
+    "Slice",
+    "Sll",
+    "SllElement",
+    "SllIter",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "UnmarshalJSON",
+    "Value"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

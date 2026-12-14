@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "package": "stream_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "stream_ts/json.go",
+      "sha256": "7d08490e766708d72256551f4269d205b05381017a2fc830cc2af70861187e00"
+    },
+    {
+      "path": "stream_ts/stream.go",
+      "sha256": "cd0907b9fbf681de4398d6d51b77593bfe5154112b8776949230bb856c5c7a4b"
+    }
+  ],
+  "covered_symbols": [
+    "Ack",
+    "Add",
+    "AutoClaim",
+    "Claim",
+    "CompareID",
+    "CreateGroup",
+    "Delete",
+    "DestroyGroup",
+    "FirstID",
+    "GroupConsumers",
+    "GroupCreateConsumer",
+    "GroupDeleteConsumer",
+    "GroupLastID",
+    "GroupNames",
+    "GroupSetID",
+    "IsEmpty",
+    "LastID",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "NlAck",
+    "NlAdd",
+    "NlAutoClaim",
+    "NlClaim",
+    "NlCreateGroup",
+    "NlDelete",
+    "NlDestroyGroup",
+    "NlFirstID",
+    "NlGroupConsumers",
+    "NlGroupCreateConsumer",
+    "NlGroupDeleteConsumer",
+    "NlGroupLastID",
+    "NlGroupNames",
+    "NlGroupSetID",
+    "NlIsEmpty",
+    "NlLastID",
+    "NlLen",
+    "NlPending",
+    "NlPendingRange",
+    "NlRangeSnapshot",
+    "NlReadGroup",
+    "NlRevRangeSnapshot",
+    "NlSetLastID",
+    "NlTrimMaxLen",
+    "NlTrimMinID",
+    "ParseID",
+    "Pending",
+    "PendingRange",
+    "Range",
+    "ReadGroup",
+    "RevRange",
+    "SetLastID",
+    "Stream",
+    "TrimMaxLen",
+    "TrimMinID",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "package": "stack_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "stack_ts/capabilities.go",
+      "sha256": "73da73e37918bab94712f3850c08b9267b018989343db5e17f87b68a0d33a221"
+    },
+    {
+      "path": "stack_ts/iter.go",
+      "sha256": "d25c03a63cc3ce3f3927dc038dfd590b7766ec93ca39b32b9c46150131bcb7bb"
+    },
+    {
+      "path": "stack_ts/json.go",
+      "sha256": "0d1a47a0db8be49de42e9bf311e386370d395e88ff49127d51486852f43120c7"
+    },
+    {
+      "path": "stack_ts/stack.go",
+      "sha256": "42b271dac2117b578be0df28d191ad69828c4574bbc1e49798d05aa86452e22d"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Clone",
+    "Equal",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "MarshalJSON",
+    "Peek",
+    "Pop",
+    "Push",
+    "Slice",
+    "Stack",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

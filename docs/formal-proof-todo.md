@@ -1137,7 +1137,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     O(expired) queue monotonicity; `intern` read-lock/write-lock double-checked
     first-representative canonicalization.
 
-- [ ] **Phase 37 (`verify/phase-37-ts-linear-heaps-and-arrays`)** — 17 `_ts`
+- [x] **Phase 37 (`verify/phase-37-ts-linear-heaps-and-arrays`)** — 17 `_ts`
   packages: `stack_ts`, `stack_sll_ts`, `queue_ts`, `bag_ts`, `dqueue_ts`,
   `evicting_queue_ts`, `sll_ts`, `dll_ts`, `quicklist_ts`, `stream_ts`,
   `union_find_ts`, `heap_ts`, `heap_sort_ts`, `priority_queue_ts`,

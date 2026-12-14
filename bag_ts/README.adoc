@@ -133,3 +133,11 @@ Safe for concurrent use — that is the package.  Run the tests with
 `TestBagConcurrentTruncate` and `TestBagConcurrentJSON`).  For
 single-goroutine use, the plain link:../bag/[`bag`] is the same
 structure without the lock overhead.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/bag_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

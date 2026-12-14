@@ -83,3 +83,11 @@ tests with `-race` (`make race` from the repo root) — the battery
 includes concurrent producers against a snapshot-iterating reader, an
 exact pop accounting against the 1..n multiset, and the
 opposite-direction `Equal` no-deadlock pair.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/multiway_pq_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

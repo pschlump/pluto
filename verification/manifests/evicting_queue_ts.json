@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "package": "evicting_queue_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "evicting_queue_ts/evicting_queue_ts.go",
+      "sha256": "867988afc34b807b07a6572d0b01d22548d375dc85ac75f1e8c2ceaced6ee51d"
+    },
+    {
+      "path": "evicting_queue_ts/json.go",
+      "sha256": "5bb059b1142e59560c6e3097f13952ccf8724e7004c4d6aa86ddc70aaed38864"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Capacity",
+    "Clear",
+    "Clone",
+    "Equal",
+    "IsEmpty",
+    "Len",
+    "MarshalJSON",
+    "NewQueue",
+    "Peek",
+    "Pop",
+    "Push",
+    "PushAll",
+    "Queue",
+    "RemainingCapacity",
+    "Slice",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

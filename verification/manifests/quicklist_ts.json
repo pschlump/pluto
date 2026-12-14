@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "package": "quicklist_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "quicklist_ts/capabilities.go",
+      "sha256": "9dc7d9cca51d25b3af8639b64609018f291dfcc8eee066215fe371cf8e81b7e6"
+    },
+    {
+      "path": "quicklist_ts/json.go",
+      "sha256": "eec5c12c26a42a4ae6ad7e568f13590ecf8ee2f8939ec6a8e4e699137e50f2f7"
+    },
+    {
+      "path": "quicklist_ts/quicklist.go",
+      "sha256": "96c86dc55b214fb10dbdc849ebfd72dc54e723026525129951a693df285eade5"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "At",
+    "Backward",
+    "Clone",
+    "Delete",
+    "DeleteRange",
+    "Equal",
+    "InsertAfter",
+    "InsertBefore",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "MoveHeadToTail",
+    "NewQuickList",
+    "NlAt",
+    "NlDelete",
+    "NlDeleteRange",
+    "NlInsertAfter",
+    "NlInsertBefore",
+    "NlLen",
+    "NlPeekHead",
+    "NlPeekTail",
+    "NlPopHead",
+    "NlPopTail",
+    "NlPushHead",
+    "NlPushTail",
+    "NlSet",
+    "NlTrim",
+    "PeekHead",
+    "PeekTail",
+    "PopHead",
+    "PopTail",
+    "PushHead",
+    "PushTail",
+    "QuickList",
+    "Range",
+    "Set",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Trim",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
