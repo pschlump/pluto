@@ -63,3 +63,11 @@ no `_ts` twin (the `lzw`/`deflate` precedent).
 * Adler-32 (RFC 1950 §8.2) lives here unexported — it is 10 lines and
   zlib-specific; the checksums with broader reuse (CRC-32, CRC-64) are
   in pluto/crc.
+
+== Formal verification (Phase 30)
+
+The Dafny model proves canonical FCHECK selection and the Adler-32
+recurrence/concatenation laws. Real-Go regressions cross-check Go's
+standard library and pin FDICT rejection, trailer endianness, streaming,
+truncation, and trailing-byte rejection. Bounded Gobra state proofs and
+the shared Phase 30 mutation campaign complete the gate.

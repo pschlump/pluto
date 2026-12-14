@@ -123,6 +123,8 @@ func TestProofManifests(t *testing.T) {
 		"bloom", "bloom_filter", "hyperloglog",
 		// Phase 29
 		"run_length", "huffman", "lzw", "compress_z",
+		// Phase 30
+		"deflate", "gzip", "zlib",
 	}
 	seen := make(map[string]bool)
 

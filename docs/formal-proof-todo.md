@@ -1079,7 +1079,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     `readTrie` cap (`huffman`), widening-code & CLEAR lockstep (`lzw`,
     `compress_z`), bounded non-panicking behavior on hostile/truncated input.
 
-- [ ] **Phase 30 (`verify/phase-30-deflate-gzip-zlib`)** — 3 packages (~2,560 LOC):
+- [x] **Phase 30 (`verify/phase-30-deflate-gzip-zlib`)** — 3 packages (~2,560 LOC):
   `deflate`, `gzip`, `zlib`.
   - *Routes:* Layered Dafny models + direct safety proofs.
   - *Properties:* RFC 1951 canonical Huffman & LZ77 decode/encode relation,

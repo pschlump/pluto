@@ -1,4 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–29).
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–30).
+# Phase 30: DEFLATE/LZ77, gzip framing, and zlib framing.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -10,9 +11,9 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .DEFAULT_GOAL := all
 
-.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations clean
+.PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -136,6 +137,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase28_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/codecs.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase29_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/framing.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase30_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -214,6 +217,9 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bloom/bloom.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bloom_filter/bloom_filter.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hyperloglog/hyperloglog.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/deflate/deflate.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/gzip/gzip.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/zlib/zlib.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -271,6 +277,9 @@ phase28-mutations:
 
 phase29-mutations:
 	python3 phase29_mutations.py
+
+phase30-mutations:
+	python3 phase30_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

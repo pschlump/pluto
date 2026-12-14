@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"deflate","phase":30,"status":"verified_phase30","updated":"2026-12-13",
+  "source_files":[{"path":"deflate/bits.go","sha256":"a9ffbef3b206304dedd4c29295f269e0299e5ec0a48f453d122ff181606a172e"},{"path":"deflate/deflate.go","sha256":"0bb22c2ff8579b7a4d112d9ccf1e816cc5da35e3f116110004e9d95278b01a6f"},{"path":"deflate/huff.go","sha256":"017ca3141382bc67b35555dfef3ae12f3536fb20aa6ee7d6fa74c861b736d2e6"},{"path":"deflate/inflate.go","sha256":"9200ff18a26279f29d5e950767b37ade01a720f94d6748435e1836cd7741b3ba"},{"path":"deflate/stream.go","sha256":"6601ab84b17d72c8932d391a6812b7cb4a1c393caf1c73a34477dcb9da2074ba"},{"path":"deflate/tables.go","sha256":"c00ca1b696c939e3e5d9fc32487a889b3bf8de9a715d8411fbef937fce370a0e"}],
+  "covered_symbols":["Compress","Expand","NewReader","NewWriter","buildLengths","canonicalCodes","readDynamicHeader","expandBlock"],
+  "properties":["canonical_fixed_tree_kraft_completeness","bit_reversal_involution","overlap_copy_index_safety","stored_length_complement","standard_library_cross_decode"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"canonical_kraft_and_bit_and_overlap_copy_model","proof_files":["verification/dafny/framing.dfy"]},
+    {"tool":"gobra","tool_version":"v26.09","solver":"z3 4.16.0","claim_type":"bounded_overlap_copy_direct_safety_model","proof_files":["verification/gobra/deflate/deflate.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"stdlib_differential_round_trips_streaming_and_hostile_inputs","proof_files":["verification/phase30_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_across_deflate_gzip_zlib","proof_files":["verification/phase30_mutations.py"]}
+  ],"assumptions":["Layered framing proofs cover the specified bit, canonical-code and copy semantics; unbounded resource consumption is outside the bounded safety model."],"escape_hatches":[]
+}
