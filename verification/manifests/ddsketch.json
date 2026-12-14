@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "package": "ddsketch",
+  "phase": 48,
+  "status": "verified_phase48",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "ddsketch/ddsketch.go",
+      "sha256": "f68ad17e506bf4b0935551de596b806a1f7eed454d545d97b7a10384e498d34c"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "BucketCount",
+    "Count",
+    "Max",
+    "Merge",
+    "Min",
+    "New",
+    "Quantile",
+    "RelativeAccuracy",
+    "Sketch"
+  ],
+  "properties": [
+    "minimum counters and overflow-safe updates",
+    "merge totality and equivalence",
+    "nearest-rank bucket selection"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/countmin_ddsketch.dfy",
+        "verification/gobra/count_min/count_min.gobra",
+        "verification/gobra/ddsketch/ddsketch.gobra",
+        "verification/phase48_regression_test.go"
+      ],
+      "differential_test": "TestPhase48"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

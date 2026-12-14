@@ -17,3 +17,11 @@ provide metadata and bounds. Empty and invalid operations return sentinel errors
 The sketch is mutable with no internal synchronization or `_ts` twin. Tests use
 exact nearest-rank values, `stats.Quantile` Type-7 comparisons, signed data,
 zero, and merge trees. Dense stores and wire serialization are deferred.
+
+== Formal Verification
+
+Phase 48 pins the production sources in `verification/manifests/ddsketch.json`.
+The DAFNY model covers minimum counters and overflow-safe updates, merge totality and equivalence, nearest-rank bucket selection. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

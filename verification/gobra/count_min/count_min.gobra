@@ -1,0 +1,6 @@
+package count_min
+
+ensures can == (current <= maximum && increment <= maximum-current)
+func CanAdd(current int, increment int, maximum int) (can bool) {
+	return current <= maximum && increment <= maximum-current
+}

@@ -1262,7 +1262,7 @@ full phase gate before any box below is checked.
     of absent colliding keys is outside the legal-use theorem. FPP and occupancy
     guarantees require explicit hash-distribution assumptions.
 
-- [ ] **Phase 48 (`verify/phase-48-streaming-sketches`)** — 2 packages:
+- [x] **Phase 48 (`verify/phase-48-streaming-sketches`)** — 2 packages:
   `count_min`, `ddsketch`.
   - *Routes:* Dafny + `go2lean` for deterministic counters and maps; probability
     and IEEE-754 frameworks for statistical/error guarantees.
