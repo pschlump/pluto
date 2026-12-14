@@ -25,6 +25,7 @@ PHASES = {
     43: (["aho_corasick", "bm25", "edit_distance", "rank_fusion"], ["exact string matching and ranking arithmetic", "stable ordering and bounded top-k", "chunk-stream equivalence"], ["verification/dafny/lexical_ranking.dfy"]),
     44: (["astar", "vector_search"], ["frontier ordering and path validity", "admissible-heuristic optimality", "exact distance and stable top-k"], ["verification/dafny/astar_vector.dfy"]),
     45: (["roaring"], ["ordered unique set representation", "container conversion and cardinality", "rank/select and set algebra", "clone/freeze/thaw ownership"], ["verification/dafny/roaring.dfy"]),
+    46: (["bk_tree", "minhash"], ["metric pruning completeness and result order", "deterministic minima and immutable signatures", "band membership and stable candidate order"], ["verification/dafny/metric_minhash.dfy", "verification/gobra/bk_tree/bk_tree.gobra", "verification/gobra/minhash/minhash.gobra"]),
 }
 
 

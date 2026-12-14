@@ -1240,7 +1240,7 @@ full phase gate before any box below is checked.
     behavior. Run containers and the portable wire codec are not implemented and
     are not part of this phase's claim.
 
-- [ ] **Phase 46 (`verify/phase-46-metric-and-minhash-indexes`)** — 2 packages:
+- [x] **Phase 46 (`verify/phase-46-metric-and-minhash-indexes`)** — 2 packages:
   `bk_tree`, `minhash`.
   - *Routes:* Gobra + Dafny for tree ownership/pruning and signature/LSH state;
     Lean/Rocq probability models for estimator and candidate-recall claims.
