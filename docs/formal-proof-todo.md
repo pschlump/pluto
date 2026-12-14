@@ -1109,7 +1109,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     literal & sequence decoding (all modes incl. repeat/RLE/treeless),
     optimal-parse encoder output validity, hostile-input bounds.
 
-- [ ] **Phase 34 (`verify/phase-34-ppmd`)** — 2 substantial codecs (~3,330 LOC):
+- [x] **Phase 34 (`verify/phase-34-ppmd`)** — 2 substantial codecs (~3,330 LOC):
   `ppmd`, `ppmd8`.
   - *Routes:* Layered Dafny models + direct safety proofs.
   - *Properties:* Subbotin carryless range coder, context-tree byte-arena

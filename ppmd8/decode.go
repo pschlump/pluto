@@ -294,7 +294,7 @@ func ParseProps(b []byte) (Props, bool) {
 	}
 	v := uint32(b[0]) | uint32(b[1])<<8
 	pr := Props{Order: int(v&15) + 1, MemMB: int(v>>4&0xFF) + 1, Restor: int(v >> 12)}
-	if pr.Order < minOrder || pr.Order > maxOrder || pr.MemMB < 1 || pr.MemMB > 256 || pr.Restor > 2 {
+	if pr.Order < minOrder || pr.Order > maxOrder || pr.MemMB < 1 || pr.MemMB > 256 || pr.Restor > 1 {
 		return Props{}, false
 	}
 	return pr, true

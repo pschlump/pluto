@@ -131,6 +131,8 @@ func TestProofManifests(t *testing.T) {
 		"lzma", "xz", "internal/lzmacore",
 		// Phase 33
 		"zstd",
+		// Phase 34
+		"ppmd", "ppmd8",
 	}
 	seen := make(map[string]bool)
 

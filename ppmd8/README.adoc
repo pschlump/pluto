@@ -38,3 +38,11 @@ cut-offs; props round trips and malformed vectors (truncated streams,
 wrong sizes, the FREEZE restore method); a live 7zz sweep across the
 parameter space.  See docs/packages/ppmd8.md for the wire facts that
 bit.
+
+== Formal Verification
+
+Phase 34 pins the production sources in `verification/manifests/ppmd8.json`.
+The DAFNY model covers carryless range coder bounds, arena and context safety, SEE escape and model restart/rebuild validity, hostile-input bounds. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
