@@ -1178,7 +1178,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     MPSC rings + generation-checked stale-event suppression, `bloom_filter_ts`
     single-lock merge snapshots, `hyperloglog_ts` atomic count cache.
 
-- [ ] **Phase 41 (`verify/phase-41-disk-indexes`)** — 3 disk-backed stores
+- [x] **Phase 41 (`verify/phase-41-disk-indexes`)** — 3 disk-backed stores
   (~4,860 LOC; one sub-branch per store if needed): `lru_disk_ts`,
   `b_tree_disk_ts`, `hash_index_disk_ts`.
   - *Routes:* TLA+/PlusCal crash/recovery models + Goose/Perennial.
