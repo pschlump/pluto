@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "package": "zstd",
+  "phase": 33,
+  "status": "verified_phase33",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "zstd/bitreader.go",
+      "sha256": "5fa6d700cb193f2386e7832135b653598336aedde105d21f57be34fd5bb057f1"
+    },
+    {
+      "path": "zstd/block.go",
+      "sha256": "3d586d71f3906be1176800ec3a1fe86552f5e417b9badb4d809826f1c57aa2f1"
+    },
+    {
+      "path": "zstd/encode.go",
+      "sha256": "5057295a51e071b4bada91e6a722d9b6002b6e0f4580072080709c6c76f1d61b"
+    },
+    {
+      "path": "zstd/fse.go",
+      "sha256": "1a0079aae301efccfd9ab7aaae7d103be788842642c69c9f9b3903b31aa3a079"
+    },
+    {
+      "path": "zstd/fsecustom.go",
+      "sha256": "308344e93944d3d14b15d1cc99c2ded5b0a3d4c4beeacea873b51bab0d53e373"
+    },
+    {
+      "path": "zstd/fseenc.go",
+      "sha256": "d453fe188e4381d86d1c9fe9a5d681c428defb2bec633568212692cc83e7ce04"
+    },
+    {
+      "path": "zstd/huffenc.go",
+      "sha256": "322258552da1d54ca4f985857847a59701d6418851ab3e22090164534a5b2a68"
+    },
+    {
+      "path": "zstd/huffman.go",
+      "sha256": "269d0d14b33fa35450e08fb6aa21bf789985bd1cc85738c554bbffef6428f170"
+    },
+    {
+      "path": "zstd/optimal.go",
+      "sha256": "adc9a84c864c02aa1f7e525462c479377da3456cbc944f95f0f3365da314f4f7"
+    },
+    {
+      "path": "zstd/stream.go",
+      "sha256": "e64f125623c055c6b15911c453dd4495261ac25fba2c376ad889639ccb92d0be"
+    },
+    {
+      "path": "zstd/xxhash.go",
+      "sha256": "883cea94cb4dba57f816d8471ab7bd47ab9aefa8a24d51c2878758cb6953086a"
+    },
+    {
+      "path": "zstd/zstd.go",
+      "sha256": "719ad384e71c64e2d4d586e6f405cb0c8934569fd607cd061b693ad4fcd4365b"
+    }
+  ],
+  "covered_symbols": [
+    "Close",
+    "Compress",
+    "Expand",
+    "Flush",
+    "Len",
+    "Less",
+    "NewReader",
+    "NewWriter",
+    "Pop",
+    "Push",
+    "Read",
+    "Reader",
+    "Swap",
+    "Write",
+    "Writer"
+  ],
+  "properties": [
+    "RFC 8878 frame and block decoding",
+    "FSE/Huffman table validity",
+    "sequence and optimal-parse validity",
+    "hostile-input bounds"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/zstd.dfy",
+        "verification/phase33_regression_test.go"
+      ],
+      "differential_test": "TestPhase33"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
