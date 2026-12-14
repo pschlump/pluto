@@ -26,6 +26,7 @@ PHASES = {
     44: (["astar", "vector_search"], ["frontier ordering and path validity", "admissible-heuristic optimality", "exact distance and stable top-k"], ["verification/dafny/astar_vector.dfy"]),
     45: (["roaring"], ["ordered unique set representation", "container conversion and cardinality", "rank/select and set algebra", "clone/freeze/thaw ownership"], ["verification/dafny/roaring.dfy"]),
     46: (["bk_tree", "minhash"], ["metric pruning completeness and result order", "deterministic minima and immutable signatures", "band membership and stable candidate order"], ["verification/dafny/metric_minhash.dfy", "verification/gobra/bk_tree/bk_tree.gobra", "verification/gobra/minhash/minhash.gobra"]),
+    47: (["cuckoo_filter"], ["alternate-bucket involution and nonzero fingerprints", "duplicate limit and count conservation", "bounded relocation and exact rollback"], ["verification/dafny/cuckoo_filter.dfy", "verification/gobra/cuckoo_filter/cuckoo_filter.gobra"]),
 }
 
 

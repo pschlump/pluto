@@ -1252,7 +1252,7 @@ full phase gate before any box below is checked.
     Separate deterministic band-membership correctness from probabilistic
     Jaccard accuracy, false-candidate, and false-negative bounds.
 
-- [ ] **Phase 47 (`verify/phase-47-cuckoo-filter`)** — 1 package:
+- [x] **Phase 47 (`verify/phase-47-cuckoo-filter`)** — 1 package:
   `cuckoo_filter`.
   - *Routes:* Dafny + Gobra; probabilistic FPP proof separately in Lean/Rocq.
   - *Properties:* two-candidate location relation, alternate-index involution,
