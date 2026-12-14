@@ -332,3 +332,11 @@ all below their Lucene counterparts. Phrase measured 53.32 µs versus 52.75 µs 
 parity with overlapping ranges). Broad filtered exact-recall Go took 68.13 µs, below
 Lucene exact's 76.79 µs but above its lower-recall approximate 34.48 µs. Full evidence
 and qualifications are in `benchmarks/lucene/README.md`.
+
+== Formal Verification
+
+Phase 52 pins the production sources in `verification/manifests/search.json`.
+The DAFNY model covers Unicode token offsets, position gaps, and structured-filter adjacency, Boolean/phrase acceptance, stable top-k, and cursor generation isolation, filtered-vector exactness and committed-only WAL recovery with bounded frames. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

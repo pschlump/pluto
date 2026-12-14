@@ -85,11 +85,11 @@ func Restore[ID comparable](config Config, snapshot Snapshot[ID]) (*Index[ID], e
 				return nil, fmt.Errorf("%w: duplicate snapshot ID", ErrDuplicateID)
 			}
 		}
-		if err := validateSnapshotVector(config, saved); err != nil {
+		if err := validateSnapshotVector(index.config, saved); err != nil {
 			return nil, err
 		}
 		for level, links := range saved.Links {
-			maximum := config.M
+			maximum := index.config.M
 			if level == 0 {
 				maximum *= 2
 			}
@@ -114,7 +114,7 @@ func Restore[ID comparable](config Config, snapshot Snapshot[ID]) (*Index[ID], e
 			current.links[level] = slices.Clone(links)
 		}
 		index.nodes[position] = current
-		index.memoryBytes += snapshotNodeBytes(current, config.M)
+		index.memoryBytes += snapshotNodeBytes(current, index.config.M)
 		if !saved.Deleted {
 			index.ids[saved.ID] = position
 			live++

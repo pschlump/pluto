@@ -458,3 +458,22 @@ func TestPhase50InternalSearchAndDegreeBounds(t *testing.T) {
 		t.Fatalf("base layer never exceeded ordinary degree cap: %d", maximum)
 	}
 }
+
+func TestPhase52RestoreUsesNormalizedDegreeCap(t *testing.T) {
+	index, err := New[int](Config{Dim: 2, Seed: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for number := range 40 {
+		if err := index.Add(number, []float64{float64(number), float64(number % 7)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restored, err := Restore(Config{Dim: 2, Seed: 42}, index.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Len() != index.Len() || restored.config.M != index.config.M || restored.MemoryBytes() == 0 {
+		t.Fatalf("restored Len/M/Memory = %d/%d/%d, want %d/%d/nonzero", restored.Len(), restored.config.M, restored.MemoryBytes(), index.Len(), index.config.M)
+	}
+}

@@ -11,7 +11,7 @@
     },
     {
       "path": "hnsw/snapshot.go",
-      "sha256": "8e529d2cbdeae05c1a2259e4181451e5515d83eeed4d6c15266c22a8c05f01f1"
+      "sha256": "a04f09bb02ed22da2b4bc2f34e817bb9bde047abfbc13b275480da2915dd6b62"
     }
   ],
   "covered_symbols": [

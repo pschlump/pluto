@@ -23,11 +23,11 @@ filtered/exact-search, memory-limit, and snapshot changes.
   IDs across tombstones, all-tombstone snapshot round trips, restart after all
   live nodes are deleted, hostile links and compact codes, float32 overflow,
   memory-rejection atomicity, and visited-generation wrap.
-- Twenty-five exact-source mutations cover input/output vector copies, level
+- Twenty-six exact-source mutations cover input/output vector copies, level
   assignment, greedy progress, visited membership, candidate bounds,
   diversification, base degree, stable ordering, distance validation, first
   entry, compact finiteness, memory rejection, deletion/filter semantics,
-  generation clearing, and snapshot validation. All 25 were killed.
+  generation clearing, and snapshot validation. All 26 were killed.
 
 ## Production defects corrected
 
@@ -36,7 +36,10 @@ including deleted high-level entries and IDs reused after deletion. Restore now
 handles an all-tombstone graph and rejects malformed product codes, non-finite
 float32 values, self/duplicate/excess links, and links to lower-level or deleted
 nodes. Add now restarts correctly when every prior node is a tombstone and
-rejects finite float64 inputs that overflow float32 storage.
+rejects finite float64 inputs that overflow float32 storage. The Phase 52
+integration suite also exposed raw-vs-normalized degree validation during
+restore; Restore now consistently uses the normalized configuration for degree
+checks and memory accounting.
 
 ## Claim boundary
 

@@ -31,6 +31,7 @@ PHASES = {
     49: (["r_tree"], ["finite ordered geometry and inclusive overlap", "split occupancy and entry preservation", "exact deletion, condensation, and insertion order"], ["verification/dafny/r_tree.dfy", "verification/gobra/r_tree/r_tree.gobra"]),
     50: (["hnsw"], ["live node/ID bijection, tombstones, and bounded layered links", "greedy progress, exact/filter order, and bounded best-first retention", "compact storage, memory rejection, generation wrap, and snapshot restore validation"], ["verification/dafny/hnsw.dfy", "verification/gobra/hnsw/hnsw.gobra"]),
     51: (["roaring_ts", "cuckoo_filter_ts", "r_tree_ts"], ["RWMutex exclusion and snapshot isolation", "Lock/Nl compound ownership", "operand-at-a-time algebra without lock cycles"], ["verification/specs/ts_new_twins.tla", "verification/gobra/ts_new_twins/ts_new_twins.gobra"]),
+    52: (["analysis", "search"], ["Unicode token offsets, position gaps, and structured-filter adjacency", "Boolean/phrase acceptance, stable top-k, and cursor generation isolation", "filtered-vector exactness and committed-only WAL recovery with bounded frames"], ["verification/dafny/analysis_search.dfy", "verification/gobra/analysis_search/analysis_search.gobra"]),
 }
 
 

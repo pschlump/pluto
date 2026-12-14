@@ -30,6 +30,7 @@ CASES = [
     ("snapshot-degree-cap", "hnsw/snapshot.go", "if len(links) > maximum {", "if false {"),
     ("snapshot-self-link", "hnsw/snapshot.go", "linked == position", "linked == -1"),
     ("snapshot-target-level", "hnsw/snapshot.go", "snapshot.Nodes[linked].Level < level", "snapshot.Nodes[linked].Level < 0"),
+    ("snapshot-normalized-config", "hnsw/snapshot.go", "maximum := index.config.M", "maximum := config.M"),
 ]
 
 

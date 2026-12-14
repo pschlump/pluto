@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "package": "analysis",
+  "phase": 52,
+  "status": "verified_phase52",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "analysis/analysis.go",
+      "sha256": "c9e63b3274cbb8de4ea982de6f8a9d9b97b3e8147a210c688f8ecc25c51d31cf"
+    },
+    {
+      "path": "analysis/filters.go",
+      "sha256": "72fe5ee1c8a80933055ccda5b85532a8f1b4b6dc89e4b28fdfa69f8cc9011e18"
+    },
+    {
+      "path": "analysis/stem.go",
+      "sha256": "fa6d7c7fd843968e1bcb1bcad3053f6ce8d8785f3a2c501514014aa482d41e57"
+    },
+    {
+      "path": "analysis/structured_filters.go",
+      "sha256": "f720d6d18282f808e2a1e638af4782afb72cf4bc6d3d4bcf3e1a9f93192a4a86"
+    },
+    {
+      "path": "analysis/tokenizer.go",
+      "sha256": "125fe792efbd994217aa61d5bd837946a608c5072fc3ee095c42eec3c403ed44"
+    }
+  ],
+  "covered_symbols": [
+    "ASCIIFoldFilter",
+    "Analyze",
+    "AnalyzeInto",
+    "CharFilter",
+    "KeywordTokenizer",
+    "LengthFilter",
+    "LowerCaseFilter",
+    "MapRunesCharFilter",
+    "NGramFilter",
+    "New",
+    "NewWithCharFilters",
+    "Pipeline",
+    "PorterStem",
+    "PorterStemmerFilter",
+    "ReplaceCharFilter",
+    "ShingleFilter",
+    "Standard",
+    "StopWordsFilter",
+    "SynonymFilter",
+    "Terms",
+    "Token",
+    "TokenFilter",
+    "Tokenizer",
+    "TrimFilter",
+    "UnicodeWordsTokenizer",
+    "WhitespaceTokenizer"
+  ],
+  "properties": [
+    "Unicode token offsets, position gaps, and structured-filter adjacency",
+    "Boolean/phrase acceptance, stable top-k, and cursor generation isolation",
+    "filtered-vector exactness and committed-only WAL recovery with bounded frames"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/analysis_search.dfy",
+        "verification/gobra/analysis_search/analysis_search.gobra",
+        "verification/phase52_regression_test.go"
+      ],
+      "differential_test": "TestPhase52"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

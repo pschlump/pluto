@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–51).
-# Phase 51: thread-safe roaring, cuckoo-filter, and R-tree twins.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–52).
+# Phase 52: Lucene analysis and durable search.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -157,6 +157,7 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/countmin_ddsketch.dfy dafny/phase48_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/r_tree.dfy dafny/phase49_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hnsw.dfy dafny/phase50_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/analysis_search.dfy dafny/phase52_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -256,6 +257,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/r_tree/r_tree.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hnsw/hnsw.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/ts_new_twins/ts_new_twins.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/analysis_search/analysis_search.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -364,6 +366,9 @@ phase45-mutations:
 
 phase46-mutations:
 	python3 phase46_mutations.py
+
+phase52-mutations:
+	python3 phase52_mutations.py
 
 phase51-mutations:
 	python3 phase51_mutations.py

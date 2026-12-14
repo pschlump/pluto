@@ -18,7 +18,7 @@ passes — see `verification/manifests/multiway_merge.json`,
 `verification/manifests/sparse_vector.json`. Phase 6 was developed on
 `wip/glm-phase-06-mergeable-heaps` and Phase 7 on
 `verify/phase-07-arrays-ranges-and-fenwick`. The P0–P2 feature releases add 17
-packages requiring proof work; they are appended as Phases 43–51 below and
+packages requiring proof work; they are appended as Phases 43–52 below and
 remain unverified until they independently pass the phase gate.
 
 Date: 2026-12-10 (revised from 2026-12-07, 2026-12-05, 2026-12-04 and 2026-11-22)
@@ -1309,6 +1309,19 @@ full phase gate before any box below is checked.
     write-lock mutation discipline, nil/zero behavior, and deadlock freedom.
     For `roaring_ts`, prove operand-at-a-time algebra snapshots avoid two-lock
     cycles and document that operands can represent different instants.
+
+- [x] **Phase 52 (`verify/phase-52-analysis-search`)** — 2 packages: `analysis`,
+  `search`, added after the Lucene M6 merge.
+  - *Routes:* Dafny and Gobra for token arithmetic, Boolean/stable ordering,
+    recovery and frame bounds; real-Go differential and race-detector tests for
+    concrete pipelines, immutable snapshots, filtered vectors and durable files.
+  - *Properties:* UTF-8 offsets and accumulated position gaps, shingle/ngram and
+    synonym adjacency, defensive filter/vector copies, pure-negative Boolean
+    rejection, exact phrase positions, stable score/ID ties, stale offset/key
+    cursor rejection, committed-only WAL replay, checksum and truncated-frame
+    handling, and exact filtered-vector results. Concrete filesystem atomicity,
+    CRC32, UTF-8 tokenization, BM25/HNSW execution and Go runtime behavior remain
+    in the real-Go trusted base.
 
 ### 7.6 Ongoing maintenance
 
