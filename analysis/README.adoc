@@ -1,0 +1,84 @@
+= analysis — composable full-text token pipelines
+
+`analysis` provides dependency-free character filters, tokenizers, token filters,
+and positioned tokens for `search` and other text-processing applications.
+
+== Use
+
+[source,go]
+----
+pipeline := analysis.New(
+    analysis.WhitespaceTokenizer,
+    analysis.LowerCaseFilter(),
+    analysis.StopWordsFilter("the"),
+    analysis.PorterStemmerFilter(),
+)
+tokens := pipeline.Analyze("The quick foxes")
+for _, token := range tokens {
+    fmt.Println(token.Term, token.StartOffset, token.EndOffset)
+}
+// quick 4 9
+// fox 10 15
+----
+
+Use `pipeline.Analyze` as `search.FieldConfig.AnalyzeTokens` to share analysis
+between indexing and queries. The existing string-based `Analyze` configuration
+remains supported.
+
+== Tokens and positions
+
+`Token` contains:
+
+* `Term`: the analyzed string.
+* `StartOffset` and `EndOffset`: UTF-8 byte offsets, end exclusive.
+* `PositionIncrement`: normally 1; zero denotes another term at the current
+  position. Stop-word removal adds removed increments to the next retained token.
+* `PositionLength`: normally 1; synonyms and shingles may span more positions.
+* `Type`: `word`, `keyword`, `synonym`, `shingle`, or `ngram` from built-ins.
+
+`AnalyzeInto(text, dst)` reuses spare token-struct capacity when possible.
+Expanding filters can allocate larger slices, and text replacements can allocate
+strings. Pipelines are safe for concurrent use when their custom functions are.
+Built-in filter maps and rule tables are constructed once and then read-only.
+
+== Components
+
+Tokenizers:
+
+* `UnicodeWordsTokenizer`: Unicode letter/number boundaries, preserving case.
+  This is not UAX #29 segmentation; combining marks are separators.
+* `WhitespaceTokenizer`: Unicode whitespace boundaries.
+* `KeywordTokenizer`: the entire nonempty input as one token.
+* `Standard()`: Unicode words followed by lowercase.
+
+Filters:
+
+* `LowerCaseFilter`, `TrimFilter`, `StopWordsFilter`, and rune-based
+  `LengthFilter`.
+* `ASCIIFoldFilter`: common Latin mappings and combining-mark removal, not full
+  Unicode normalization.
+* `PorterStemmerFilter`: original Porter English stemming.
+* `ShingleFilter`: fixed-size adjacent-position shingles with configurable
+  separator and optional unigrams.
+* `NGramFilter`: rune-based substrings with exact UTF-8 byte offsets.
+* `SynonymFilter`: deterministic single- or multi-token alternatives. Every
+  alternative must have the same token count as its input. Unequal-length token
+  graphs are rejected rather than assigned misleading positions.
+
+`ReplaceCharFilter` and `MapRunesCharFilter` rewrite text before tokenization.
+Offsets refer to the transformed text; original-input offset mapping is not yet
+implemented. Invalid shingle, n-gram, and synonym configurations return errors.
+
+== Complexity
+
+Tokenization is O(input runes). Most filters are O(tokens) or O(total term text).
+Shingles are O(tokens × shingle size); n-grams are proportional to generated
+output. Synonym matching checks rule phrase lengths up to the longest configured
+rule. Porter stemming is linear in suffix length with small constant work.
+
+== Scope
+
+The package does not yet provide language-specific tokenizers, arbitrary-length
+synonym graphs, original-offset correction through character filters, or Lucene
+binary analysis-plugin compatibility. Custom `CharFilter`, `Tokenizer`, and
+`TokenFilter` functions cover application-specific behavior.
