@@ -174,15 +174,7 @@ func (rc *RangeDecoder) Normalize() {
 	if rc.Rng < 1<<24 {
 		rc.Rng <<= 8
 		rc.Code = rc.Code << 8
-		if rc.Pos < len(rc.In) {
-			rc.Code |= uint32(rc.In[rc.Pos])
-			rc.Pos++
-		} else {
-			rc.starved++
-			if rc.starved > 8 {
-				rc.Err = true
-			}
-		}
+		rc.Code |= uint32(rc.Next())
 	}
 }
 

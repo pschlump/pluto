@@ -1095,14 +1095,14 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     MTF/RLE1/RUNA/RUNB and multi-table Huffman decoding (`bzip2`), hostile-input
     bounds.
 
-- [ ] **Phase 32 (`verify/phase-32-lzma-and-xz`)** — 2 packages +
+- [x] **Phase 32 (`verify/phase-32-lzma-and-xz`)** — 2 packages +
   `internal/lzmacore` (~2,570 LOC): `lzma`, `xz`, `internal/lzmacore`.
   - *Routes:* Layered Dafny models + direct safety proofs.
   - *Properties:* range-coder probability normalization, LZMA/LZMA2 chunk
     framing, end-marker/size termination, concatenated streams & check
     verification, hostile-input bounds.
 
-- [ ] **Phase 33 (`verify/phase-33-zstd`)** — 1 substantial codec (~3,150 LOC):
+- [x] **Phase 33 (`verify/phase-33-zstd`)** — 1 substantial codec (~3,150 LOC):
   `zstd`.
   - *Routes:* Layered Dafny models + direct safety proofs.
   - *Properties:* RFC 8878 frame/skippable/checksum parsing, FSE/Huffman
