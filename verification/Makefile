@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–44).
-# Phase 44: bounded search relaxation and exact stable vector ranking.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–45).
+# Phase 45: ordered compressed sets, rank/select, algebra, and ownership.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -151,6 +151,7 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase35_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/lexical_ranking.dfy dafny/phase43_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/astar_vector.dfy dafny/phase44_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/roaring.dfy dafny/phase45_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -343,6 +344,9 @@ phase43-mutations:
 
 phase44-mutations:
 	python3 phase44_mutations.py
+
+phase45-mutations:
+	python3 phase45_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

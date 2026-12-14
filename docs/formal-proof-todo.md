@@ -1231,7 +1231,7 @@ full phase gate before any box below is checked.
     distance ordering, and top-k completeness (`vector_search`). Prove Euclidean
     and cosine formulas separately, including zero-vector cosine rejection.
 
-- [ ] **Phase 45 (`verify/phase-45-roaring`)** — 1 package: `roaring`.
+- [x] **Phase 45 (`verify/phase-45-roaring`)** — 1 package: `roaring`.
   - *Routes:* Dafny bit-vector/set model plus Gobra for slice ownership.
   - *Properties:* strictly ordered high-16-bit chunks; sorted unique arrays;
     1,024-word bitsets; array/bitset conversion at 4,096; cached cardinality;

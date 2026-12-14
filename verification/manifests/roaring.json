@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "package": "roaring",
+  "phase": 45,
+  "status": "verified_phase45",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "roaring/algebra.go",
+      "sha256": "3f6780484ca6ae044d36208443e107994abdd9606752fac33f80e9f3194803a5"
+    },
+    {
+      "path": "roaring/roaring.go",
+      "sha256": "631c0a8bdb6839f78ea7c5a84b26f5bdcf0e8ceed93d931ba41697f3625bbadd"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "All",
+    "Bitmap",
+    "Cardinality",
+    "Clear",
+    "Clone",
+    "Contains",
+    "Difference",
+    "Equal",
+    "Freeze",
+    "Frozen",
+    "Intersection",
+    "IsEmpty",
+    "Len",
+    "Maximum",
+    "Minimum",
+    "New",
+    "Rank",
+    "Remove",
+    "Select",
+    "Thaw",
+    "ToSlice",
+    "Union",
+    "Xor"
+  ],
+  "properties": [
+    "ordered unique set representation",
+    "container conversion and cardinality",
+    "rank/select and set algebra",
+    "clone/freeze/thaw ownership"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/roaring.dfy",
+        "verification/phase45_regression_test.go"
+      ],
+      "differential_test": "TestPhase45"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
