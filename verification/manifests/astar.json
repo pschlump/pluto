@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "astar",
+  "phase": 44,
+  "status": "verified_phase44",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "astar/astar.go",
+      "sha256": "d16a9529ea67511b9a00a988263a703810ecf7869168cb0180622641f99626ea"
+    },
+    {
+      "path": "astar/value_graph.go",
+      "sha256": "79f40e9e6128b545095a26b80b71c4aef13573e5bdf40157f1d8653186423885"
+    }
+  ],
+  "covered_symbols": [
+    "Edge",
+    "GridPoint",
+    "Heuristic",
+    "Len",
+    "Less",
+    "Manhattan",
+    "Neighbors",
+    "Path",
+    "Pop",
+    "Push",
+    "Search",
+    "Swap",
+    "ValueGraphNeighbors"
+  ],
+  "properties": [
+    "frontier ordering and path validity",
+    "admissible-heuristic optimality",
+    "exact distance and stable top-k"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/astar_vector.dfy",
+        "verification/phase44_regression_test.go"
+      ],
+      "differential_test": "TestPhase44"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

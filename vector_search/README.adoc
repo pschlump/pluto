@@ -14,3 +14,11 @@ negative/non-finite custom distances, and nil distance functions return errors.
 Time is O(n*d + n log n), with O(n) result storage; this is deliberately the
 correct small-scale baseline and the HNSW oracle, not an approximate index.
 The package is stateless and needs no `_ts` twin.
+
+== Formal Verification
+
+Phase 44 pins the production sources in `verification/manifests/vector_search.json`.
+The DAFNY model covers frontier ordering and path validity, admissible-heuristic optimality, exact distance and stable top-k. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

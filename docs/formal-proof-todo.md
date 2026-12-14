@@ -1219,7 +1219,7 @@ full phase gate before any box below is checked.
     ties (`rank_fusion`). Custom analyzer lawfulness and floating-point score
     rounding are explicit assumptions/layers.
 
-- [ ] **Phase 44 (`verify/phase-44-astar-and-exact-vector`)** — 2 packages:
+- [x] **Phase 44 (`verify/phase-44-astar-and-exact-vector`)** — 2 packages:
   `astar`, `vector_search`.
   - *Routes:* Dafny for graph search and exact k-NN; Rocq/Flocq or an equivalent
     IEEE-754 layer for distances and `g+h` rounding/overflow claims.

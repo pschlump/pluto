@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "package": "vector_search",
+  "phase": 44,
+  "status": "verified_phase44",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "vector_search/vector_search.go",
+      "sha256": "0fa9ff8b44a1660c3360e8289c8c4fddfebd268c037d9c3c26dea7520b6f9878"
+    }
+  ],
+  "covered_symbols": [
+    "CosineDistance",
+    "Distance",
+    "Document",
+    "EuclideanDistance",
+    "Hit",
+    "Search"
+  ],
+  "properties": [
+    "frontier ordering and path validity",
+    "admissible-heuristic optimality",
+    "exact distance and stable top-k"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/astar_vector.dfy",
+        "verification/phase44_regression_test.go"
+      ],
+      "differential_test": "TestPhase44"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
