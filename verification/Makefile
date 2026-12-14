@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–32).
-# Phase 32: LZMA range coding, LZMA2 framing, XZ checks and termination.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–35).
+# Phase 35: LRU recency/veto, LFU decay and TinyLFU admission/segments.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations
+all: manifests regressions dafny dafny-diff go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -147,6 +147,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase33_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/ppmd.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase34_driver.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/cache_policies.dfy
+	dafny verify --solver-path "$(Z3_416_EXE)" dafny/phase35_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -300,6 +302,9 @@ phase33-mutations:
 
 phase34-mutations:
 	python3 phase34_mutations.py
+
+phase35-mutations:
+	python3 phase35_mutations.py
 
 # Expected-failure capability probes documenting Gobra v26.09's Go-subset gaps.
 gobra-probes:

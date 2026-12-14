@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "package": "tiny_lfu",
+  "phase": 35,
+  "status": "verified_phase35",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "tiny_lfu/sketch.go",
+      "sha256": "e5d38cfed98e5e0914cc0c54f5f529bab0b93dbb71cde78206ba76862f9c8b98"
+    },
+    {
+      "path": "tiny_lfu/tiny_lfu.go",
+      "sha256": "381b55f10bcff28d8d1c3976057e9e4866a7295469cdbc287848bef11225b6e5"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Capacity",
+    "Clear",
+    "Delete",
+    "EnsureCapacity",
+    "Frequency",
+    "FrequencySketch",
+    "Get",
+    "Increment",
+    "Len",
+    "Lock",
+    "NewFrequencySketch",
+    "NewFrequencySketchWithHash",
+    "NewTinyLfu",
+    "NewTinyLfuFunc",
+    "NewTinyLfuWeighted",
+    "NewTinyLfuWithHooks",
+    "NewTinyLfuWithSegments",
+    "NewTinyLfuWithSegmentsAndHooks",
+    "Peek",
+    "Put",
+    "RecordAccess",
+    "Size",
+    "Stats",
+    "TinyLfu",
+    "Unlock"
+  ],
+  "properties": [
+    "map contents and eviction policy",
+    "counter arithmetic and aging",
+    "capacity and weighted-size conservation"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/cache_policies.dfy",
+        "verification/phase35_regression_test.go"
+      ],
+      "differential_test": "TestPhase35"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

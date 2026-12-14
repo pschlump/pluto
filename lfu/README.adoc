@@ -135,3 +135,11 @@ single-probe Touch (one hash + one probe through hash_grow's
 same seeded draws. Benchmarks: Touch ≈ 41 ns/op zero-alloc (the
 per-command LFU bookkeeping; ≈ 44 ns before the single-probe change), Counter ≈ 34 ns, the standalone
 `MorrisCounter.Incr` ≈ 4 ns.
+
+== Formal Verification
+
+Phase 35 pins the production sources in `verification/manifests/lfu.json`.
+The DAFNY model covers map contents and eviction policy, counter arithmetic and aging, capacity and weighted-size conservation. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

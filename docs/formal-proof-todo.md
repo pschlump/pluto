@@ -1120,7 +1120,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
 
 #### Track F — Concurrent caches, `_ts` twins & crash-safe disk storage (Phases 35–42)
 
-- [ ] **Phase 35 (`verify/phase-35-sequential-caches`)** — 3 packages (~1,800 LOC):
+- [x] **Phase 35 (`verify/phase-35-sequential-caches`)** — 3 packages (~1,800 LOC):
   `lru`, `lfu`, `tiny_lfu`.
   - *Routes:* Dafny + Gobra.
   - *Properties:* map contents + recency/eviction policy and veto soft cap

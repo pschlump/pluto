@@ -133,6 +133,8 @@ func TestProofManifests(t *testing.T) {
 		"zstd",
 		// Phase 34
 		"ppmd", "ppmd8",
+		// Phase 35
+		"lru", "lfu", "tiny_lfu",
 	}
 	seen := make(map[string]bool)
 
