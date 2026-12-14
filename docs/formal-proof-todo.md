@@ -1148,7 +1148,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     `quicklist_ts`), `Lock`+`Nl*` compound contracts, absence of two-lock
     deadlocks.
 
-- [ ] **Phase 38 (`verify/phase-38-ts-trees-tries-and-ranges`)** — 15 `_ts`
+- [x] **Phase 38 (`verify/phase-38-ts-trees-tries-and-ranges`)** — 15 `_ts`
   packages: `binary_tree_ts`, `avl_tree_ts`, `rb_tree_ts`, `interval_tree_ts`,
   `skip_list_ts`, `tree_set_ts`, `binary_search_st_ts`, `range_set_ts`,
   `range_map_ts`, `fenwick_tree_ts`, `segment_tree_ts`, `sparse_vector_ts`,

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "package": "binary_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "binary_tree_ts/apply.go",
+      "sha256": "135f12a76dd35a5abec4e04b9b57bfaef3fc88c929a65a9f7168aa11a1427bcd"
+    },
+    {
+      "path": "binary_tree_ts/binary_tree.go",
+      "sha256": "2df78446bf1d414ca1bb3a5c3c48cec92ddb4e16ffd94647eb896d2c13cbca62"
+    },
+    {
+      "path": "binary_tree_ts/capabilities.go",
+      "sha256": "908735cace572d927f26889ffbd4572e057170de023be20491ce566718acd758"
+    },
+    {
+      "path": "binary_tree_ts/iter.go",
+      "sha256": "229fd11be33933e0594b83f28bcf7580162e695503f03c4045782da6c942e3a2"
+    },
+    {
+      "path": "binary_tree_ts/json.go",
+      "sha256": "4c6a76547f777152f32fc50264736c5acb6bd8cd001ccd541a5152990559e08a"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Backward",
+    "BinaryTree",
+    "BinaryTreeElement",
+    "BinaryTreeIter",
+    "Clone",
+    "Compare",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFunc",
+    "DeleteMatch",
+    "DeleteSlice",
+    "Depth",
+    "Done",
+    "Dump",
+    "Equal",
+    "FindMax",
+    "FindMin",
+    "Front",
+    "GetData",
+    "Index",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "MarshalJSON",
+    "NewBinaryTree",
+    "NewBinaryTreeFunc",
+    "Next",
+    "Reverse",
+    "Search",
+    "SetData",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "UnmarshalJSON",
+    "Value",
+    "WalkFunc",
+    "WalkInOrder",
+    "WalkPostOrder",
+    "WalkPreOrder"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

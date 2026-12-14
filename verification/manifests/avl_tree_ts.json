@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "package": "avl_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "avl_tree_ts/avl_tree.go",
+      "sha256": "e91a159dbb533b5583c8e14e692f3f9d68fccfac2d4393990d4e1481e83d33f2"
+    },
+    {
+      "path": "avl_tree_ts/capabilities.go",
+      "sha256": "ce1b70c9523ac05339b44c667ebeb4eadfc339ad24e7cbc82dbe7cc4d068023a"
+    },
+    {
+      "path": "avl_tree_ts/iter.go",
+      "sha256": "23607c53a4e12f0e30c89e2fa8e137124c36f4943f9d78897b39253b9f3a3f8e"
+    },
+    {
+      "path": "avl_tree_ts/json.go",
+      "sha256": "1f96626db06f4ede8276ca1a9a03a479d1937612e618d6df17316c88f59c09f5"
+    },
+    {
+      "path": "avl_tree_ts/range.go",
+      "sha256": "0c6ca563ce9ca22ce25736d8c20fcd8b96a9bcde9cf5d8ed2b1c8b7d047096d7"
+    },
+    {
+      "path": "avl_tree_ts/setop.go",
+      "sha256": "dbcd6d336d5fc2c29f9676890549a4c6c6505adb0ecee5800e4f9c04805b325a"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "AvlTree",
+    "AvlTreeElement",
+    "AvlTreeIter",
+    "Backward",
+    "Ceil",
+    "Clone",
+    "Compare",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Copy",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Depth",
+    "Done",
+    "Dump",
+    "Equal",
+    "FindMax",
+    "FindMin",
+    "Floor",
+    "Front",
+    "GetData",
+    "Height",
+    "Higher",
+    "Index",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "Intersect",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lower",
+    "MarshalJSON",
+    "Minus",
+    "NewAvlTree",
+    "NewAvlTreeElement",
+    "NewAvlTreeFunc",
+    "Next",
+    "RangeOf",
+    "Remove",
+    "Reverse",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "SymmetricDifference",
+    "Truncate",
+    "Union",
+    "UnmarshalJSON",
+    "Upsert",
+    "Value",
+    "WalkInOrder",
+    "WalkPostOrder",
+    "WalkPreOrder"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

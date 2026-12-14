@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "package": "trie_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "trie_ts/capabilities.go",
+      "sha256": "482d0f9a5a837902345f783b60204dd9c59e0ac3b12f7a7d243260752ce09e69"
+    },
+    {
+      "path": "trie_ts/json.go",
+      "sha256": "f6d08315fa5ac98754b57d828f3116b9dd3ee38d55c0a3dce8dd3167e4921f52"
+    },
+    {
+      "path": "trie_ts/trie.go",
+      "sha256": "cb38fd7e775a316c48298cdfa4672f433ca24e95ef4cb83ab559dc3b90238edc"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteSlice",
+    "Equal",
+    "Insert",
+    "IsEmpty",
+    "Keys",
+    "KeysThatMatch",
+    "KeysWithPrefix",
+    "Len",
+    "Length",
+    "Lock",
+    "LongestPrefixOf",
+    "MarshalJSON",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Search",
+    "String",
+    "StringFunc",
+    "Trie",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

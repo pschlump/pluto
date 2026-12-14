@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "package": "binary_search_st_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "binary_search_st_ts/binary_search_st.go",
+      "sha256": "ab85639c7ecb8f90538fed2918c313b0ccc62251a078be9dd86a0df5cdca8d24"
+    },
+    {
+      "path": "binary_search_st_ts/capabilities.go",
+      "sha256": "8aa4e74f5006cb3b81300eb6116f0a6851aed7a8c4191bb2a99579a2120d6be0"
+    },
+    {
+      "path": "binary_search_st_ts/iter.go",
+      "sha256": "35688c7e8a26c74416672cee4e16d86635ae82e53fa119959c1989a4e0230769"
+    },
+    {
+      "path": "binary_search_st_ts/json.go",
+      "sha256": "75fc3edde6b52d13f6a460120b6ffa19219d07eb5c4e6238984d3890a379e397"
+    },
+    {
+      "path": "binary_search_st_ts/range_navigation.go",
+      "sha256": "91dc0d09106b0f8d9d3cc5100acebe61b07b4aae4510b4dd1e4768913e59f59e"
+    },
+    {
+      "path": "binary_search_st_ts/rank.go",
+      "sha256": "b089e14fab62a07f2087ef5e3b95119701228c8f40e912426eb9964470f201e2"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "AtIndex",
+    "Backward",
+    "BinarySearchST",
+    "Ceil",
+    "Clone",
+    "Compare",
+    "Contains",
+    "CountRange",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFunc",
+    "DeleteRange",
+    "FindMax",
+    "FindMin",
+    "Floor",
+    "Get",
+    "Higher",
+    "IsEmpty",
+    "Keys",
+    "Len",
+    "Length",
+    "Lock",
+    "Lower",
+    "MarshalJSON",
+    "NewBinarySearchST",
+    "NewBinarySearchSTFunc",
+    "NlContains",
+    "NlDelete",
+    "NlGet",
+    "NlIsEmpty",
+    "NlLen",
+    "NlPut",
+    "Put",
+    "PutIter",
+    "Range",
+    "RangeOf",
+    "Rank",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 38
+		"binary_tree_ts", "avl_tree_ts", "rb_tree_ts", "interval_tree_ts", "skip_list_ts", "tree_set_ts", "binary_search_st_ts", "range_set_ts", "range_map_ts", "fenwick_tree_ts", "segment_tree_ts", "sparse_vector_ts", "trie_ts", "tst_ts", "patricia_trie_ts",
 		// Phase 37
 		"stack_ts", "stack_sll_ts", "queue_ts", "bag_ts", "dqueue_ts", "evicting_queue_ts", "sll_ts", "dll_ts", "quicklist_ts", "stream_ts", "union_find_ts", "heap_ts", "heap_sort_ts", "priority_queue_ts", "multiway_pq_ts", "min_max_pq_ts", "index_pq_ts",
 		// Phase 36

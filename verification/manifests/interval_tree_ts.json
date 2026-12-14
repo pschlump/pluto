@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "package": "interval_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "interval_tree_ts/capabilities.go",
+      "sha256": "762a4f72d4da41bdd977ad9c0a32ba986962f19dee27e9bce1e0a6a1da460bde"
+    },
+    {
+      "path": "interval_tree_ts/interval_tree.go",
+      "sha256": "4a23ec468ceee03d3f94cb5338596299fd5833eb61b172a3127ff387ad35ff55"
+    },
+    {
+      "path": "interval_tree_ts/query.go",
+      "sha256": "a5cf9ab131034069e10665c0a15c8fa6f418a496106f664afa394c708cd20ce8"
+    },
+    {
+      "path": "interval_tree_ts/range.go",
+      "sha256": "48e3cca2be64573784368626e6dac1f373fe84cc3f0f7f93694583667cdbfc6d"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "AnyOverlap",
+    "Backward",
+    "Clone",
+    "Compare",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Depth",
+    "Dump",
+    "Equal",
+    "Insert",
+    "InsertRange",
+    "Interval",
+    "IntervalTree",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "Max",
+    "Min",
+    "NewIntervalTree",
+    "NewIntervalTreeFunc",
+    "NlAnyOverlap",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "NlTruncate",
+    "Overlaps",
+    "OverlapsRange",
+    "Search",
+    "Slice",
+    "Stab",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

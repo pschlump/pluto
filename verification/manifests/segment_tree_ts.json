@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "package": "segment_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "segment_tree_ts/json.go",
+      "sha256": "9d0ad20a554d1a6ddf05fb367531b5fd99344692bb68c5f5ede2c0e73336b358"
+    },
+    {
+      "path": "segment_tree_ts/segment_tree.go",
+      "sha256": "83a5589a516ee3b6134b6978707f6d8b04a13be2200159266111d19666268ae3"
+    }
+  ],
+  "covered_symbols": [
+    "IsEmpty",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "NewSegmentTree",
+    "NewSegmentTreeFunc",
+    "NlLen",
+    "NlQuery",
+    "NlUpdate",
+    "NlValue",
+    "Query",
+    "SegmentTree",
+    "Unlock",
+    "UnmarshalJSON",
+    "Update",
+    "Value"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
