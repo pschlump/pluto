@@ -76,3 +76,12 @@ transforms, nothing shared).
 * *Minimal write, tolerant read.*  We never write FEXTRA/FNAME/
   FCOMMENT/FHCRC — callers that need per-file metadata put it in the
   tar/zip layer, which is where it belongs.
+
+== Formal verification (Phase 30)
+
+The layered Dafny model proves member concatenation and delegates raw
+payloads to the DEFLATE model. Real-Go regressions cross-check Go's
+standard library, optional fields/FHCRC, multi-member streams, CRC-32 and
+ISIZE trailers, streaming, truncation, and trailing garbage. Bounded
+Gobra header/trailer proofs and exact-source mutations are included in
+the Phase 30 gate.

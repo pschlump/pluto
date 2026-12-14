@@ -1,0 +1,71 @@
+package analysis
+
+ghost
+decreases 0
+pure func Advance(position int, increment int) int {
+	return position + increment
+}
+
+ghost
+decreases 0
+requires increment > 0
+ensures Advance(position, increment) > position
+pure func AdvanceStrict(position int, increment int) bool {
+	return true
+}
+
+ghost
+decreases 0
+requires increment >= 0 && removed >= 0
+ensures increment + removed >= increment
+pure func RetainedGap(increment int, removed int) bool {
+	return true
+}
+
+ghost
+decreases 0
+pure func Better(aScore int, aOrder int, bScore int, bOrder int) bool {
+	return aScore > bScore || aScore == bScore && aOrder < bOrder
+}
+
+ghost
+decreases 0
+requires Better(aScore, aOrder, bScore, bOrder) && Better(bScore, bOrder, cScore, cOrder)
+ensures Better(aScore, aOrder, cScore, cOrder)
+pure func BetterTransitive(aScore int, aOrder int, bScore int, bOrder int, cScore int, cOrder int) bool {
+	return true
+}
+
+ghost
+decreases 0
+pure func RecoveryBase(snapshot uint64, commitBase uint64) uint64 {
+	return snapshot > commitBase ? snapshot : commitBase
+}
+
+ghost
+decreases 0
+pure func Recovered(snapshot uint64, commitBase uint64, commit uint64, operation uint64) bool {
+	return operation > RecoveryBase(snapshot, commitBase) && operation <= commit
+}
+
+ghost
+decreases 0
+requires operation > commit
+ensures !Recovered(snapshot, commitBase, commit, operation)
+pure func UncommittedInvisible(snapshot uint64, commitBase uint64, commit uint64, operation uint64) bool {
+	return true
+}
+
+ghost
+decreases 0
+pure func CompleteFrame(remaining uint64, payload uint64) bool {
+	return remaining >= 8 && payload <= remaining-8
+}
+
+ghost
+decreases 0
+requires CompleteFrame(remaining, payload)
+ensures 8+payload <= remaining
+pure func FrameProgress(remaining uint64, payload uint64) bool {
+	return true
+}

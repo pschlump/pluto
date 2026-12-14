@@ -54,9 +54,9 @@ func (accumulator *PairedAccumulator) Merge(other PairedStats) {
 		*accumulator = PairedAccumulator{x: Accumulator(other.X), y: Accumulator(other.Y), product: other.product}
 		return
 	}
-	oldXMean, oldYMean := accumulator.x.mean, accumulator.y.mean
+	oldYMean := accumulator.y.mean
 	accumulator.x.Merge(other.X)
-	accumulator.product += other.product + (other.X.mean-oldXMean)*(other.Y.mean-oldYMean)*float64(other.X.count)
+	accumulator.product += other.product + (other.X.mean-accumulator.x.mean)*(other.Y.mean-oldYMean)*float64(other.X.count)
 	accumulator.y.Merge(other.Y)
 }
 

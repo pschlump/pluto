@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "range_set",
+  "phase": 7,
+  "status": "verified_phase7",
+  "updated": "2026-12-10",
+  "source_files": [
+    {
+      "path": "range_set/range_set.go",
+      "sha256": "acada8ed835f184f1e2f7934dc6bc65b54e91cb900a055f7e74efb73c3661649"
+    }
+  ],
+  "covered_symbols": [
+    "NewRangeSet",
+    "NewRangeSetFunc",
+    "canonical",
+    "adjacent",
+    "lowerAfterUpper",
+    "connectedWindow",
+    "Add",
+    "Remove",
+    "subtract",
+    "makeBounds",
+    "Contains",
+    "RangeContaining",
+    "Encloses",
+    "Len",
+    "IsEmpty"
+  ],
+  "properties": [
+    "the_stored_form_valid_nonempty_ranges_whose_upper_cut_is_strictly_before_the_next_lower_cut",
+    "lowerAfterUpper_is_ranges_compareLowerUpper_and_connectedWindow_returns_exactly_the_stored_ranges_connected_to_the_operand",
+    "Add_replaces_the_connected_run_by_the_hull_of_it_and_the_operand_and_keeps_the_set_stored",
+    "Remove_keeps_each_window_range_s_exact_fragments_and_keeps_the_set_stored",
+    "Contains_and_RangeContaining_find_the_unique_stored_range_holding_a_point",
+    "Encloses_holds_exactly_when_the_operand_is_empty_or_some_stored_range_encloses_it",
+    "the_point_set_is_the_union_after_Add_and_the_difference_after_Remove",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/range_set.dfy"
+      ],
+      "differential_test": "verification/dafny/phase7_diff_test.go#TestRangeSetDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/range_set_int/range_set_int.go"
+      ],
+      "translation_status": "Every function of pluto/range_set and pluto/ranges the wrappers call translates complete, carrying nil comparison guards on values of unknown nil-ness (havoc) that the wrappers never exercise.",
+      "bounds": "7/7 wrapper functions satisfy their spec-in-Go oracle with no counterexample: AddContains: 2,000 random trials + 234,256 exhaustive inputs, 1/1 mutants killed; AddUnions: 2,000 random trials, 2/2 mutants killed; EnclosesAdded: 2,000 random trials; lenaftertwo_c0c3c8: 2,000 random trials, 2/2 mutants killed; RangeContainingHolds: 2,000 random trials, 3/3 mutants killed; RemoveSubtracts: 2,000 random trials, 2/2 mutants killed; StoredAscending: 2,000 random trials, 12/20 mutants killed. 17 properties in all (specs, no-panic and no-hang), 2 of them on every input of their (small) domain; go2lean's mutation pass, which mutates the wrapper package's own functions (the targets of its properties \u2014 not Pluto's code) and checks that each spec sees the change: 22/30 mutants killed. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "modelled WITHOUT a discrete domain \u2014 the configuration of NewRangeSetFunc: canonical() is the identity and adjacency is exactly ranges.IsConnected; successor-adjacent coalescing under a domain is not modelled",
+    "SubRangeSet, Complement, Span, Equal, Clone, Clear, All and the iter.Seq plumbing are SHA-256 pinned but outside the proof",
+    "NewRangeSetFunc(nil), and Add or Remove on a zero-value set, panic by contract",
+    "the O(log r) comparisons and the O(r) shifts are not proved"
+  ],
+  "escape_hatches": []
+}

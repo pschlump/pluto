@@ -1,0 +1,16 @@
+{
+  "schema_version": 1, "package": "bipartite", "phase": 24, "status": "verified_phase24", "updated": "2026-12-13",
+  "source_files": [
+    {"path":"bipartite/bipartite.go","sha256":"3aaff6e77fba211d0028ada5de0cf11f7f8cb02b1e9620251b1f55d37ad5b3d6"},
+    {"path":"bipartite/hopcroft_karp.go","sha256":"6f5d4359c5d9448c974832793174602d2f47c56f8cd66009047ccd99c7b2b489"}
+  ],
+  "covered_symbols": ["NewBipartiteMatching","NewHopcroftKarp","MinVertexCover"],
+  "properties": ["matching_endpoint_uniqueness", "maximum_matching_cardinality", "konig_vertex_cover_certificate"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exhaustive_maximum_matching","proof_files":["verification/dafny/optimization.dfy","verification/dafny/phase24_driver.dfy"],"differential_test":"verification/dafny/phase24_diff_test.go#TestPhase24BipartiteDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_matching_validity","proof_files":["verification/gobra/bipartite/bipartite.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"both_matching_algorithms_and_mutations","proof_files":["verification/phase24_regression_test.go","verification/phase24_mutations.py"]}
+  ],
+  "assumptions": ["Finite integer vertex indices", "Differential edges join the declared left and right parts"],
+  "escape_hatches": []
+}

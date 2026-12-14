@@ -1,0 +1,26 @@
+package assignment_problem
+
+requires len(weight) == 4
+requires forall i int :: {&weight[i]} 0 <= i && i < 4 ==> acc(&weight[i])
+ensures forall i int :: {&weight[i]} 0 <= i && i < 4 ==> acc(&weight[i])
+ensures diagonal == weight[0]+weight[3]
+ensures swapped == weight[1]+weight[2]
+ensures best == diagonal || best == swapped
+ensures best <= diagonal && best <= swapped
+func TwoByTwo(weight []int) (diagonal int, swapped int, best int) {
+	diagonal = weight[0]+weight[3]
+	swapped = weight[1]+weight[2]
+	best = diagonal
+	if swapped < best {
+		best = swapped
+	}
+	return diagonal, swapped, best
+}
+
+requires dualRow0+dualCol0 == 4 && dualRow1+dualCol1 == 5
+ensures primal == 9 && dual == primal
+func DualTightness(dualRow0 int, dualRow1 int, dualCol0 int, dualCol1 int) (primal int, dual int) {
+	primal = 4+5
+	dual = dualRow0+dualRow1+dualCol0+dualCol1
+	return primal, dual
+}

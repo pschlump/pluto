@@ -116,3 +116,11 @@ head/tail drain accounting.
 
 `Lower`/`Higher` add strict navigation. `RangeOf` accepts general ranges and
 returns an entry snapshot.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/binary_search_st_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

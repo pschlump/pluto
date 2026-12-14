@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "package": "queue_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "queue_ts/capabilities.go",
+      "sha256": "897fad4d9bfbc37cddf46f8a9bd69778a84f0ee8d46dbfb129d3e1a2e64845eb"
+    },
+    {
+      "path": "queue_ts/iter.go",
+      "sha256": "fd289803f2dbb4930f40bba780d67ae0d0a877db3b704fd475ddc437422bf8db"
+    },
+    {
+      "path": "queue_ts/json.go",
+      "sha256": "e335b44e2f478df9a28adbf3c96f368f04aa1e314afff397ee3470a1e33a47d8"
+    },
+    {
+      "path": "queue_ts/queue.go",
+      "sha256": "f81f271825a07ba180d650b75f425a534f13b8c097657293a2c6aaf12789631f"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Clone",
+    "Dequeue",
+    "Enqueue",
+    "Equal",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "MarshalJSON",
+    "Peek",
+    "Pop",
+    "Push",
+    "Queue",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

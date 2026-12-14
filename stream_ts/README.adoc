@@ -71,3 +71,11 @@ Run the tests with `-race` — `TestConcurrentReadWriteMix` hammers
 appends, snapshot iterators and the whole group surface from many
 goroutines, and `TestLockNlCompound` runs an atomic read+ack against a
 competing claimer.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/stream_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

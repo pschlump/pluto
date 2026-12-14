@@ -60,3 +60,11 @@ Both directions are O(n).  Whole-buffer `Expand` bounds output at
 1 GiB against decompression bombs.  Not safe for concurrent mutation
 of one stream; separate streams are independent (all state is
 per-call or per-stream).
+
+== Formal Verification
+
+Phase 32 pins the production sources in `verification/manifests/xz.json`.
+The DAFNY model covers range coder normalization and probability bounds, LZMA/LZMA2 framing and termination, hostile-input bounds. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

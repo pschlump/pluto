@@ -1,0 +1,525 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 9 Gobra separation-logic proof for pluto/hash_tab
+// (hash_tab/hash_tab.go, capabilities.go; specialized to int).
+//
+// The Dafny model (dafny/hash_tab.dfy) proves the generic equivalence-class
+// and batch/walk laws over bucket sequences; this file proves the
+// POINTER-OWNERSHIP side a functional model cannot express:
+//   - each bucket owns an acyclic singly linked chain of distinct bucketNode
+//     heap cells (Chain(head, n));
+//   - a HashTab owns its buckets slice of length size >= 5 and, separately,
+//     each non-nil bucket's chain, with pairwise-distinct non-nil bucket heads
+//     and table length equal to the sum of all bucket chain lengths;
+//   - NewHashTab allocates size >= 5 empty buckets and establishes Table(ht);
+//   - Insert replaces an equal entry in place (preserving node ownership and
+//     chain length) or allocates a fresh bucketNode at the head of its bucket
+//     (incrementing both that bucket's length and ht.length, leaving all other
+//     buckets untouched);
+//   - Search traverses the bucket chain read-only, preserving full Table(ht);
+//   - Delete unlinks the first matching node from its bucket chain without
+//     creating cycles or dangling pointers, decrementing length by 1;
+//   - Truncate clears all bucket pointers and zeroes length;
+//   - Clone allocates a fresh HashTab and fresh copy of every bucketNode,
+//     returning Table(ht) && Table(res) — separate heap ownership so mutating
+//     the clone cannot alias or disturb the original.
+//
+// Zero escape hatches (no assume / inhale / exhale / axiom / decreases _).
+
+package hash_tab_gobra
+
+type bucketNode struct {
+	data int
+	hash uint64
+	next *bucketNode
+}
+
+type HashTab struct {
+	buckets []*bucketNode
+	size    int
+	length  int
+	ghost lens seq[int]
+}
+
+// Acyclic singly linked chain of exact length n rooted at head.
+pred Chain(head *bucketNode, n int) {
+	n >= 0 &&
+	(n == 0 ==> head == nil) &&
+	(n > 0 ==> head != nil && acc(&head.data) && acc(&head.hash) && acc(&head.next) && Chain(head.next, n-1))
+}
+
+ghost
+requires Chain(head, n)
+ensures len(res) == n
+decreases n
+pure func chainElems(head *bucketNode, n int) (res seq[int]) {
+	return unfolding Chain(head, n) in
+		(n == 0 ? seq[int]{} : seq[int]{head.data} ++ chainElems(head.next, n-1))
+}
+
+ghost
+requires Chain(head, n)
+ensures len(res) == n
+decreases n
+pure func chainHashes(head *bucketNode, n int) (res seq[uint64]) {
+	return unfolding Chain(head, n) in
+		(n == 0 ? seq[uint64]{} : seq[uint64]{head.hash} ++ chainHashes(head.next, n-1))
+}
+
+// First index in a chain matching (h, target), or len(es) if absent.
+ghost
+requires len(es) == len(hs)
+ensures 0 <= res && res <= len(es)
+ensures res < len(es) ==> (hs[res] == h && es[res] == target)
+ensures forall k int :: 0 <= k && k < res ==> !(hs[k] == h && es[k] == target)
+decreases len(es)
+pure func chainIdx(es seq[int], hs seq[uint64], h uint64, target int) (res int) {
+	return len(es) == 0 ? 0 :
+		((hs[0] == h && es[0] == target) ? 0 : 1 + chainIdx(es[1:], hs[1:], h, target))
+}
+
+// Sum of a sequence of integers.
+ghost
+decreases len(s)
+pure func sumSeq(s seq[int]) int {
+	return len(s) == 0 ? 0 : sumSeq(s[:len(s)-1]) + s[len(s)-1]
+}
+
+// Updating s[idx] to val shifts sumSeq by val - s[idx].
+ghost
+requires 0 <= idx && idx < len(s)
+ensures sumSeq(s[idx = val]) == sumSeq(s) - s[idx] + val
+decreases len(s)
+func lemmaSumUpdate(s seq[int], idx int, val int) {
+	s1 := s[idx = val]
+	if idx == len(s)-1 {
+		assert s1[:len(s)-1] == s[:len(s)-1]
+	} else {
+		assert s1[:len(s)-1] == (s[:len(s)-1])[idx = val]
+		assert s1[len(s)-1] == s[len(s)-1]
+		lemmaSumUpdate(s[:len(s)-1], idx, val)
+	}
+}
+
+ghost
+requires n >= 0
+ensures len(res) == n
+ensures forall i int :: 0 <= i && i < n ==> res[i] == 0
+ensures sumSeq(res) == 0
+decreases n
+func zeroSeq(n int) (res seq[int]) {
+	if n == 0 {
+		return seq[int]{}
+	}
+	pre := zeroSeq(n - 1)
+	res = pre ++ seq[int]{0}
+	assert res[:n-1] == pre
+	return res
+}
+
+// -----------------------------------------------------------------------------
+// Chain operations (exact pointer ownership & sequence specs)
+// -----------------------------------------------------------------------------
+
+requires Chain(head, n)
+ensures Chain(head, n)
+ensures chainElems(head, n) == old(chainElems(head, n))
+ensures chainHashes(head, n) == old(chainHashes(head, n))
+ensures found == (chainIdx(chainElems(head, n), chainHashes(head, n), h, find) < n)
+ensures found ==> rv == find
+ensures !found ==> rv == 0
+decreases n
+func chainSearch(head *bucketNode, ghost n int, h uint64, find int) (rv int, found bool) {
+	ghost es := chainElems(head, n)
+	ghost hs := chainHashes(head, n)
+	unfold Chain(head, n)
+	if head == nil {
+		fold Chain(head, n)
+		return 0, false
+	}
+	if head.hash == h && head.data == find {
+		rv = head.data
+		fold Chain(head, n)
+		return rv, true
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	assert hs[1:] == chainHashes(head.next, n-1)
+	rv, found = chainSearch(head.next, n-1, h, find)
+	fold Chain(head, n)
+	return rv, found
+}
+
+// Replace matching (h, item) in place; returns whether a match was found.
+requires Chain(head, n)
+ensures Chain(head, n)
+ensures replaced == (chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, item) < n)
+ensures chainElems(head, n) == old(chainElems(head, n))
+ensures chainHashes(head, n) == old(chainHashes(head, n))
+decreases n
+func chainReplace(head *bucketNode, ghost n int, h uint64, item int) (replaced bool) {
+	ghost es := chainElems(head, n)
+	ghost hs := chainHashes(head, n)
+	unfold Chain(head, n)
+	if head == nil {
+		fold Chain(head, n)
+		return false
+	}
+	if head.hash == h && head.data == item {
+		head.data = item
+		fold Chain(head, n)
+		return true
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	assert hs[1:] == chainHashes(head.next, n-1)
+	replaced = chainReplace(head.next, n-1, h, item)
+	fold Chain(head, n)
+	return replaced
+}
+
+// Go's Insert on one bucket chain: replace in place or prepend a fresh bucketNode.
+requires Chain(head, n)
+ensures Chain(newHead, newN)
+ensures added == (chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, item) == n)
+ensures added ==> (newN == n + 1 &&
+	chainElems(newHead, newN) == seq[int]{item} ++ old(chainElems(head, n)) &&
+	chainHashes(newHead, newN) == seq[uint64]{h} ++ old(chainHashes(head, n)))
+ensures !added ==> (newHead == head && newN == n &&
+	chainElems(newHead, newN) == old(chainElems(head, n)) &&
+	chainHashes(newHead, newN) == old(chainHashes(head, n)))
+decreases
+func chainInsert(head *bucketNode, ghost n int, h uint64, item int) (newHead *bucketNode, added bool, ghost newN int) {
+	if chainReplace(head, n, h, item) {
+		return head, false, n
+	}
+	node := &bucketNode{data: item, hash: h, next: head}
+	fold Chain(node, n+1)
+	return node, true, n + 1
+}
+
+// Go's Delete on one bucket chain: unlink the first matching node.
+requires Chain(head, n)
+ensures Chain(newHead, newN)
+ensures found == (chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, find) < n)
+ensures newN == n - (found ? 1 : 0)
+ensures found ==> (
+	chainElems(newHead, newN) == old(chainElems(head, n))[:chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, find)] ++ old(chainElems(head, n))[chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, find)+1:] &&
+	chainHashes(newHead, newN) == old(chainHashes(head, n))[:chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, find)] ++ old(chainHashes(head, n))[chainIdx(old(chainElems(head, n)), old(chainHashes(head, n)), h, find)+1:])
+ensures !found ==> (newHead == head &&
+	chainElems(newHead, newN) == old(chainElems(head, n)) &&
+	chainHashes(newHead, newN) == old(chainHashes(head, n)))
+decreases n
+func chainDelete(head *bucketNode, ghost n int, h uint64, find int) (newHead *bucketNode, found bool, ghost newN int) {
+	ghost es := chainElems(head, n)
+	ghost hs := chainHashes(head, n)
+	unfold Chain(head, n)
+	if head == nil {
+		fold Chain(head, n)
+		return nil, false, 0
+	}
+	if head.hash == h && head.data == find {
+		nxt := head.next
+		assert es[1:] == chainElems(nxt, n-1)
+		assert hs[1:] == chainHashes(nxt, n-1)
+		return nxt, true, n - 1
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	assert hs[1:] == chainHashes(head.next, n-1)
+	hd := head.data
+	hh := head.hash
+	nextHead, ok, nextN := chainDelete(head.next, n-1, h, find)
+	head.next = nextHead
+	fold Chain(head, nextN+1)
+	if ok {
+		ghost idx := chainIdx(es, hs, h, find)
+		ghost idxTail := chainIdx(es[1:], hs[1:], h, find)
+		assert idx == 1 + idxTail
+		assert es[:idx] == seq[int]{hd} ++ es[1:][:idxTail]
+		assert es[idx+1:] == es[1:][idxTail+1:]
+		assert hs[:idx] == seq[uint64]{hh} ++ hs[1:][:idxTail]
+		assert hs[idx+1:] == hs[1:][idxTail+1:]
+	}
+	return head, ok, nextN + 1
+}
+
+// Deep copy of one chain: returns a separately owned chain with identical
+// data and hash sequences.
+requires Chain(head, n)
+ensures Chain(head, n)
+ensures Chain(res, n)
+ensures chainElems(head, n) == old(chainElems(head, n))
+ensures chainHashes(head, n) == old(chainHashes(head, n))
+ensures chainElems(res, n) == chainElems(head, n)
+ensures chainHashes(res, n) == chainHashes(head, n)
+decreases n
+func chainClone(head *bucketNode, ghost n int) (res *bucketNode) {
+	unfold Chain(head, n)
+	if head == nil {
+		fold Chain(head, n)
+		fold Chain(nil, 0)
+		return nil
+	}
+	tailCopy := chainClone(head.next, n-1)
+	res = &bucketNode{data: head.data, hash: head.hash, next: tailCopy}
+	fold Chain(head, n)
+	fold Chain(res, n)
+	return res
+}
+
+// -----------------------------------------------------------------------------
+// Whole-table ownership (buckets slice + disjoint per-bucket chains)
+// -----------------------------------------------------------------------------
+
+pred Table(ht *HashTab) {
+	acc(&ht.buckets) && acc(&ht.size) && acc(&ht.length) && acc(&ht.lens) &&
+	ht.size >= 5 &&
+	len(ht.buckets) == ht.size &&
+	len(ht.lens) == ht.size &&
+	(forall i int :: 0 <= i && i < ht.size ==> acc(&ht.buckets[i]) && ht.lens[i] >= 0) &&
+	(forall i, j int :: 0 <= i && i < ht.size && 0 <= j && j < ht.size && i != j && ht.buckets[i] != nil ==>
+		ht.buckets[i] != ht.buckets[j]) &&
+	(forall i int :: 0 <= i && i < ht.size && ht.buckets[i] != nil ==> Chain(ht.buckets[i], ht.lens[i])) &&
+	(forall i int :: 0 <= i && i < ht.size && ht.buckets[i] == nil ==> ht.lens[i] == 0) &&
+	ht.length == sumSeq(ht.lens)
+}
+
+ghost
+requires Chain(x, nx) && Chain(y, ny) && x != nil && y != nil
+ensures x != y && Chain(x, nx) && Chain(y, ny)
+ensures chainElems(x, nx) == old(chainElems(x, nx))
+ensures chainHashes(x, nx) == old(chainHashes(x, nx))
+ensures chainElems(y, ny) == old(chainElems(y, ny))
+ensures chainHashes(y, ny) == old(chainHashes(y, ny))
+decreases
+func chainHeadsDistinct(x *bucketNode, nx int, y *bucketNode, ny int) {
+	unfold Chain(x, nx)
+	unfold Chain(y, ny)
+	assert x != y
+	fold Chain(x, nx)
+	fold Chain(y, ny)
+}
+
+// Go's newHashTab(n) for n >= 5.
+requires n >= 5
+ensures ht != nil && Table(ht)
+ensures unfolding Table(ht) in ht.size == n && ht.length == 0
+decreases
+func NewHashTab(n int) (ht *HashTab) {
+	buckets := make([]*bucketNode, n)
+	ghost lens := zeroSeq(n)
+	ht = &HashTab{
+		buckets: buckets,
+		size:    n,
+		length:  0,
+	}
+	ht.lens = lens
+	fold Table(ht)
+	return ht
+}
+
+// Go's bucketOf(h) = int(h % uint64(size)).
+requires size >= 5 && h >= 0
+ensures 0 <= b && b < size
+decreases
+func bucketOf(h uint64, size int) (b int) {
+	u := uint64(size)
+	r := h % u
+	return int(r)
+}
+
+// Go's Insert on the whole table with caller-supplied raw hash h.
+requires ht != nil && Table(ht) && h >= 0
+ensures Table(ht)
+ensures (unfolding Table(ht) in ht.size) == old(unfolding Table(ht) in ht.size)
+ensures (unfolding Table(ht) in ht.length) == old(unfolding Table(ht) in ht.length) + (added ? 1 : 0)
+decreases
+func (ht *HashTab) Insert(h uint64, item int) (added bool) {
+	unfold Table(ht)
+	b := bucketOf(h, ht.size)
+	oldHead := ht.buckets[b]
+	ghost oldN := ht.lens[b]
+	if oldHead == nil {
+		fold Chain(oldHead, 0)
+	}
+	newHead, added, newN := chainInsert(oldHead, oldN, h, item)
+	if newHead != nil {
+		invariant acc(&ht.buckets, 1/2) && acc(&ht.size, 1/2) && acc(&ht.lens, 1/2)
+		invariant ht.size >= 5 && len(ht.buckets) == ht.size && len(ht.lens) == ht.size && 0 <= b && b < ht.size
+		invariant 0 <= j && j <= ht.size
+		invariant Chain(newHead, newN)
+		invariant forall i int :: 0 <= i && i < ht.size ==> acc(&ht.buckets[i], 1/2) && ht.lens[i] >= 0
+		invariant forall i int :: 0 <= i && i < ht.size && i != b && ht.buckets[i] != nil ==> Chain(ht.buckets[i], ht.lens[i])
+		invariant forall i int :: 0 <= i && i < j && i != b && ht.buckets[i] != nil ==> newHead != ht.buckets[i]
+		decreases ht.size - j
+		for j := 0; j < ht.size; j++ {
+			if j != b && ht.buckets[j] != nil {
+				chainHeadsDistinct(newHead, newN, ht.buckets[j], ht.lens[j])
+			}
+		}
+	}
+	ht.buckets[b] = newHead
+	if added {
+		lemmaSumUpdate(ht.lens, b, newN)
+		ht.lens = ht.lens[b = newN]
+		ht.length++
+	}
+	if newHead == nil {
+		unfold Chain(newHead, newN)
+	}
+	fold Table(ht)
+	return added
+}
+
+// Go's Search on the whole table with caller-supplied raw hash h.
+requires ht != nil && Table(ht) && h >= 0
+ensures Table(ht)
+ensures (unfolding Table(ht) in ht.size) == old(unfolding Table(ht) in ht.size)
+ensures (unfolding Table(ht) in ht.length) == old(unfolding Table(ht) in ht.length)
+ensures found ==> rv == find
+ensures !found ==> rv == 0
+decreases
+func (ht *HashTab) Search(h uint64, find int) (rv int, found bool) {
+	unfold Table(ht)
+	b := bucketOf(h, ht.size)
+	head := ht.buckets[b]
+	ghost n := ht.lens[b]
+	if head == nil {
+		fold Table(ht)
+		return 0, false
+	}
+	rv, found = chainSearch(head, n, h, find)
+	fold Table(ht)
+	return rv, found
+}
+
+// Go's Delete on the whole table with caller-supplied raw hash h.
+requires ht != nil && Table(ht) && h >= 0
+ensures Table(ht)
+ensures (unfolding Table(ht) in ht.size) == old(unfolding Table(ht) in ht.size)
+ensures (unfolding Table(ht) in ht.length) == old(unfolding Table(ht) in ht.length) - (found ? 1 : 0)
+decreases
+func (ht *HashTab) Delete(h uint64, find int) (found bool) {
+	unfold Table(ht)
+	b := bucketOf(h, ht.size)
+	head := ht.buckets[b]
+	ghost n := ht.lens[b]
+	if head == nil {
+		fold Table(ht)
+		return false
+	}
+	newHead, found, newN := chainDelete(head, n, h, find)
+	if newHead != nil {
+		invariant acc(&ht.buckets, 1/2) && acc(&ht.size, 1/2) && acc(&ht.lens, 1/2)
+		invariant ht.size >= 5 && len(ht.buckets) == ht.size && len(ht.lens) == ht.size && 0 <= b && b < ht.size
+		invariant 0 <= j && j <= ht.size
+		invariant Chain(newHead, newN)
+		invariant forall i int :: 0 <= i && i < ht.size ==> acc(&ht.buckets[i], 1/2) && ht.lens[i] >= 0
+		invariant forall i int :: 0 <= i && i < ht.size && i != b && ht.buckets[i] != nil ==> Chain(ht.buckets[i], ht.lens[i])
+		invariant forall i int :: 0 <= i && i < j && i != b && ht.buckets[i] != nil ==> newHead != ht.buckets[i]
+		decreases ht.size - j
+		for j := 0; j < ht.size; j++ {
+			if j != b && ht.buckets[j] != nil {
+				chainHeadsDistinct(newHead, newN, ht.buckets[j], ht.lens[j])
+			}
+		}
+	} else {
+		unfold Chain(newHead, newN)
+	}
+	ht.buckets[b] = newHead
+	if found {
+		lemmaSumUpdate(ht.lens, b, newN)
+		ht.lens = ht.lens[b = newN]
+		ht.length--
+	}
+	fold Table(ht)
+	return found
+}
+
+// Go's Truncate: clears every bucket pointer and zeroes length.
+requires ht != nil && Table(ht)
+ensures Table(ht)
+ensures (unfolding Table(ht) in ht.size) == old(unfolding Table(ht) in ht.size)
+ensures (unfolding Table(ht) in ht.length) == 0
+decreases
+func (ht *HashTab) Truncate() {
+	unfold Table(ht)
+	invariant acc(&ht.buckets, 1/2) && acc(&ht.size, 1/2)
+	invariant ht.size >= 5 && len(ht.buckets) == ht.size
+	invariant 0 <= k && k <= ht.size
+	invariant forall i int :: 0 <= i && i < ht.size ==> acc(&ht.buckets[i])
+	invariant forall i int :: 0 <= i && i < k ==> ht.buckets[i] == nil
+	decreases ht.size - k
+	for k := 0; k < ht.size; k++ {
+		ht.buckets[k] = nil
+	}
+	ht.lens = zeroSeq(ht.size)
+	ht.length = 0
+	fold Table(ht)
+}
+
+// Go's Clone: returns a fresh, completely disjoint HashTab with identical size and length.
+requires ht != nil && Table(ht)
+ensures Table(ht) && res != nil && Table(res)
+ensures (unfolding Table(ht) in ht.size) == old(unfolding Table(ht) in ht.size)
+ensures (unfolding Table(ht) in ht.length) == old(unfolding Table(ht) in ht.length)
+ensures (unfolding Table(res) in res.size) == (unfolding Table(ht) in ht.size)
+ensures (unfolding Table(res) in res.length) == (unfolding Table(ht) in ht.length)
+decreases
+func (ht *HashTab) Clone() (res *HashTab) {
+	unfold Table(ht)
+	n := ht.size
+	copyBuckets := make([]*bucketNode, n)
+	res = &HashTab{
+		buckets: copyBuckets,
+		size:    n,
+		length:  ht.length,
+	}
+	res.lens = ht.lens
+	invariant 0 <= k && k <= n
+	invariant acc(&ht.buckets, 1/2) && acc(&ht.size, 1/2) && acc(&ht.length, 1/2) && acc(&ht.lens, 1/2)
+	invariant acc(&res.buckets, 1/2) && acc(&res.size, 1/2) && acc(&res.length, 1/2) && acc(&res.lens, 1/2)
+	invariant ht.size == n && res.size == n && n >= 5 && res.length == ht.length && res.lens == ht.lens
+	invariant len(ht.buckets) == n && len(ht.lens) == n && len(res.buckets) == n && len(res.lens) == n
+	invariant forall i int :: 0 <= i && i < n ==> acc(&ht.buckets[i], 1/2) && ht.lens[i] >= 0
+	invariant forall i, j int :: 0 <= i && i < n && 0 <= j && j < n && i != j && ht.buckets[i] != nil ==> ht.buckets[i] != ht.buckets[j]
+	invariant forall i int :: 0 <= i && i < n && ht.buckets[i] != nil ==> Chain(ht.buckets[i], ht.lens[i])
+	invariant forall i int :: 0 <= i && i < n && ht.buckets[i] == nil ==> ht.lens[i] == 0
+	invariant ht.length == sumSeq(ht.lens)
+	invariant forall i int :: 0 <= i && i < n ==> acc(&res.buckets[i])
+	invariant forall i, j int :: 0 <= i && i < k && 0 <= j && j < k && i != j && res.buckets[i] != nil ==> res.buckets[i] != res.buckets[j]
+	invariant forall i int :: 0 <= i && i < k && res.buckets[i] != nil ==> Chain(res.buckets[i], res.lens[i])
+	invariant forall i int :: 0 <= i && i < k && res.buckets[i] == nil ==> res.lens[i] == 0
+	decreases n - k
+	for k := 0; k < n; k++ {
+		if ht.buckets[k] != nil {
+			ghost ckLen := ht.lens[k]
+			unfold Chain(ht.buckets[k], ckLen)
+			assert ckLen > 0
+			fold Chain(ht.buckets[k], ckLen)
+			c := chainClone(ht.buckets[k], ckLen)
+			unfold Chain(c, ckLen)
+			assert c != nil
+			fold Chain(c, ckLen)
+			if c != nil {
+				invariant acc(&res.buckets, 1/4) && acc(&res.lens, 1/4) && len(res.buckets) == n && len(res.lens) == n
+				invariant 0 <= j && j <= k
+				invariant Chain(c, ckLen)
+				invariant forall i int :: 0 <= i && i < n ==> acc(&res.buckets[i], 1/2) && res.lens[i] >= 0
+				invariant forall i int :: 0 <= i && i < k && res.buckets[i] != nil ==> Chain(res.buckets[i], res.lens[i])
+				invariant forall i int :: 0 <= i && i < j && res.buckets[i] != nil ==> c != res.buckets[i]
+				decreases k - j
+				for j := 0; j < k; j++ {
+					if res.buckets[j] != nil {
+						chainHeadsDistinct(c, ckLen, res.buckets[j], res.lens[j])
+					}
+				}
+			}
+			res.buckets[k] = c
+		} else {
+			res.buckets[k] = nil
+		}
+	}
+	fold Table(ht)
+	fold Table(res)
+	return res
+}

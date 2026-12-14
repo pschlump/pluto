@@ -139,3 +139,8 @@ networks included) against a brute-force oracle that enumerates all
 2^(V-2) s-t cuts, and verifies the tinyFN fixture (embedded verbatim
 from https://algs4.cs.princeton.edu/64maxflow/tinyFN.txt) against both
 its documented value 4 and the oracle.
+
+
+== Formal verification (Phase 24)
+
+`verification/dafny/optimization.dfy` models exhaustive source/sink cuts and proves the max-flow/min-cut value equality. Real-Go tests check capacity, conservation, value, and cut certificates on deterministic cases and 200 differential instances; bounded residual reasoning is in `verification/gobra/maxflow/maxflow.gobra`. See `verification/results/phase24-report.md` and the source-hashed `verification/manifests/maxflow.json`.

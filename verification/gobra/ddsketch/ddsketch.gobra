@@ -1,0 +1,13 @@
+package ddsketch
+
+requires 0 <= quantile && quantile <= 1000
+requires count > 0
+ensures 0 <= rank && rank < count
+func NearestRank(quantile int, count int) (rank int) {
+	return quantile * (count-1) / 1000
+}
+
+ensures valid == (0 <= quantile && quantile <= 1000)
+func ValidQuantile(quantile int) (valid bool) {
+	return 0 <= quantile && quantile <= 1000
+}

@@ -123,3 +123,15 @@ is *bit-identical* to the all-in-one sketch for k ∈ {2,3,7}.
 Benchmarks cover the note's targets: Add ≥ 10M ops/s (measured ~127M
 ops/s for 8-byte keys, zero allocations), cached and uncached Count,
 and Merge.
+
+
+== Phase 28 formal verification
+
+`verification/dafny/probabilistic.dfy` proves index/rank bounds, register-max
+merge monotonicity and idempotence, and the standard-error bound. Its compiled
+driver cross-checks randomized hash decomposition. Real-Go regressions compare
+packed merge results with an independent register oracle, reject invalid
+registers, and check partition identity and deterministic estimates. Bounded
+Gobra models and exact-source mutations cover register transitions and cache
+invalidation. Ertl estimator accuracy is supported by its formula and empirical
+error checks, rather than a complete stochastic proof.

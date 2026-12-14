@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "bellman_ford_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "bellman_ford_ts/acyclic.go",
+      "sha256": "3b33cd938a3bdb524ec3319baffa304fb98fdad4048b463e80828d700da5b0e5"
+    },
+    {
+      "path": "bellman_ford_ts/bellman_ford_ts.go",
+      "sha256": "ea7cdd0cfe16cc7128ebaba6de99b6ba1d4b53d88256fa18a0cb6818eeae1bdd"
+    }
+  ],
+  "covered_symbols": [
+    "AcyclicLP",
+    "AcyclicSP",
+    "BellmanFordSP",
+    "DistTo",
+    "HasNegativeCycle",
+    "HasPathTo",
+    "Lock",
+    "NegativeCycle",
+    "NewAcyclicLP",
+    "NewAcyclicSP",
+    "NewBellmanFordSP",
+    "PathTo",
+    "Unlock"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

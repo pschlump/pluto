@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "package": "rb_tree",
+  "phase": 16,
+  "status": "verified_phase16",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "rb_tree/rb_tree.go", "sha256": "441a7e26e4fa062da506d8855425d5677350ec38867e89098160e9165ed0ee87"},
+    {"path": "rb_tree/capabilities.go", "sha256": "a2256aac5737d76a1906be5397f7aaac8e272c2140a3245d2c0b527e53db25c4"},
+    {"path": "rb_tree/iter.go", "sha256": "b744d2ee36591c641e226abe691224517f72fbb33fd01afb08403db6dd2c3d63"},
+    {"path": "rb_tree/json.go", "sha256": "f34868566b35e62321e0349ffffac966826aabd1a9d2a05410caebe6cfb86a58"}
+  ],
+  "covered_symbols": [
+    "NewRbTree", "NewRbTreeFunc", "Compare", "Insert", "Search", "Contains", "Delete",
+    "DeleteAtHead", "DeleteAtTail", "Len", "Length", "IsEmpty", "Truncate", "FindMin",
+    "FindMax", "Depth", "Dump", "Slice", "String", "StringFunc", "Clone", "Equal", "All",
+    "Backward", "InsertSlice", "InsertIter", "DeleteSlice", "DeleteFunc", "ContainsSlice",
+    "ContainsAny", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "red_black_values_have_strictly_sorted_inorder_and_exact_set_contents",
+    "nil_leaves_are_black_red_nodes_have_black_children_and_all_root_to_leaf_paths_have_equal_black_height",
+    "pure_rotations_preserve_inorder_and_contents",
+    "standard_recolored_left_and_right_rotations_preserve_all_red_black_invariants_under_their_explicit_shape_preconditions",
+    "sorted_sequence_insert_replaces_duplicates_and_delete_has_exact_membership",
+    "parent_link_forward_and_reverse_traversals_are_checked_against_the_functional_model"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_red_black_values_local_recolored_rotation_proofs_and_differential_sorted_update_model",
+      "proof_files": ["verification/dafny/rb_tree.dfy", "verification/dafny/phase16_driver.dfy"],
+      "differential_test": "verification/dafny/phase16_diff_test.go#TestPhase16RBTreeDiff",
+      "scope": "Proves order, contents, black-height, no-red-red, and root-color invariants over arbitrary finite red-black values; proves pure and standard recolored rotation cases. Sorted sequence updates drive 80 randomized 100-operation real-Go traces, including extrema and forward/reverse iteration."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_three_node_non_generic_int_red_black_ownership_and_recolored_rotation_proof",
+      "proof_files": ["verification/gobra/rb_tree/rb_tree.gobra"],
+      "scope": "Proves ownership, exact bounded size, order, root color, no-red-red and equal black height for the modeled shapes, and inorder-preserving recolored rotations for a root with one red leaf child."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; production generics are modeled as Dafny and Gobra ints.",
+    "The complete unbounded CLRS insertion and deletion fixup algorithms are differentially tested and checked by production invariant tests; the formal proof establishes their underlying red-black and local recolored-rotation invariants, not a full translation proof of every fixup branch.",
+    "The Dafny implementation is a separately compiled functional model; correspondence with production is established by seeded differential traces rather than translation validation.",
+    "The Gobra model is bounded to a root with up to two leaf children and proves the two one-child recolored rotation shapes.",
+    "JSON, clone/equality, nil/zero-value behavior, and convenience methods are pinned by Go tests but are not all modeled formally.",
+    "No worst-case runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

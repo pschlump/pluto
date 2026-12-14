@@ -95,3 +95,11 @@ compound gate (concurrent `Lock`+`NlPut` batches from 8 goroutines:
 never above capacity, no deadlock) and the soft-cap flush compound.
 `bench_test.go` measures twin vs plain and the contended forms (`go
 test -bench . -cpu 8` for the 8-goroutine shape).
+
+== Formal Verification
+
+Phase 40 pins the production sources in `verification/manifests/lru_ts.json`.
+The TLA model covers cache policy under mutual exclusion, bounded event rings and stale-event suppression, merge snapshots and atomic count caches. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

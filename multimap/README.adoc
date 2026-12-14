@@ -82,3 +82,11 @@ snapshots. Do not mutate the plain multimap while consuming its direct iterators
 Compound mutations are atomic, iterators are snapshots, and inversion reads a
 source snapshot before taking destination locks. No sorted-key behavior is
 implied; live behavior is available only through the explicit view types.
+
+== Formal verification
+
+Phase 12 verifies the non-empty-key invariant, list/set/sorted/linked semantics,
+global and per-key order, overflow atomicity, and live view write-through with
+Dafny, a bounded Gobra model, go2lean, and differential tests. See
+`../verification/results/phase12-report.md` and
+`../verification/manifests/multimap.json` for the exact proof scope.

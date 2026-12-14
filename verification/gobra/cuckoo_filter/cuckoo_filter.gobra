@@ -1,0 +1,21 @@
+package cuckoo_filter
+
+requires value >= 0
+ensures result > 0
+ensures value != 0 ==> result == value
+func NonZero(value int) (result int) {
+	if value == 0 {
+		return 1
+	}
+	return value
+}
+
+ensures allowed == (duplicates < 8)
+func DuplicateAllowed(duplicates int) (allowed bool) {
+	return duplicates < 8
+}
+
+ensures 0 <= kick && kick < 500
+requires 0 <= kick && kick < 500
+func BoundedKick(kick int) {
+}

@@ -101,3 +101,37 @@ in link:example_test.go[`example_test.go`].
 Not suitable for concurrent use.  A mutex-guarded thread-safe twin,
 `hash_set_ts`, has the same interface plus `Lock`/`Unlock` and the
 `Nl`-prefixed single-element methods.
+
+== Formal Verification
+
+`hash_set` is formally verified in Phase 10
+(link:../verification/manifests/hash_set.json[`verification/manifests/hash_set.json`],
+link:../verification/results/phase10-report.md[`verification/results/phase10-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/hash_set.dfy[`verification/dafny/hash_set.dfy`] (973/973 verified;
+  slowest single verification condition 0.4s), composed over `hash_grow.dfy`, proves finite-set
+  refinement, all four destination-form set-algebra methods (`Union`, `Intersect`, `Minus`,
+  `SymmetricDifference`) with operand snapshotting (safe under receiver aliasing such as
+  `s.Minus(s, s)`), zero-value operand adoption (`yy` first, then `zz`), functional constructors
+  (`UnionOf`, `IntersectionOf`, `DifferenceOf`, `SymmetricDifferenceOf`), all five set
+  relations (`IsSubsetOf`, `IsProperSubsetOf`, `IsSupersetOf`, `IsProperSupersetOf`,
+  `IsDisjointWith`), `Equal`, `Clone`, batches, `Walk`, and `All`.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase10_diff_test.go[`TestPhase10HashSetDiff`] compares Go against
+  the compiled Dafny driver across algebra, relations, zero-value adoption, self-aliasing,
+  and 8 randomized traces.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/hash_set_int/hash_set_int.go[`verification/go2lean/hash_set_int/`]
+  checks 7 properties directly on `pluto/hash_set`: **7/7 hold with 0 counterexamples**
+  (27 properties; 11/27 exhausted; 21/28 wrapper mutants killed; 0 out-of-fuel).
+
+* *Scope & assumptions:*
+  combined sets must share consistent `eq`/`hash` functions; `NewHashSet`'s random-seeded
+  `hash/maphash`, nil `*HashSet` reads, documented panics (pinned in
+  link:../verification/phase10_regressions_test.go[`verification/phase10_regressions_test.go`]),
+  `String`/`StringFunc`, and `json.go` are outside the proof models. Rerun via
+  `make -C verification dafny dafny-diff go2lean manifests`.

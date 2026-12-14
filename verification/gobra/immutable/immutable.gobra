@@ -1,0 +1,64 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package immutable_gobra
+
+type List struct {
+	values []int
+}
+
+pred (l *List) Mem() {
+	acc(&l.values) && (forall i int :: 0 <= i && i < len(l.values) ==> acc(&l.values[i]))
+}
+
+requires acc(input)
+ensures acc(input)
+ensures res != nil && res.Mem()
+ensures unfolding res.Mem() in len(res.values) == len(input)
+ensures forall i int :: 0 <= i && i < len(input) ==> (unfolding res.Mem() in res.values[i]) == input[i]
+decreases
+func NewList(input []int) (res *List) {
+	values := append(perm(1), []int(nil), input...)
+	res = &List{values: values}
+	fold res.Mem()
+	return res
+}
+
+requires l != nil && l.Mem()
+ensures l.Mem()
+ensures acc(res) && len(res) == old(unfolding l.Mem() in len(l.values))
+ensures forall i int :: 0 <= i && i < len(res) ==>
+	res[i] == old(unfolding l.Mem() in l.values[i])
+decreases
+func (l *List) Slice() (res []int) {
+	unfold l.Mem()
+	res = append(perm(1), []int(nil), l.values...)
+	fold l.Mem()
+	return res
+}
+
+requires l != nil && l.Mem()
+requires 0 <= start && start <= end && end <= (unfolding l.Mem() in len(l.values))
+ensures l.Mem()
+ensures res != nil && res.Mem()
+ensures unfolding res.Mem() in len(res.values) == end-start
+decreases
+func (l *List) SubList(start int, end int) (res *List) {
+	unfold l.Mem()
+	values := make([]int, end-start)
+	invariant 0 <= i && i <= end-start
+	invariant acc(&l.values)
+	invariant 0 <= start && start <= end && end <= len(l.values)
+	invariant forall j int :: 0 <= j && j < len(values) ==> acc(&values[j])
+	invariant forall j int :: 0 <= j && j < len(l.values) ==> acc(&l.values[j])
+	invariant forall j int :: 0 <= j && j < i ==> values[j] == l.values[start+j]
+	decreases end-start-i
+	for i := 0; i < end-start; i++ {
+		values[i] = l.values[start+i]
+	}
+	res = &List{values: values}
+	assert forall i int :: 0 <= i && i < end-start ==> values[i] == l.values[start+i]
+	fold l.Mem()
+	fold res.Mem()
+	return res
+}

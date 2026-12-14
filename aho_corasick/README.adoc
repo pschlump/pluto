@@ -38,3 +38,11 @@ pathological pattern/text combinations, as with any all-matches API.
 
 A compiled matcher is immutable and safe for concurrent searches, so it has no
 `_ts` twin. Each `Stream` is mutable and confined to one goroutine at a time.
+
+== Formal Verification
+
+Phase 43 pins the production sources in `verification/manifests/aho_corasick.json`.
+The DAFNY model covers exact string matching and ranking arithmetic, stable ordering and bounded top-k, chunk-stream equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -174,3 +174,14 @@ Not safe for concurrent use.  Use link:../digraph_ts/[`digraph_ts`],
 where `Adj` iterates a snapshot copied under the read lock and the query
 constructors snapshot the adjacency under the read lock, then traverse
 lock-free.
+
+== Phase 21 verification
+
+`verification/dafny/graph.dfy` proves directed walk, mutual-reachability SCC,
+and topological-order semantics. Its executable differential harness checks
+all-pairs bounded reachability and minimum distances against production BFS and
+transitive closure on 80 deterministic random digraphs. Real-Go regressions
+check Kosaraju/Tarjan/Gabow partition equivalence, cycle and topological
+certificates, and generated strong-component labels. The bounded Gobra model
+verifies adjacency/reverse/indegree ownership. See
+`verification/manifests/digraph.json` for pinned source hashes and exact scope.

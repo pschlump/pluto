@@ -1,0 +1,31 @@
+package gzip
+
+requires acc(b) && 0 <= i && i+4 <= len(b)
+ensures acc(b)
+func LittleEndian32(b []byte, i int) uint32 {
+  return uint32(b[i]) | uint32(b[i+1])<<8 | uint32(b[i+2])<<16 | uint32(b[i+3])<<24
+}
+
+requires acc(b) && 0 <= i && i <= len(b)
+ensures acc(b) && -1 <= next && next <= len(b)
+ensures next == -1 || (0 < next && b[next-1] == 0)
+func SkipZeroString(b []byte, i int) (next int) {
+  invariant acc(b) && 0 <= i && i <= len(b)
+  for ; i < len(b); i++ {
+    if b[i] == 0 {
+      return i+1
+    }
+  }
+  return -1
+}
+
+requires acc(b)
+ensures acc(b)
+func HeaderCRC16(b []byte) uint16 {
+  var sum uint32 = 0xffffffff
+  invariant acc(b) && 0 <= i && i <= len(b)
+  for i := 0; i < len(b); i++ {
+    sum = sum ^ uint32(b[i])
+  }
+  return uint16(sum & 0xffff)
+}

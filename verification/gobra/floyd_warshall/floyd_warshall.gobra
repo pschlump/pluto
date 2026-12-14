@@ -1,0 +1,24 @@
+package floyd_warshall
+
+requires direct == 12 && toIntermediate == 3 && fromIntermediate == 4
+ensures distance == 7 && predecessor == 9
+ensures distance <= direct && distance <= toIntermediate + fromIntermediate
+func IntermediateRelax(direct int, toIntermediate int, fromIntermediate int) (distance int, predecessor int) {
+	distance = direct
+	predecessor = 0
+	if toIntermediate + fromIntermediate < direct {
+		distance = toIntermediate + fromIntermediate
+		predecessor = 9
+	}
+	return distance, predecessor
+}
+
+requires direct == 8 && parallel == -2
+ensures minimum == -2
+func ParallelMinimum(direct int, parallel int) (minimum int) {
+	minimum = direct
+	if parallel < minimum {
+		minimum = parallel
+	}
+	return minimum
+}

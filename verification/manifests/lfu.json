@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "lfu",
+  "phase": 35,
+  "status": "verified_phase35",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lfu/capabilities.go",
+      "sha256": "d1de135b3e1daa2a06e84b6967c278020e3511433a98da71d0dc5361022d8223"
+    },
+    {
+      "path": "lfu/counter.go",
+      "sha256": "743f7ff3ea5722e523245911c3f0cddf59c6b1d17b5d43de22fa02d62ac8b152"
+    },
+    {
+      "path": "lfu/json.go",
+      "sha256": "17b908ee6458dbed36cf212955922fecc28c3b9a80d6e9c66e859286979e0255"
+    },
+    {
+      "path": "lfu/lfu.go",
+      "sha256": "cc7b1690dde67afb619f2384ccf75592ab6fea9511d00a1cedac36c050cbc31e"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "Counter",
+    "Decay",
+    "Delete",
+    "IdleMinutes",
+    "Incr",
+    "Len",
+    "Lfu",
+    "Lock",
+    "MarshalJSON",
+    "MorrisCounter",
+    "NewLfu",
+    "NewLfuWithClock",
+    "NewMorrisCounter",
+    "String",
+    "StringFunc",
+    "Touch",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Value"
+  ],
+  "properties": [
+    "map contents and eviction policy",
+    "counter arithmetic and aging",
+    "capacity and weighted-size conservation"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/cache_policies.dfy",
+        "verification/phase35_regression_test.go"
+      ],
+      "differential_test": "TestPhase35"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

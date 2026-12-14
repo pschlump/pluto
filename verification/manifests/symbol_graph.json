@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "package": "symbol_graph",
+  "phase": 21,
+  "status": "verified_phase21",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"symbol_graph/symbol_graph.go","sha256":"32eeed9d8da36469515ce7751d16d11952d5a01f64ca62757ce9bffd9fcfa4cd"},
+    {"path":"symbol_graph/symbol_digraph.go","sha256":"b3795e13aeb8b4f9012ec9d8f19d69118dd14dc9f4cceab35d3434192ced3ec0"}
+  ],
+  "covered_symbols": ["NewSymbolGraph","NewSymbolDigraph","firstPass","secondPass","SymbolGraph.Index","SymbolGraph.Name","SymbolDigraph.Index","SymbolDigraph.Name"],
+  "properties": ["first_appearance_ids_form_a_frozen_bijection","blank_lines_create_no_vertices","field_zero_connects_to_every_later_field","directed_and_undirected_edges_retain_multiplicity"],
+  "routes": [
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_three_name_bijective_lookup_memory_proof","proof_files":["verification/gobra/symbol_graph/symbol_graph.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_real_source_bijection_and_edge_construction_regressions","proof_files":["verification/phase21_regression_test.go"]}
+  ],
+  "assumptions": ["The bounded Gobra route models three distinct names; arbitrary-size first-appearance construction and delimiter behavior are checked by the production and Phase 21 Go tests."],
+  "escape_hatches": []
+}

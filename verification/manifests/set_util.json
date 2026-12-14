@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "set_util",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "set_util/set_util.go",
+      "sha256": "a55d96ff938734ebb3143d71484696f2b5cb84a0adc40f4e6192f2f6b8fffa46"
+    }
+  ],
+  "covered_symbols": [
+    "Cartesian",
+    "PowerSet"
+  ],
+  "properties": [
+    "Cartesian_empty_args_yields_one_empty_tuple_and_any_empty_input_yields_zero_tuples",
+    "Cartesian_yields_ProductLens_tuples_in_strict_lexicographic_odometer_order_with_unique_ranks",
+    "Cartesian_early_stop_yields_exact_prefix",
+    "PowerSet_yields_Pow2_n_subsets_in_exact_LSB_first_binary_inclusion_order_with_distinct_masks",
+    "PowerSet_early_stop_yields_exact_prefix",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/set_util.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10SetUtilDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/set_util_int/set_util_int.go"
+      ],
+      "translation_status": "All functions of set_util and set_util_int translate complete (zero partial warnings).",
+      "bounds": "4/4 wrapper specs hold on bounded inputs (length <= 4) with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (12 properties: 7 no_panic, 1 no_hang, 4 postcondition; 9/12 exhausted; 36/62 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Fresh-slice isolation across yielded tuples/subsets is inherent to Dafny's immutable seq values and pinned on Go's mutable slices in verification/phase10_regressions_test.go.",
+    "Stateless value-slice iterators with no linked pointers; no Gobra proof is needed."
+  ],
+  "escape_hatches": []
+}

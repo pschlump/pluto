@@ -1,0 +1,28 @@
+package dfa
+
+requires len(trans) == 4 && len(acceptTable) == 2 && len(input) == 1
+requires acc(&trans[0]) && acc(&trans[1]) && acc(&trans[2]) && acc(&trans[3])
+requires acc(&acceptTable[0]) && acc(&acceptTable[1]) && acc(&input[0])
+requires 0 <= start && start < 2 && 0 <= input[0] && input[0] < 2
+requires -1 <= trans[0] && trans[0] < 2 && -1 <= trans[1] && trans[1] < 2
+requires -1 <= trans[2] && trans[2] < 2 && -1 <= trans[3] && trans[3] < 2
+ensures acc(&trans[0]) && acc(&trans[1]) && acc(&trans[2]) && acc(&trans[3])
+ensures acc(&acceptTable[0]) && acc(&acceptTable[1]) && acc(&input[0])
+ensures -1 <= state && state < 2
+ensures state < 0 ==> accept == -1
+ensures state == 0 ==> accept == acceptTable[0]
+ensures state == 1 ==> accept == acceptTable[1]
+decreases
+func Step(trans []int, acceptTable []int, start int, input []int) (state int, accept int) {
+	class := input[0]
+	index := start*2 + class
+	state = trans[index]
+	if state == 0 {
+		accept = acceptTable[0]
+	} else if state == 1 {
+		accept = acceptTable[1]
+	} else {
+		accept = -1
+	}
+	return state, accept
+}

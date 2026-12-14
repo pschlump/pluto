@@ -1,0 +1,19 @@
+package minhash
+
+requires forall i int :: {&values[i]} 0 <= i && i < len(values) ==> acc(&values[i], 1/2)
+ensures forall i int :: {&values[i]} 0 <= i && i < len(values) ==> acc(&values[i], 1/2)
+ensures len(result) == len(values)
+ensures forall i int :: {&result[i]} 0 <= i && i < len(result) ==> acc(&result[i], 1)
+ensures forall i int :: {result[i]} 0 <= i && i < len(result) ==> result[i] == values[i]
+func Freeze(values []uint64) (result []uint64) {
+	result = make([]uint64, len(values))
+	invariant 0 <= index && index <= len(values)
+	invariant forall i int :: {&values[i]} 0 <= i && i < len(values) ==> acc(&values[i], 1/2)
+	invariant len(result) == len(values)
+	invariant forall i int :: {&result[i]} 0 <= i && i < len(result) ==> acc(&result[i], 1)
+	invariant forall i int :: {result[i]} 0 <= i && i < index ==> result[i] == values[i]
+	for index := 0; index < len(values); index++ {
+		result[index] = values[index]
+	}
+	return result
+}

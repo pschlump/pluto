@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "package": "tree_set_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "tree_set_ts/algebra.go",
+      "sha256": "8ecb43850d511b4885a5252eaa95851e8c0004676edc611ea5de44b06de3e018"
+    },
+    {
+      "path": "tree_set_ts/json.go",
+      "sha256": "4769c0f5defd9de3af305fbf66fac01d39d7048749a8e3ecf210f2efc982d50e"
+    },
+    {
+      "path": "tree_set_ts/range_navigation.go",
+      "sha256": "edb26eb2a71b21e0f04089d082f2950952a16c8c7d7cfbba3ab9c8123fa14b3f"
+    },
+    {
+      "path": "tree_set_ts/tree_set.go",
+      "sha256": "b8825626e81e5a0b60ba605754e65a83f6fd4c278727a0dcfd9ee5a627ccdd7c"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Backward",
+    "Ceil",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFunc",
+    "DeleteSlice",
+    "DifferenceOf",
+    "Equal",
+    "FindMax",
+    "FindMin",
+    "Floor",
+    "FromSlice",
+    "FromSliceFunc",
+    "Higher",
+    "Index",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "Intersect",
+    "IntersectionOf",
+    "IsDisjointWith",
+    "IsEmpty",
+    "IsProperSubsetOf",
+    "IsProperSupersetOf",
+    "IsSubsetOf",
+    "IsSupersetOf",
+    "Len",
+    "Length",
+    "Lock",
+    "Lower",
+    "MarshalJSON",
+    "Minus",
+    "NewTreeSet",
+    "NewTreeSetFunc",
+    "NlContains",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlRemove",
+    "NlSearch",
+    "NlUpsert",
+    "Range",
+    "RangeOf",
+    "Remove",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "SymmetricDifference",
+    "SymmetricDifferenceOf",
+    "TreeSet",
+    "Truncate",
+    "Union",
+    "UnionOf",
+    "Unlock",
+    "UnmarshalJSON",
+    "Upsert",
+    "WalkInOrder",
+    "WalkPostOrder",
+    "WalkPreOrder"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

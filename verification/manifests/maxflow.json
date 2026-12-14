@@ -1,0 +1,16 @@
+{
+  "schema_version": 1, "package": "maxflow", "phase": 24, "status": "verified_phase24", "updated": "2026-12-13",
+  "source_files": [
+    {"path":"maxflow/ford_fulkerson.go","sha256":"dfae5f337615c899db5fd4c4739050e6f9d7216eb1676382357b39999de1a0dd"},
+    {"path":"maxflow/flow_network.go","sha256":"85a3e867b57f3159864ae5c17fd639db39da4ec40ee00d42846d584abdb0ac74"}
+  ],
+  "covered_symbols": ["NewFlowNetwork","NewFordFulkerson"],
+  "properties": ["capacity_feasibility", "flow_conservation", "max_flow_min_cut_value"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exhaustive_source_sink_minimum_cut","proof_files":["verification/dafny/optimization.dfy","verification/dafny/phase24_driver.dfy"],"differential_test":"verification/dafny/phase24_diff_test.go#TestPhase24MaxFlowDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_residual_flow_conservation","proof_files":["verification/gobra/maxflow/maxflow.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"residual_certificates_and_mutations","proof_files":["verification/phase24_regression_test.go","verification/phase24_mutations.py"]}
+  ],
+  "assumptions": ["Finite nonnegative integer differential capacities", "Source and sink are distinct"],
+  "escape_hatches": []
+}

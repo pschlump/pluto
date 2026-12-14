@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "package": "union_find_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "union_find_ts/json.go",
+      "sha256": "0f6fa911e0142431dbb86f6efb11cebd96025de594e5fd8171425da50cd83545"
+    },
+    {
+      "path": "union_find_ts/union_find.go",
+      "sha256": "1c5eb6bf761602a378a9e1b330f03424dd6ddf7bc05f035d51fd32f182e710e8"
+    }
+  ],
+  "covered_symbols": [
+    "Connected",
+    "Count",
+    "Find",
+    "Len",
+    "MarshalJSON",
+    "NewUnionFind",
+    "Union",
+    "UnionFind",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

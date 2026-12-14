@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "package": "digraph_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "digraph_ts/bfs.go",
+      "sha256": "a73370a295fd27bb1b09e0d2ec74b9728158d70d15a92aeb28c0ce681405b145"
+    },
+    {
+      "path": "digraph_ts/closure.go",
+      "sha256": "572313e7ca4eee5ab4c82b28e7c42ff6fafea047e47b48cd23d4fb0db5927349"
+    },
+    {
+      "path": "digraph_ts/cycle.go",
+      "sha256": "cd88699cfae9394a9e9feeafe455fcb82e6e113e18daec5cda18d4da86f0a7aa"
+    },
+    {
+      "path": "digraph_ts/dfs.go",
+      "sha256": "c49ce9c70d89b76d661bba405c237432f209b2298db84c9542cfbedc6ff5db3e"
+    },
+    {
+      "path": "digraph_ts/digraph.go",
+      "sha256": "275ecb71e6711e433db42ac41ccb2cec99dee83c9f4451874c3eda2e3cc603d9"
+    },
+    {
+      "path": "digraph_ts/eulerian.go",
+      "sha256": "f04b2ce19c9ab85d9d301fd193a9daf2d3468f77d92e19628774f3739f1e38fa"
+    },
+    {
+      "path": "digraph_ts/gabow_scc.go",
+      "sha256": "d3263701264c8e5c75dacaa291f047a8ea5850d3df323650404ca891635fcbfc"
+    },
+    {
+      "path": "digraph_ts/json.go",
+      "sha256": "4d735b2fe1f18d4e198eb090e9242ed9d520184b9c24b778995cf955b7306730"
+    },
+    {
+      "path": "digraph_ts/order.go",
+      "sha256": "20cfcff4ceaf4db0d3211330ac76dd4eb6e3eeb31ceb30e406ba0a2a026d8ab1"
+    },
+    {
+      "path": "digraph_ts/scc.go",
+      "sha256": "39b67613a90e279db057fe6af3360069766703912d8e09914dc91784539aa509"
+    },
+    {
+      "path": "digraph_ts/tarjan_scc.go",
+      "sha256": "68b186f82317347315a64932dfb0e3feb50616973a270377e904b01169bd0b15"
+    },
+    {
+      "path": "digraph_ts/topological.go",
+      "sha256": "d1fb95f0872718a2bd8cc2fdc0b57d9d73e98fa5b20da87fd67fbdcfd9acc0a3"
+    }
+  ],
+  "covered_symbols": [
+    "AddEdge",
+    "Adj",
+    "BFSDirectedPaths",
+    "Count",
+    "Cycle",
+    "DFSDirectedPaths",
+    "DepthFirstOrder",
+    "Digraph",
+    "DirectedCycle",
+    "DirectedDFS",
+    "DirectedEulerianCycle",
+    "DirectedEulerianPath",
+    "DistTo",
+    "E",
+    "GabowSCC",
+    "HasCycle",
+    "HasEdge",
+    "HasEulerianCycle",
+    "HasEulerianPath",
+    "HasOrder",
+    "HasPathTo",
+    "ID",
+    "InDegree",
+    "KosarajuSCC",
+    "Len",
+    "Marked",
+    "MarshalJSON",
+    "NewBFSDirectedPaths",
+    "NewDFSDirectedPaths",
+    "NewDepthFirstOrder",
+    "NewDigraph",
+    "NewDirectedCycle",
+    "NewDirectedDFS",
+    "NewDirectedEulerianCycle",
+    "NewDirectedEulerianPath",
+    "NewGabowSCC",
+    "NewKosarajuSCC",
+    "NewTarjanSCC",
+    "NewTopological",
+    "NewTransitiveClosure",
+    "Order",
+    "OutDegree",
+    "Path",
+    "PathTo",
+    "Post",
+    "Pre",
+    "Reachable",
+    "Reverse",
+    "ReversePost",
+    "StronglyConnected",
+    "TarjanSCC",
+    "Topological",
+    "TransitiveClosure",
+    "UnmarshalJSON",
+    "V"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

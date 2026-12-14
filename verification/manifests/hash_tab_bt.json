@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab_bt",
+  "phase": 9,
+  "status": "verified_phase9",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "hash_tab_bt/capabilities.go",
+      "sha256": "c08ef9b59d731436ce792079dfa21f45a5a9be37e87b87298e23b2e41973baca"
+    },
+    {
+      "path": "hash_tab_bt/hash_tab_bt.go",
+      "sha256": "3ed91129130f21b60a8d53a2162d4fe8d437752f74c557e71589f2bc20ece01d"
+    },
+    {
+      "path": "hash_tab_bt/iter.go",
+      "sha256": "491c2a06dfffc3968f27ac3dc06ef194c3b8ece02895f4777c169e5e6e2fed4e"
+    },
+    {
+      "path": "hash_tab_bt/json.go",
+      "sha256": "6b993d3058eea1d85a3c79f3794178304d5669e2ad8272d7fb9571f818f94a33"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashTab",
+    "NewHashTabFunc",
+    "Insert",
+    "Search",
+    "Delete",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate",
+    "Contains",
+    "Slice",
+    "ContainsSlice",
+    "ContainsAny",
+    "Equal",
+    "Clone",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "Walk",
+    "All",
+    "Values"
+  ],
+  "properties": [
+    "finite_set_and_representative_refinement_under_strict_weak_order_cmp_and_hash_agreement",
+    "every_bucket_BST_maintains_strictly_ascending_InOrder_sequence_under_cmp",
+    "TreeInsert_replaces_in_place_on_cmp_zero_or_inserts_preserving_BST_order",
+    "TreeSearch_matches_store_Find_via_BST_descent",
+    "TreeDelete_handles_leaf_one_child_and_two_children_inorder_successor_promotion_preserving_BST_order",
+    "Clone_rebuilds_bucket_BSTs_preserving_exact_ascending_InOrder_sequences_independently",
+    "Truncate_Equal_InsertSlice_InsertIter_DeleteSlice_and_DeleteFunc_satisfy_store_laws",
+    "Walk_All_and_Values_visit_bucket_order_ascending_per_cmp_within_each_bucket",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_tab_bt.dfy",
+        "verification/dafny/phase9_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase9_diff_test.go#TestPhase9HashTabBtDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hash_tab_bt_int/hash_tab_bt_int.go"
+      ],
+      "translation_status": "HashTab[int].DeleteFunc and binary_tree.BinaryTree[int].Insert are partial (nil comparison on function/node value is havoc); all other reached methods and all wrapper functions translate complete.",
+      "bounds": "9/9 wrapper specs hold (including SingleBucketSortedWalk and DeleteSingleBucketSorted) with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (38 properties: 21 no_panic, 8 no_hang, 9 postcondition; 22/38 exhausted; 63/71 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied cmp must be a strict weak ordering and hash must agree with cmp == 0; NewHashTab uses cmp.Ordered comparison and stdlib hash/maphash, whose hash values are not modelled.",
+    "Bucket BSTs are modelled as algebraic trees in hash_tab_bt.dfy; heap pointer ownership of pluto/binary_tree nodes is deferred to Phase 14 (verify/phase-14-bst-and-splay), so no Gobra proof was written for hash_tab_bt in Phase 9.",
+    "Nil tables, zero-value tables, and constructor/Insert panics are pinned by verification/phase9_regressions_test.go.",
+    "String, StringFunc, Dump, and JSON marshaling/unmarshaling (hash_tab_bt/json.go) are SHA-256 pinned but outside the formal proof models.",
+    "No complexity or tree-balance claims are proved."
+  ],
+  "escape_hatches": []
+}

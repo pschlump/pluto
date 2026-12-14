@@ -88,3 +88,11 @@ link:../dijkstra_ts/[`dijkstra_ts`] graphs: the constructor snapshots
 the adjacency under the graph's lock and then computes lock-free on the
 snapshot.  `Lock`/`Unlock` here are no-ops kept for API compatibility
 with the twin.
+
+== Formal verification
+
+Phase 23 pins `floyd_warshall/floyd_warshall.go` by SHA-256. Dafny differential
+tests compare all-pairs distances on nonnegative and signed DAG inputs. Real-Go
+regressions check path reconstruction, whole-graph negative-cycle certificates,
+and non-finite-weight rejection; Gobra covers intermediate relaxation. See
+`verification/results/phase23-report.md`.

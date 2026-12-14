@@ -110,3 +110,16 @@ needed.
   brute-force oracle on tie-dense hulls (rectangles, regular polygons).
   This is a robustness difference; no saved Java counterexample has yet
   established an upstream farthest-pair correctness defect.
+
+== Formal verification (Phase 26)
+
+`verification/dafny/numerical_geometry.dfy` proves exact integer orientation and
+exhaustive closest/farthest-pair certificates. Its executable driver is compared
+with production geometry by `verification/dafny/phase26_diff_test.go`.
+`verification/phase26_regression_test.go` pins counterclockwise corner-only hulls,
+including the collinear case. `phase26_mutations.py` covers base guards, collinear
+removal, strip pruning, and distance updates.
+
+Phase 27 adds `verification/dafny/ieee754.dfy` for NaN orientation and rounding
+bounds, with real-Go NaN-rejection and nonfinite predicate witnesses in
+`verification/phase27_regression_test.go`.

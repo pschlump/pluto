@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"gzip","phase":30,"status":"verified_phase30","updated":"2026-12-13",
+  "source_files":[{"path":"gzip/gzip.go","sha256":"c2050b036949026a70ba246cfc879033b3cff6ec222f1a4dc689b464970ffa0a"},{"path":"gzip/stream.go","sha256":"1907778e3fa14f6f6b2e9f1a7b35b1f7b960ec1e9716795e924699bb6a1d32e7"}],
+  "covered_symbols":["Compress","Expand","NewReader","NewWriter","expandMember","skipZeroString"],
+  "properties":["member_concatenation","optional_header_fields_and_fhcrc","crc32_and_isize_trailers","hostile_truncation_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"member_concatenation_and_deflate_delegation_model","proof_files":["verification/dafny/framing.dfy"]},
+    {"tool":"gobra","tool_version":"v26.09","solver":"z3 4.16.0","claim_type":"bounded_header_field_and_trailer_safety","proof_files":["verification/gobra/gzip/gzip.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"stdlib_differential_round_trips_streaming_and_hostile_inputs","proof_files":["verification/phase30_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_across_deflate_gzip_zlib","proof_files":["verification/phase30_mutations.py"]}
+  ],"assumptions":["The model treats each raw DEFLATE payload abstractly and composes it with the separately verified bit/code model."],"escape_hatches":[]
+}

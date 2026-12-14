@@ -1,0 +1,137 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package multiset_gobra
+
+const MaxInt int = 9223372036854775807
+
+type Multi struct {
+	value int
+	count int
+	total int
+	size  int
+}
+
+pred (m *Multi) Mem() {
+	acc(&m.value) && acc(&m.count) && acc(&m.total) && acc(&m.size) &&
+	((m.size == 0 && m.count == 0 && m.total == 0) ||
+	 (m.size == 1 && m.count > 0 && m.total == m.count))
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func valueOf(m *Multi) int { return unfolding m.Mem() in m.value }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func countOf(m *Multi) int { return unfolding m.Mem() in m.count }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func totalOf(m *Multi) int { return unfolding m.Mem() in m.total }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func sizeOf(m *Multi) int { return unfolding m.Mem() in m.size }
+
+ensures ok == (right >= 0 && (right == 0 || left <= MaxInt-right))
+ensures ok ==> sum == left+right
+ensures !ok ==> sum == left
+decreases
+func CheckedAddition(left int, right int) (sum int, ok bool) {
+	if right < 0 || (right > 0 && left > MaxInt-right) {
+		return left, false
+	}
+	return left + right, true
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures ok == (occurrences >= 0 && (occurrences == 0 || old(totalOf(m)) <= MaxInt-occurrences))
+ensures !ok ==> valueOf(m) == old(valueOf(m)) && countOf(m) == old(countOf(m)) && totalOf(m) == old(totalOf(m)) && sizeOf(m) == old(sizeOf(m))
+ensures ok && occurrences > 0 ==> sizeOf(m) == 1 && valueOf(m) == value && countOf(m) == old(countOf(m))+occurrences && totalOf(m) == old(totalOf(m))+occurrences
+ensures ok && occurrences == 0 ==> valueOf(m) == old(valueOf(m)) && countOf(m) == old(countOf(m)) && totalOf(m) == old(totalOf(m)) && sizeOf(m) == old(sizeOf(m))
+decreases
+func (m *Multi) Add(value int, occurrences int) (ok bool) {
+	unfold m.Mem()
+	sum, ok := CheckedAddition(m.total, occurrences)
+	if !ok {
+		fold m.Mem()
+		return false
+	}
+	if occurrences > 0 {
+		m.value = value
+		m.count = m.count + occurrences
+		m.total = sum
+		m.size = 1
+	}
+	fold m.Mem()
+	return true
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures ok == (count >= 0 && (count <= old(countOf(m)) || old(totalOf(m)) <= MaxInt-(count-old(countOf(m)))))
+ensures !ok ==> valueOf(m) == old(valueOf(m)) && countOf(m) == old(countOf(m)) && totalOf(m) == old(totalOf(m)) && sizeOf(m) == old(sizeOf(m))
+ensures ok && count == 0 ==> sizeOf(m) == 0 && countOf(m) == 0 && totalOf(m) == 0
+ensures ok && count > 0 ==> sizeOf(m) == 1 && valueOf(m) == value && countOf(m) == count && totalOf(m) == count
+decreases
+func (m *Multi) SetCount(value int, count int) (ok bool) {
+	unfold m.Mem()
+	if count < 0 || (count > m.count && m.total > MaxInt-(count-m.count)) {
+		fold m.Mem()
+		return false
+	}
+	if count == 0 {
+		m.count = 0
+		m.total = 0
+		m.size = 0
+	} else {
+		m.value = value
+		m.count = count
+		m.total = count
+		m.size = 1
+	}
+	fold m.Mem()
+	return true
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures ok == (occurrences >= 0)
+ensures !ok ==> valueOf(m) == old(valueOf(m)) && countOf(m) == old(countOf(m)) && totalOf(m) == old(totalOf(m)) && sizeOf(m) == old(sizeOf(m))
+ensures ok && old(sizeOf(m)) == 1 && occurrences >= old(countOf(m)) ==> sizeOf(m) == 0 && countOf(m) == 0 && totalOf(m) == 0
+ensures ok && old(sizeOf(m)) == 1 && occurrences < old(countOf(m)) ==> sizeOf(m) == 1 && countOf(m) == old(countOf(m))-occurrences && totalOf(m) == old(totalOf(m))-occurrences
+decreases
+func (m *Multi) Remove(occurrences int) (ok bool) {
+	unfold m.Mem()
+	if occurrences < 0 {
+		fold m.Mem()
+		return false
+	}
+	if m.size == 1 && occurrences >= m.count {
+		m.count = 0
+		m.total = 0
+		m.size = 0
+	} else if m.size == 1 {
+		m.count = m.count - occurrences
+		m.total = m.total - occurrences
+	}
+	fold m.Mem()
+	return true
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem() && sizeOf(m) == 0 && countOf(m) == 0 && totalOf(m) == 0
+decreases
+func (m *Multi) Clear() {
+	unfold m.Mem()
+	m.count = 0
+	m.total = 0
+	m.size = 0
+	fold m.Mem()
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "package": "binary_tree",
+  "phase": 14,
+  "status": "verified_phase14",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "binary_tree/binary_tree.go", "sha256": "e0161cd03233e6fbb93609524857b5fa36d57100ea32677e9b29e2aa0c8739b0"},
+    {"path": "binary_tree/apply.go", "sha256": "badc580e0026f3c141e56c92ce722b779b4dcdd4dab9c221ec5abab56bb5daa0"},
+    {"path": "binary_tree/capabilities.go", "sha256": "4f746e6c3f5bca7ea3e9f59ed54e4009ccf8cc7864aa3485570d2bee254c8c4b"},
+    {"path": "binary_tree/iter.go", "sha256": "f7d818f8182dde72e3e5045b1ae7df4a3051d395b029abf5554218dda05c37a2"},
+    {"path": "binary_tree/json.go", "sha256": "9a657250a2f4e3d0d9f9e35a28b3d92bda5a5f4ddb2377276d7aee1be93cd10a"}
+  ],
+  "covered_symbols": [
+    "NewBinaryTree", "NewBinaryTreeFunc", "Compare", "Insert", "Delete", "DeleteMatch",
+    "Search", "Contains", "Len", "Length", "IsEmpty", "Truncate", "FindMin", "FindMax",
+    "DeleteAtHead", "DeleteAtTail", "Depth", "Index", "Reverse", "Slice", "Clone",
+    "Equal", "WalkInOrder", "WalkPreOrder", "WalkPostOrder", "WalkFunc", "All", "Backward",
+    "InsertSlice", "InsertIter", "DeleteSlice", "DeleteFunc", "ContainsSlice", "ContainsAny",
+    "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "root_and_child_nodes_are_owned_and_ordered_by_the_comparator",
+    "Insert_preserves_the_node_set_and_exact_length_on_add_and_duplicate",
+    "DeleteMin_returns_the_inorder_minimum_and_preserves_the_suffix_and_order",
+    "full_production_delete_child_shapes_preserve_the_inorder_sequence"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_three_node_non_generic_int_tree_ownership_proof_plus_differential_test",
+      "proof_files": ["verification/gobra/binary_tree/binary_tree.gobra"],
+      "differential_test": "verification/gobra/binary_tree/diff_test.go#TestGobraBinaryTreeDifferential",
+      "scope": "Proves root/child ownership, strict order, bounded insertion and exact DeleteMin inorder-suffix behavior. Full unbounded deletion and batch operations are covered by production and Phase 14 differential tests rather than a recursive all-depth proof."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; the Gobra model is bounded to a root with two leaf children.",
+    "Full production Insert/Delete, iterators, clone/equality, JSON, and nil/zero-value behavior are pinned by production tests, the bounded differential model, and phase14_regressions_test.go, but are not all modeled in Gobra.",
+    "No average-case or worst-case complexity claim is proved."
+  ],
+  "escape_hatches": []
+}

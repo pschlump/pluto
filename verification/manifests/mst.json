@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "package": "mst",
+  "phase": 23,
+  "status": "verified_phase23",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"mst/mst.go","sha256":"b6e1856b83151f1e2029a1ef4e2b865cb9f9c57a1f3e2815f869bc2566c62581"},
+    {"path":"mst/lazy_prim.go","sha256":"b3a8c355a7b79b599fdbf8b74e55e9a92bdc0132838201ab6406e8e4d39e8ef0"},
+    {"path":"mst/prim.go","sha256":"ebbe4d3067be8c91350684a005bd65435e513855bbe4753c7c69f7f562f19cb7"},
+    {"path":"mst/kruskal.go","sha256":"58eda46f5a2392c5d3dfeba64280506ab2ca9c667693f0eecb41248ea6f498bd"},
+    {"path":"mst/boruvka.go","sha256":"eac26c8c2d04e1e4c0117b44dc4bf8934eccb84d42da9b9fca83e3d5f7a5773f"}
+  ],
+  "covered_symbols": ["NewLazyPrimMST","NewPrimMST","NewKruskalMST","NewBoruvkaMST"],
+  "properties": ["all_algorithms_match_exhaustive_minimum_spanning_tree_weight","disconnected_results_are_minimum_spanning_forests","returned_edges_are_acyclic_and_have_certified_total_weight","self_loops_and_parallel_edges_follow_tree_semantics"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exhaustive_spanning_tree_minimum_upper_bound_and_optimality","proof_files":["verification/dafny/weighted_graphs.dfy","verification/dafny/phase23_driver.dfy"],"differential_test":"verification/dafny/phase23_diff_test.go#TestPhase23MinimumSpanningTreeDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_crossing_edge_and_union_memory_proof","proof_files":["verification/gobra/mst/mst.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"exhaustive_spanning_forest_and_certificate_regressions","proof_files":["verification/phase23_regression_test.go"]}
+  ],
+  "assumptions": ["Differential MST cases are connected; disconnected forest behavior is checked by an independent exhaustive Go oracle.","A spanning-tree mask has n-1 edges and connects every vertex, excluding negative cycles and self-loops."],
+  "escape_hatches": []
+}

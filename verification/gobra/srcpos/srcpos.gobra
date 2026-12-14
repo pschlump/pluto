@@ -1,0 +1,46 @@
+package srcpos
+
+type Pos struct {
+	line   int
+	col    int
+	offset int
+}
+
+requires acc(text)
+requires p.line > 0 && p.col > 0 && p.offset >= 0
+ensures acc(text)
+ensures res.offset == old(p.offset) + len(text)
+ensures res.line >= old(p.line)
+decreases
+func (p Pos) Advance(text []byte) (res Pos) {
+	initialOffset := p.offset
+	initialLine := p.line
+	i := 0
+	invariant acc(text)
+	invariant 0 <= i && i <= len(text)
+	invariant p.offset == initialOffset + i
+	invariant p.line >= initialLine
+	invariant p.line > 0 && p.col > 0
+	decreases len(text) - i
+	for i < len(text) {
+		p.offset++
+		if text[i] == 10 {
+			p.line++
+			p.col = 1
+		} else {
+			p.col++
+		}
+		i++
+	}
+	return p
+}
+
+requires acc(text)
+requires p.line > 0 && p.col > 0 && p.offset >= 0
+requires 0 <= off && off <= len(text)
+ensures acc(text)
+ensures res.offset == old(p.offset) + off
+decreases
+func (p Pos) Within(text []byte, off int) (res Pos) {
+	return p.Advance(text[:off])
+}

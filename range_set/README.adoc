@@ -24,3 +24,46 @@ count is logarithmic; the splice itself is a memmove of the slice tail.
 
 `range_set_ts` wraps the same contract with an RWMutex, atomic writes, snapshot
 iterators/derived values, and opposite-way equality without nested locks.
+
+== Formal Verification
+
+`range_set` is formally verified in Phase 7
+(link:../verification/manifests/range_set.json[`verification/manifests/range_set.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/range_set.dfy[`verification/dafny/range_set.dfy`]
+  (2,558/2,558 verified; slowest single verification condition 6.9s) proves that the
+  stored form — valid, non-empty ranges whose upper cut is strictly before the next
+  lower cut — survives `Add` and `Remove`; that the two binary searches of
+  `connectedWindow` return exactly the stored ranges connected to the operand; that
+  `Add` replaces them by their hull with the operand and `Remove` by each one's exact
+  left and right fragments, the point sets being the union and the difference; that
+  `RangeContaining` finds the unique stored range holding a point; and that `Encloses`
+  holds exactly when the operand is empty or some stored range encloses it.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestRangeSetDifferentialAgainstDafny`]
+  drives both through the same randomized traces of `Add`, `Remove`, `Contains`,
+  `RangeContaining` and `Encloses` — 14 traces of 80 steps, then every point of −6..10 —
+  and compares every answer, including the exact fragments `Remove` leaves and the
+  ranges the set stores, in order.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/range_set_int/range_set_int.go[`verification/go2lean/range_set_int/`]
+  checks seven properties directly on `RangeSet[int]` — `AddContains`,
+  `RemoveSubtracts`, `AddUnions`, `RangeContainingHolds`, `EnclosesAdded`, `LenAfterTwo`
+  and `StoredAscending` — against integer arithmetic on the endpoints: **7/7 hold with
+  no counterexample** — each on 2,000 random trials, 2 of the 17 properties (the specs,
+  and no-panic and no-hang for every function) on every input of a small domain, and 22
+  of 30 mutants of the wrapper functions (go2lean's mutation pass mutates the wrapper,
+  not Pluto's code) failing their spec. This is search evidence, not a proof.
+* *Scope & assumptions:*
+  is modelled WITHOUT a discrete domain — the configuration of `NewRangeSetFunc`:
+  `canonical()` is the identity and adjacency is exactly `ranges.IsConnected`;
+  successor-adjacent coalescing under a domain is not modelled.  `SubRangeSet`,
+  `Complement`, `Span`, `Equal`, `Clone`, `Clear`, `All` and the `iter.Seq` plumbing are
+  SHA-256 pinned in the manifest but outside the proof.  `NewRangeSetFunc(nil)`, and
+  `Add` or `Remove` on a zero-value set, panic by contract.  The O(log r) comparisons
+  and the O(r) shifts are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_tab_ts/capabilities.go",
+      "sha256": "d0f5c52e5169bd178ea3b9cf490807bf879ffc9af87de2466bc20c69a0317ade"
+    },
+    {
+      "path": "hash_tab_ts/hash_tab.go",
+      "sha256": "f2f429eeae2eaf0d99cb0e8ae56dc71d2f05334671d30b7734d3bf1fa20dc95b"
+    },
+    {
+      "path": "hash_tab_ts/iter.go",
+      "sha256": "912619dd86c323133b8674414ed0fd7397549ea3d160e97a490c854338dc3a4b"
+    },
+    {
+      "path": "hash_tab_ts/json.go",
+      "sha256": "899d86334061d92088f2ad19db2a956f907f8c9f55ae597f3cc277985bacb8d1"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "HashTab",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "package": "splay_tree",
+  "phase": 14,
+  "status": "verified_phase14",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "splay_tree/splay_tree.go", "sha256": "1113dc6d22250136534c8952fbade87d2e0f64886e20cf68cb1ac5949a4db036"},
+    {"path": "splay_tree/capabilities.go", "sha256": "c1d7c20a1696e61f3f4d9c469b617b34e112fe881783e187f9151e958721679f"},
+    {"path": "splay_tree/iter.go", "sha256": "c78e67f559010efe64c8e1446baf169418e06827a8cc91e3d1ba07e2327df352"},
+    {"path": "splay_tree/json.go", "sha256": "dada5081f12408279856774d486d19551fa1567fa12fb75ef57b7896066f428d"}
+  ],
+  "covered_symbols": [
+    "NewSplayTree", "NewSplayTreeFunc", "Compare", "splay", "Insert", "Delete", "Search",
+    "Contains", "Len", "Length", "IsEmpty", "Truncate", "FindMin", "FindMax", "DeleteAtHead",
+    "DeleteAtTail", "Depth", "Slice", "Clone", "Equal", "All", "Backward", "InsertSlice",
+    "InsertIter", "DeleteSlice", "DeleteFunc", "ContainsSlice", "ContainsAny", "MarshalJSON",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "tree_nodes_remain_owned_and_ordered_across_core_splay_rotations",
+    "left_and_right_rotations_preserve_the_exact_inorder_sequence_and_length",
+    "top_down_splay_Insert_Search_Delete_and_extreme_deletion_preserve_inorder_and_shape_in_differential_tests"
+  ],
+  "routes": [
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_two_node_non_generic_int_rotation_ownership_proof_plus_full_shape_differential_test",
+      "proof_files": ["verification/gobra/splay_tree/splay_tree.gobra"],
+      "differential_test": "verification/gobra/splay_tree/diff_test.go#TestGobraSplayTreeDifferential",
+      "scope": "Proves exact inorder preservation and ownership for the core left/right rotations on a bounded two-node specialization. The Go differential suite erases the complete top-down splay algorithm and compares full shape and inorder after every operation."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; Gobra proves bounded rotations rather than the complete top-down splay loop.",
+    "Full Insert/Search/Delete, extreme operations, iterators, clone/equality, JSON, and nil/zero-value behavior are covered by production tests, full-shape differential tests, and phase14_regressions_test.go.",
+    "No amortized-complexity or concurrency claim is proved."
+  ],
+  "escape_hatches": []
+}

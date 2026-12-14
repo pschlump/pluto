@@ -15,3 +15,36 @@ Checked operations return `(result, true)` on success and `(zero, false)` on
 overflow. Negative powers panic as programmer errors. Factorial and Binomial
 return false when their uint64 result cannot represent the answer. Mean rounds
 toward negative infinity. No mutable state or `_ts` twin is involved.
+
+== Formal Verification
+
+`math_util` is formally verified in Phase 8
+(link:../verification/manifests/math_util.json[`verification/manifests/math_util.json`],
+link:../verification/results/phase8-report.md[`verification/results/phase8-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/math_util.dfy[`verification/dafny/math_util.dfy`] (799/799
+  verified; slowest single verification condition 0.2s) takes an integer type as a width and a
+  signedness, so one proof covers every Go integer type. It proves that `CheckedAdd`,
+  `CheckedSubtract`, `CheckedMultiply` and `CheckedConvert` return the mathematical result and
+  `true` exactly when it is a value of the target type — which includes Go's own overflow
+  tests: the bound comparisons, the division of the wrapped product, and the range comparisons
+  for a conversion between every pair of types; that the saturating forms return the result or
+  the nearest bound; that `Modulo` is the Euclidean remainder, with a zero divisor and a
+  negative divisor of a signed type as its two errors; and that `GCD` is the greatest common
+  divisor of the magnitudes — a common divisor no smaller than any other — reporting overflow
+  exactly when it is not a value of the type.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase8_diff_test.go[`TestMathUtilCheckedAndSaturatingAgainstDafny`
+  and `TestMathUtilConvertAgainstDafny`] compare the model with Go on every pair of the twelve
+  boundary values of each of the eight fixed-width integer types (and 120 random pairs) for
+  the eight operations, and on all 64 conversions between those types.
+
+* *Scope & assumptions:*
+  `IsPowerOfTwo` and `Mean` (bitwise operators and a shift on native integers), `CheckedPow`,
+  `SaturatingPow`, `Factorial`, `Binomial`, the rounding modes of `Divide`, `Log2`, `Log10`
+  and `Sqrt`, and `IsPrime` with its Montgomery arithmetic are *not* modelled. There is no
+  go2lean route: every bound of the checked functions comes from `unsafe.Sizeof`, which
+  go2lean v0.1.3 treats as an arbitrary value. Rerun via `make -C verification dafny dafny-diff`.

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "package": "multimap",
+  "phase": 12,
+  "status": "verified_phase12",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "multimap/core.go", "sha256": "1bc6c7f2f76c70eb7d3596a53a24430426d8c35b9399fd384f8f4d32f968868d"},
+    {"path": "multimap/table.go", "sha256": "23dd21cfbd623b95e3374ae9b99e0c6f48b78c30a8c639506b5274678ee2ca04"},
+    {"path": "multimap/list.go", "sha256": "418ea2ad9b62fd6f48523e27f116b3930595f8de8df43a35a5ac00929365cfb5"},
+    {"path": "multimap/set.go", "sha256": "8094d5ad43468bfcb12cd1f6f330dd79247d8235fcc3c835aeffb1307bc9eeff"},
+    {"path": "multimap/sorted.go", "sha256": "a082d63fda419eab8d8341762c0ffd423c071d2981f2a8731a050a27fefb10ca"},
+    {"path": "multimap/linked.go", "sha256": "7505a1ef28873463e7dfbf9fcfe2884a5a49765c45c2398da1c6cb2b87f19838"},
+    {"path": "multimap/linked_core.go", "sha256": "f10508a57ff2c33554091ffec0c49172e486fa8b19f4b530ea68dcbbdf43a608"},
+    {"path": "multimap/views.go", "sha256": "89484a89fc8b91774a90a8da9738bac1203e472894d853d74216aecbe4eafb31"},
+    {"path": "multimap/snapshot.go", "sha256": "be5d4f536b27dd29e62a38294f81cee3cfece75e17a105150b8ca5f6ff8eb0ae"},
+    {"path": "multimap/util.go", "sha256": "4a70a6e75b6ea39ed44d77d5422b705c09bbd93aa27d4529c7f8140ecd7f2fe5"}
+  ],
+  "covered_symbols": [
+    "NewListMultimap", "NewSetMultimap", "NewSortedSetMultimap", "NewLinkedListMultimap",
+    "NewLinkedHashMultimap", "Put", "PutAll", "Get", "ValueCount", "ValuesOf", "Remove",
+    "RemoveAll", "ReplaceValues", "ContainsKey", "ContainsEntry", "ContainsValue", "Len",
+    "KeyLen", "Clear", "Entries", "Keys", "Values", "KeySet", "KeyMultiset", "AsMap",
+    "GetView", "AsMapView", "ValuesView", "MapView", "Index", "InvertFrom", "ForMap"
+  ],
+  "properties": [
+    "every_stored_key_has_a_non_empty_value_collection",
+    "list_variants_preserve_duplicates_and_per_key_insertion_order",
+    "set_sorted_and_linked_hash_variants_collapse_duplicate_associations",
+    "linked_variants_preserve_global_association_order_and_reinsert_at_the_end",
+    "PutAll_and_ReplaceValues_compute_exact_deltas_and_fail_atomically_on_overflow",
+    "ValuesView_and_MapView_are_live_write_through_views_while_Get_and_AsMap_are_independent_snapshots",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": ["verification/dafny/multimap.dfy", "verification/dafny/phase12_driver.dfy"],
+      "differential_test": "verification/dafny/phase12_diff_test.go#TestPhase12MultiMapDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_two_association_non_generic_int_separation_logic_model_plus_differential_test",
+      "proof_files": ["verification/gobra/multimap/multimap.gobra"],
+      "differential_test": "verification/gobra/multimap/diff_test.go#TestGobraMultiMapDifferential",
+      "scope": "Owns the bounded parent and view fields and proves exact unique-association behavior, backward-shift deletion, and live view write-through. Dafny supplies the unbounded sequence model."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": ["verification/go2lean/multimap_int/multimap_int.go"],
+      "translation_status": "Wrapper functions use deterministic caller functions. SortedSet's order statistics are partially assumed by go2lean; the final property search reports no counterexamples.",
+      "bounds": "4/4 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, and 0 moot/stuck (12 properties; 8 exhausted plus 1 exhausted_assuming; 10/11 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller equality/hash functions agree and comparators implement a strict total order; random hash/maphash values are not modelled.",
+    "The Dafny model abstracts each collection as the global association sequence and proves uniqueness, deletion, replacement, and mathematical overflow atomicity. Concrete open-addressing and AVL representations are not re-proved here.",
+    "The Gobra model is bounded to two associations; Dafny supplies the unbounded model.",
+    "Near-overflow concrete batch rebuilds are exercised by production package tests. Representative replacement, snapshot isolation, nil/zero-value boundaries, and live views are pinned in phase12_regressions_test.go.",
+    "No amortized-complexity claim is proved."
+  ],
+  "escape_hatches": []
+}

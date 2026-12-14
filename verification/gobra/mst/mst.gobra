@@ -1,0 +1,30 @@
+package mst
+
+requires weight0 == 6 && weight1 == 2
+requires rootV0 != rootW0 && rootV1 != rootW1
+ensures selected == 1 && selectedWeight == 2
+ensures selectedWeight <= weight0 && selectedWeight <= weight1
+func LightestCrossing(weight0 int, rootV0 int, rootW0 int, weight1 int, rootV1 int, rootW1 int) (selected int, selectedWeight int) {
+	selected = 0
+	selectedWeight = weight0
+	if weight1 < selectedWeight {
+		selected = 1
+		selectedWeight = weight1
+	}
+	return selected, selectedWeight
+}
+
+requires len(parent) == 3
+requires forall i int :: {&parent[i]} 0 <= i && i < 3 ==> acc(&parent[i])
+requires parent[0] == 0 && parent[1] == 1 && parent[2] == 2
+ensures forall i int :: {&parent[i]} 0 <= i && i < 3 ==> acc(&parent[i])
+ensures parent[0] == 1 && parent[1] == 1 && parent[2] == 2
+ensures joined && total == old(weight)
+func UnionTreeEdge(parent []int, weight int) (joined bool, total int) {
+	if parent[0] != parent[1] {
+		parent[0] = parent[1]
+		joined = true
+		total = weight
+	}
+	return joined, total
+}

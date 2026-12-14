@@ -25,3 +25,17 @@ edges, disallowed loops/parallel edges, and inconsistent endpoints. Undirected
 reverse lookups address the same edge. Directed and undirected self-loops count
 twice in Degree and once in edge count. No mutable _ts twin is provided; use an
 immutable snapshot for sharing. Existing integer graph packages are unchanged.
+
+== Phase 22 verification
+
+`verification/dafny/generic_graph.dfy` proves stable non-reused identifiers,
+unique-edge network removal, disjoint capped arena windows, and transitive
+closure self-loop semantics. An executable Dafny differential harness compares
+both closure strategies with production on 60 deterministic random digraphs.
+Real-Go regressions exercise the degree-threshold index, arena/copy isolation,
+value-slot recycling, unique network identities, lazy traversal and early exit,
+immutable snapshots, dense conversion, and Dijkstra adapters. The bounded Gobra
+model verifies arena growth ownership, stable-ID removal, indexed lookup, and a
+shared undirected value slot. Exact source hashes and scope are pinned in
+`verification/manifests/generic_graph.json`; the Phase 22 mutation campaign
+injects one-at-a-time defects into these paths.

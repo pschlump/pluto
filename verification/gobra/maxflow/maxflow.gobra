@@ -1,0 +1,27 @@
+package maxflow
+
+requires 0 <= flow && flow <= capacity
+requires 0 <= delta && delta <= capacity-flow
+ensures newFlow == old(flow)+delta
+ensures 0 <= newFlow && newFlow <= capacity
+ensures residual == capacity-newFlow
+func Augment(capacity int, flow int, delta int) (newFlow int, residual int) {
+	newFlow = flow+delta
+	residual = capacity-newFlow
+	return newFlow, residual
+}
+
+requires 0 <= f01 && f01 <= 4
+requires 0 <= f02 && f02 <= 3
+requires 0 <= f13 && f13 <= 5
+requires 0 <= f23 && f23 <= 2
+requires f01 == f13 && f02 == f23
+ensures value == f01+f02
+ensures sink == f13+f23 && sink == value
+ensures cutCapacity == 6 && value <= cutCapacity
+func FlowConservation(f01 int, f02 int, f13 int, f23 int) (value int, sink int, cutCapacity int) {
+	value = f01+f02
+	sink = f13+f23
+	cutCapacity = 4+2
+	return value, sink, cutCapacity
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "package": "linked_hash_map",
+  "phase": 11,
+  "status": "verified_phase11",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "linked_hash_map/linked_hash_map.go", "sha256": "9164cb8d919b2489a13841b2009a5c1e30206f17a19fcd1e58766993488d97bf"},
+    {"path": "linked_hash_map/json.go", "sha256": "9325baa8e8bb40aa042ef49e231f838ce362bc1d7981106e868619062099bd19"}
+  ],
+  "covered_symbols": [
+    "New", "NewFunc", "FromEntries", "Get", "ContainsKey", "Put", "Delete", "Len",
+    "IsEmpty", "Clear", "Entries", "All", "Keys", "Values", "EntriesSlice", "Clone",
+    "Equal", "Eq", "Hash", "MarshalJSON", "UnmarshalJSON", "lookup", "place", "removeAt"
+  ],
+  "properties": [
+    "native_map_and_backward_shift_probing_indexes_have_identical_logical_entries",
+    "Put_updates_values_without_changing_the_first_key_representation_or_insertion_position",
+    "new_keys_append_and_delete_reinsert_appends_after_backward_shift_deletion",
+    "ordered_keys_are_unique_and_match_the_value_map_exactly",
+    "JSON_duplicate_keys_update_their_first_position_and_malformed_input_is_atomic",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": ["verification/dafny/linked_hash_map.dfy", "verification/dafny/phase11_driver.dfy"],
+      "differential_test": "verification/dafny/phase11_diff_test.go#TestPhase11LinkedHashMapDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_two_slot_non_generic_int_separation_logic_model_plus_differential_test",
+      "proof_files": ["verification/gobra/linked_hash_map/linked_hash_map.gobra"],
+      "differential_test": "verification/gobra/linked_hash_map/diff_test.go#TestGobraLinkedHashMapDifferential",
+      "scope": "Proves field ownership, key distinctness, stable updates, append order, and exact backward-shift deletion for a two-slot state; Dafny supplies the unbounded sequence model."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": ["verification/go2lean/linked_hash_map_int/linked_hash_map_int.go"],
+      "translation_status": "Wrapper functions translate complete. Native map lookup/update and nil-function comparisons are partial in go2lean; deterministic probing operations are complete.",
+      "bounds": "2/2 wrapper specs hold with 0 counterexamples and 0 moot/stuck (6 properties; 4/6 exhausted; 2/2 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied equality is an equivalence relation and agrees with hash; random hash/maphash values and native Go map internals are not modelled.",
+    "The Gobra proof is a bounded two-entry specialization, not a proof of the unbounded intrusive linked list or slot array.",
+    "Nil/zero-value behavior, clone ownership, backward iterators, and malformed JSON are pinned by regression and production tests but are outside the Dafny model.",
+    "No expected-O(1) or amortized-growth claim is proved."
+  ],
+  "escape_hatches": []
+}

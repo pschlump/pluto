@@ -145,3 +145,15 @@ Not safe for concurrent use.  Use link:../graph_ts/[`graph_ts`], where
 `Adj` iterates a snapshot copied under the read lock and the query
 constructors snapshot the adjacency under the read lock, then traverse
 lock-free.
+
+== Phase 21 verification
+
+`verification/dafny/graph.dfy` proves walk reachability, shortest-distance,
+connected-component, cycle, and two-coloring semantics for finite adjacency
+snapshots. The executable Dafny differential harness compares 80 deterministic
+random graphs with production traversal semantics. Real-Go regressions validate
+DFS/BFS, component, cycle, bipartiteness, Eulerian, and generated-graph
+certificates. `verification/gobra/graph/graph.gobra` verifies bounded two-vertex
+adjacency ownership and distance. Exact production source hashes, scope, and
+assumptions are pinned in `verification/manifests/graph.json`; the Phase 21
+mutation campaign injects one-at-a-time defects into these algorithms.

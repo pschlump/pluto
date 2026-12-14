@@ -16,3 +16,11 @@ match; funnel semantic equality is the caller's responsibility.
 
 Zero values are readable but writes return `ErrInvalidShape`. No synchronization
 or serialization is provided. This differs from TinyLFU's capped aging sketch.
+
+== Formal Verification
+
+Phase 48 pins the production sources in `verification/manifests/count_min.json`.
+The DAFNY model covers minimum counters and overflow-safe updates, merge totality and equivalence, nearest-rank bucket selection. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

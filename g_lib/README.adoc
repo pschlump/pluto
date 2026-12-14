@@ -137,3 +137,41 @@ All functions are safe for concurrent use.  They operate only on their
 arguments and keep no shared state.  Functions that return a slice
 (`RemoveAt`, `Remove`, `RemoveComparable`, `Unique`) never modify their
 input.
+
+== Formal Verification
+
+`g_lib` is formally verified in Phase 10
+(link:../verification/manifests/g_lib.json[`verification/manifests/g_lib.json`],
+link:../verification/results/phase10-report.md[`verification/results/phase10-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/g_lib.dfy[`verification/dafny/g_lib.dfy`] (35/35 verified;
+  slowest single verification condition 0.1s) proves `Min`, `Max`, `MinArray`, `MaxArray`,
+  `IfTrue`, `InArray`, `LocationInArray`, `ArrayHas`, `EqualSlice`, `RemoveAt`,
+  `RemoveComparable`, `Unique` (first-occurrence deduplication), `ToBoolMap`, `Abs`, and `Pow`,
+  plus exact real-number planar geometry for `Point2D` (`CompareXY`/`CompareYX` strict total
+  orders, `DistanceSquaredTo` symmetry/non-negativity, `Area2`/`CCW` skew-symmetry, cyclic and
+  translation invariance, and degeneracy `CCW(a, b, b) == 0`, `PolarOrder` reflexivity and
+  antisymmetry) and `RectHV` (`Contains`, `Intersects`, inverted-rectangle emptiness, and exact
+  minimum squared-distance optimality of `RectHV.DistanceSquaredTo`).
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase10_diff_test.go[`TestPhase10GLibDiff`] checks both slice/math
+  utilities and exact-coordinate planar geometry predicates against Go.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/g_lib_int/g_lib_int.go[`verification/go2lean/g_lib_int/`]
+  translates complete (zero partial notes) and checks 8 slice/integer properties: **8/8 hold
+  with 0 counterexamples** (20 properties; 18/20 exhausted; 2/2 wrapper mutants killed).
+
+* *Phase 27 IEEE-754 assurance:*
+  `verification/dafny/ieee754.dfy` proves NaN orientation, signed-zero extrema,
+  and recursive relative-error bounds. Real-Go tests pin 100 finite degenerate
+  `CCW(a, b, b) == 0` cases through the unfused `math.FMA(x, y, 0)` guard, plus
+  NaN/±Inf rectangle behavior. Twelve exact-source mutations are killed. The
+  formal error model uses exact reals; hardware overflow and rounding witnesses
+  are covered by `verification/phase27_regression_test.go`.
+  Signed integer overflow in `Abs(MinInt)`/`Pow`, `Remove` (`reflect.DeepEqual`), map key
+  ordering, `SortSlice`, `FormatSorted`, `Ptr`, and `DistanceTo` (`math.Sqrt`) are outside the
+  proof model. Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

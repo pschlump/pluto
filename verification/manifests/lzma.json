@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "package": "lzma",
+  "phase": 32,
+  "status": "verified_phase32",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lzma/lzma.go",
+      "sha256": "952d6a3927b0aed6fc18a464a7ebf471401e4c8a59118ebc4c827a1d75a80e05"
+    },
+    {
+      "path": "lzma/stream.go",
+      "sha256": "f916156d7339e310245988cd00c9985e21caf7e36bef1911ca46d9b9347e809b"
+    }
+  ],
+  "covered_symbols": [
+    "Close",
+    "Compress",
+    "DecodeRaw",
+    "Expand",
+    "Flush",
+    "NewReader",
+    "NewWriter",
+    "Read",
+    "Reader",
+    "Write",
+    "Writer"
+  ],
+  "properties": [
+    "range coder normalization and probability bounds",
+    "LZMA/LZMA2 framing and termination",
+    "hostile-input bounds"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/lzma_xz.dfy",
+        "verification/phase32_regression_test.go"
+      ],
+      "differential_test": "TestPhase32"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

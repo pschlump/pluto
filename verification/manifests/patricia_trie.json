@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "package": "patricia_trie",
+  "phase": 18,
+  "status": "verified_phase18",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "patricia_trie/patricia_trie.go", "sha256": "a531c9c32436357f0eaf750d0ebe53ae7ed9226d7df6df5d8428b1a36c158e5f"},
+    {"path": "patricia_trie/match.go", "sha256": "2848be42dc61335fae63353c978067f2c32f431de5e9f01b5e584f7391d4e96d"},
+    {"path": "patricia_trie/capabilities.go", "sha256": "4b54d9b41f7e9ebf032d00054b932826612b2f4400f6e9c4fc2e5e332fbba232"},
+    {"path": "patricia_trie/iter.go", "sha256": "845f12892d4b3b3fb3f55a92e701f41581c6fb7b1b3e88f4f6797aecaa752714"},
+    {"path": "patricia_trie/json.go", "sha256": "cbc78519def882a3a1a03105eb6f01030cdc2defe7f221bbd64d2de45afea247"}
+  ],
+  "covered_symbols": [
+    "Insert", "Search", "Contains", "Delete", "IsEmpty", "Length", "Len", "Truncate",
+    "KeysWithPrefix", "LongestPrefixOf", "KeysThatMatch", "All", "Backward", "Dump",
+    "Keys", "Values", "String", "StringFunc", "Equal", "Clone", "ContainsSlice",
+    "ContainsAny", "DeleteSlice", "InsertSlice", "InsertIter", "DeleteIter",
+    "DeleteFunc", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "marker_and_msb_first_byte_encoding_is_prefix_free",
+    "prefix_keys_differ_from_longer_keys_at_the_longer_key_marker_bit",
+    "distinct_bytes_have_a_differing_encoded_bit_and_bounded_search_finds_it",
+    "patricia_descent_reaches_a_leaf_and_exact_key_comparison_decides_membership",
+    "redis_glob_supports_stars_questions_classes_negation_ranges_and_escapes",
+    "glob_literal_prefix_is_literal_and_filter_membership_is_exact"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_patricia_encoding_descent_and_redis_glob_model_with_differential_traces",
+      "proof_files": ["verification/dafny/patricia_trie.dfy", "verification/dafny/trie.dfy", "verification/dafny/phase18_driver.dfy"],
+      "differential_test": "verification/dafny/phase18_diff_test.go#TestPhase18PatriciaDiff",
+      "scope": "Proves 26 verification units for marker/MSB encoding, critical-bit existence and bounded first-difference search, unbounded leaf descent and exact-leaf membership, and fueled glob matching with the intentional C empty-key entry quirk. Eighty seeded 80-operation real-Go traces compare complete snapshots, lookups, prefixes, longest-prefix results, globs and critical-bit positions."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_patricia_leaf_branch_ownership_split_search_and_collapse_proof",
+      "proof_files": ["verification/gobra/patricia_trie/patricia_trie.gobra"],
+      "scope": "Proves ownership and exact size for an empty tree, one leaf, or one branch with two distinct leaves; verifies exact-key search, first-leaf insertion, critical-bit split placement and deletion by sibling collapse. Integer keys abstract encoded strings in this bounded route."
+    }
+  ],
+  "assumptions": [
+    "Dafny keys are finite raw-byte sequences. The marker-plus-eight-bit encoding and zero terminator are modeled explicitly.",
+    "The glob model uses fuel bounded by pattern length plus key length plus one for the randomized finite traces; it models matching semantics, not the production recursion-depth cutoff of 1000.",
+    "The empty-key glob entry rule follows the production Redis C behavior: only the empty pattern matches an empty key, although trailing stars are accepted after consuming a key byte.",
+    "The executable Dafny model is separately compiled; seeded differential traces establish behavioral correspondence rather than translation validation.",
+    "Gobra verifies a bounded integer-key leaf/branch abstraction, not arbitrary encoded-string insertion depth.",
+    "JSON, iterators, clone/equality, nil behavior and convenience methods are pinned by Go tests but are not all modeled formally."
+  ],
+  "escape_hatches": []
+}

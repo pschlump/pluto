@@ -1,0 +1,13 @@
+{
+  "schema_version": 1, "package": "global_mincut", "phase": 24, "status": "verified_phase24", "updated": "2026-12-13",
+  "source_files": [{"path":"global_mincut/global_mincut.go","sha256":"505324d32671a0e210c3518c117610b768c9b5f75ee7b34b5fa9bd0228c7bc57"}],
+  "covered_symbols": ["NewGlobalMincut"],
+  "properties": ["proper_global_cut_minimum", "undirected_parallel_weight_accumulation", "self_loops_ignored"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"exhaustive_global_cut_optimality","proof_files":["verification/dafny/optimization.dfy","verification/dafny/phase24_driver.dfy"],"differential_test":"verification/dafny/phase24_diff_test.go#TestPhase24GlobalMincutDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_global_cut_certificates","proof_files":["verification/gobra/global_mincut/global_mincut.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"cut_regressions_and_mutations","proof_files":["verification/phase24_regression_test.go","verification/phase24_mutations.py"]}
+  ],
+  "assumptions": ["Finite integer differential model", "A proper cut excludes empty and full vertex sets", "Self-loops cannot cross a cut"],
+  "escape_hatches": []
+}

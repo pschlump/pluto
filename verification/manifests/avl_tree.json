@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "package": "avl_tree",
+  "phase": 15,
+  "status": "verified_phase15",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "avl_tree/avl_tree.go", "sha256": "0a2d18bf2b5cdc783b809d860e25c9db5d0bc388ebbc7ef8421c52c7d0282734"},
+    {"path": "avl_tree/capabilities.go", "sha256": "86de7e63aaf2afb6cc5f8b327c1c0857445a51868322e7f7f930c91ffb73a600"},
+    {"path": "avl_tree/iter.go", "sha256": "81340456312eb249f650d1dd3e3d373129f5c617d6510de5742c3f7a79bdda3c"},
+    {"path": "avl_tree/json.go", "sha256": "c2eb3d0f06ca7b0653bb6cc8255ed661a75a4691f88d3e5b9f43442f6b67c4a4"},
+    {"path": "avl_tree/range.go", "sha256": "6becaccbd88cd741921644dcfbc7d00116df668309e2b7d81333fcb0671c347f"},
+    {"path": "avl_tree/setop.go", "sha256": "f9f71789376d301397170fff6cb2ddfede11b12ac2f972bbf3efdf067e71a132"}
+  ],
+  "covered_symbols": [
+    "NewAvlTree", "NewAvlTreeFunc", "NewAvlTreeElement", "Compare", "Height", "GetData",
+    "Insert", "Upsert", "Delete", "Remove", "Search", "Contains", "Len", "Length", "IsEmpty",
+    "Truncate", "FindMin", "FindMax", "Floor", "Ceil", "Lower", "Higher", "DeleteAtHead",
+    "DeleteAtTail", "Depth", "Index", "Reverse", "Slice", "Clone", "Copy", "Equal", "Dump",
+    "WalkInOrder", "WalkPreOrder", "WalkPostOrder", "Front", "Value", "Next", "Done", "All",
+    "Backward", "RangeOf", "InsertSlice", "InsertIter", "DeleteSlice", "DeleteFunc", "ContainsSlice",
+    "ContainsAny", "String", "StringFunc", "Union", "Intersect", "Minus", "SymmetricDifference",
+    "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "inorder_sequence_is_strictly_sorted_and_exactly_refines_set_membership",
+    "cached_height_equals_one_plus_the_maximum_child_height_and_absolute_balance_is_at_most_one",
+    "single_and_double_rotations_preserve_inorder_and_restore_avl_validity_under_their_balance_preconditions",
+    "Put_replaces_equal_elements_without_changing_length_and_inserts_new_elements_in_sorted_position",
+    "Delete_handles_leaf_single_child_and_two_child_successor_shapes_while_preserving_order_and_validity",
+    "Floor_Ceil_Index_and_closed_Range_return_the_extremal_positional_and_interval_results",
+    "Union_Intersect_Minus_and_SymmetricDifference_have_exact_set_contents",
+    "midpoint_Build_preserves_sorted_input_and_has_logarithmic_tree_height"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_functional_avl_model_plus_executable_driver_and_differential_test",
+      "proof_files": ["verification/dafny/avl_tree.dfy", "verification/dafny/phase15_driver.dfy"],
+      "differential_test": "verification/dafny/phase15_diff_test.go#TestPhase15AVLAndTreeSetDiff",
+      "scope": "Proves 39 verification units over arbitrary finite AVL values: order, cached height, balance, rotations, Put/Delete, navigation, linear set algebra, and balanced Build. Randomized traces compare the compiled Dafny driver with real Go AVL and TreeSet operations."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_three_node_non_generic_int_avl_ownership_proof",
+      "proof_files": ["verification/gobra/avl_tree/avl_tree.gobra"],
+      "scope": "Proves ownership of a root and up to two leaf children, exact size and cached heights, strict inorder, bounded Insert and DeleteMin, and inorder-preserving rotations on the bounded shapes where the result remains within the model."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order; production generics are modeled as Dafny naturals and bounded Gobra ints.",
+    "The Dafny implementation is a separately compiled functional model, not generated Go; correspondence with production is established by seeded differential traces rather than translation validation.",
+    "The Gobra model is bounded to a root with two leaf children; rotations requiring an opposite child would produce depth three and therefore carry a precondition excluding that shape.",
+    "Iterators, clone/equality, JSON, nil/zero-value behavior, and all public convenience methods are pinned by production and Phase 15 regression tests but are not all modeled formally.",
+    "No worst-case or average-case runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

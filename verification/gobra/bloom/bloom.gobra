@@ -1,0 +1,26 @@
+package bloom
+
+requires m > 1
+requires hash >= 0
+ensures 1 <= step && step < m
+func ProbeStep(hash int, m int) (step int) {
+	step = hash%m
+	if step == 0 {
+		step = 1
+	}
+	return step
+}
+
+requires m > 0 && m <= 4611686018427387903
+requires 0 < step && step < m
+requires 0 <= position && position < m
+ensures 0 <= next && next < m
+ensures position+step < m ==> next == position+step
+ensures position+step >= m ==> next == position+step-m
+func NextProbe(position int, step int, m int) (next int) {
+	next = position+step
+	if next >= m {
+		next -= m
+	}
+	return next
+}

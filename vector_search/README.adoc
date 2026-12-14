@@ -7,10 +7,30 @@ order, retaining input order for ties. All dimensions must match. NaN, infinity,
 negative/non-finite custom distances, and nil distance functions return errors.
 `k<=0` returns nil without inspecting vectors. Vectors are read but not retained.
 
-`EuclideanDistance` uses hypot accumulation. `CosineDistance` returns
-`1-cosine`, clamped to [0,2] for rounding, and rejects zero vectors. Custom
+`EuclideanDistance` uses a four-accumulator sum-of-squares loop with scaled accumulation
+as an overflow/underflow fallback and one square root per call. HNSW's default Euclidean
+path uses the identical accumulation order without rechecking vectors already validated
+by the index; custom distance functions retain their existing dispatch. `CosineDistance` returns
+`1-cosine`, clamped to [0,2] for rounding, rejects zero vectors, and uses the same
+fast/fallback norm strategy.
+`DotProductDistance` maps nonnegative dot to `1/(1+dot)` and negative dot to
+`1-dot`, providing a monotone nonnegative distance and accepting zero vectors. Custom
 `Distance` functions support other metrics and must not modify or retain inputs.
 
 Time is O(n*d + n log n), with O(n) result storage; this is deliberately the
 correct small-scale baseline and the HNSW oracle, not an approximate index.
 The package is stateless and needs no `_ts` twin.
+
+`TrainProductQuantizer` trains deterministic product codebooks using Lloyd
+iterations. Dimensions split into equal subvectors with 2..256 centers each.
+`Encode` returns one byte per subvector; `Decode` reconstructs an approximation;
+`AsymmetricDistance` compares a full query with a code. Invalid dimensions,
+non-finite vectors, and malformed codes return errors.
+
+== Formal Verification
+
+Phase 44 pins the production sources in `verification/manifests/vector_search.json`.
+The DAFNY model covers frontier ordering and path validity, admissible-heuristic optimality, exact distance and stable top-k, nearest-centroid selection with first-center tie-breaking, bounded product codes, and decoding. Real-Go regression and
+mutation tests connect the model to this package, including deterministic Lloyd training and asymmetric distance; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

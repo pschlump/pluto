@@ -25,12 +25,51 @@ recall at additional cost. Results are not guaranteed exact: use
 `vector_search.Search` as a brute-force oracle and measure recall@k for the
 actual metric, distribution, dimensions, M, EfConstruction, efSearch, and seed.
 
+SearchFiltered retains only accepted IDs in the result and efSearch candidate set,
+while allowing traversal through rejected vertices to preserve connectivity. Sparse
+filters may still return fewer than k hits and remain approximate. ExactSearch scans
+all live vectors with optional acceptance filtering and exact top-k ordering. It
+validates the query once and uses typed primitive candidates. DistanceTo calculates
+one configured distance without copying Float64 storage; compact storage is
+reconstructed for the calculation. The default Euclidean path uses four accumulators
+with public-distance numerical fallback and does not revalidate indexed vectors. Custom
+Distance functions retain normal dispatch. Queries sort only the requested k results, not all
+ef candidates. Generation-stamped visited arrays are pooled per index and safe for
+concurrent readers; retained capacity scales with graph size and is reclaimed with
+the index or by the runtime pool.
+
 The implementation uses layered greedy descent, bounded best-first candidate
 lists, diversified neighbor selection, and degree M (2M at layer zero). Custom
 Distance functions must be deterministic and total for valid vectors; an error
 from a stateful/non-total custom function during Add can require rebuilding.
 
-The index is mutable and not safe for concurrent use. Deletion, persistence,
-filtering, embedding models, and distributed service behavior are deferred.
-Tests include defensive copies, determinism, validation, and 100 seeded clustered
-queries measured against exact k-NN; benchmarks report recall, not only speed.
+Storage defaults to Float64Storage. Float32Storage, Int8Storage, Uint8Storage,
+and ProductQuantizedStorage provide compact approximate representations. Int8 uses
+per-vector scalar quantization; product mode requires a quantizer trained by
+`vector_search.TrainProductQuantizer`. Compact vectors are reconstructed for the
+configured Distance, so memory savings can trade against query allocations and
+accuracy. MaxMemoryBytes rejects additions before mutation using MemoryBytes'
+estimated graph/vector size; zero is unlimited.
+
+Delete removes an ID, removes its links, reconnects and prunes former neighbors,
+and retains a tombstone until rebuild. All and Search skip deleted entries; Vector
+returns ErrUnknownID. The index is mutable and not safe for concurrent writes.
+Snapshot deep-copies encoded vectors and topology; Restore validates and copies a
+snapshot with caller-supplied distance/storage configuration. Embedding models and
+distributed behavior are deferred. Typed candidate
+heaps avoid `container/heap` boxing, and Float64 search avoids per-distance vector
+copies. Tests include defensive copies, filtered traversal, compact modes,
+quantization, memory limits, deletion/repair, determinism, validation, and seeded
+exact-recall comparisons.
+
+== Formal Verification
+
+Phase 50 pins the production sources in `verification/manifests/hnsw.json`.
+The DAFNY model covers live node/ID mappings, bounded layered links, greedy
+progress, exact/filter ordering, candidate retention, tombstone restart,
+generation wrap, atomic memory rejection, and snapshot link/code validation.
+Real-Go regression and mutation tests additionally cover compact storage,
+concurrent readers, deep snapshot ownership, and floating-point behavior; the
+exact bounds and trusted base are recorded in the manifest. Run
+`make -C verification all` to check the proofs, manifests, and cumulative
+regressions.

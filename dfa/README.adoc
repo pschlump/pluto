@@ -1,0 +1,14 @@
+= dfa
+
+Deterministic regex execution using subset construction, equivalent-byte
+classes, minimization, longest-match selection, and lowest-rule tie-breaking.
+
+== Formal verification
+
+Phase 20 proves finite-table move/accept properties and an inductive
+quotient-refinement theorem in Dafny: compatible blocks preserve run blocks and
+acceptance. Gobra proves two-state/two-symbol transition-table memory safety and
+single-step state bounds; Dafny handles arbitrary finite tables and bounded runs. Differential tests compare 3,200 real NFA, DFA, and minimized-DFA runs;
+`MaxStates`, BOL/EOF, and multi-rule behavior have direct regressions. See
+`../verification/manifests/dfa.json` and
+`../verification/results/phase20-report.md` for the quotient assumptions.

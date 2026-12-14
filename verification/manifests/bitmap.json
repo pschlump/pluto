@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "package": "bitmap",
+  "phase": 8,
+  "status": "verified_phase8",
+  "updated": "2026-12-11",
+  "source_files": [
+    {
+      "path": "bitmap/bitmap.go",
+      "sha256": "24b16488dee94f18424ae3a505d8168f389692354c57e0ad5b5b2d8a64b25ad4"
+    },
+    {
+      "path": "bitmap/bitcount.go",
+      "sha256": "8535f088add338822a6cd012463613762a59008abfdca10530cba8e874e52ac7"
+    },
+    {
+      "path": "bitmap/bitpos.go",
+      "sha256": "a34ef0ef53f6f31fd9869f73158d408309a6fb99bc0b62d696af9ca126aa7103"
+    },
+    {
+      "path": "bitmap/bitop.go",
+      "sha256": "e3f38bd2fe1f2fa4b9ed1bfa8fd724ff9f4d0ecd0c6872cbc6db621c7b5bf219"
+    },
+    {
+      "path": "bitmap/bitfield.go",
+      "sha256": "80d496acde76cfa0e11022d8e48f442a72b8833c122b0018ecb88d527118d043"
+    },
+    {
+      "path": "bitmap/json.go",
+      "sha256": "a986a18aaacb7aea849c341cd5e0b7cd4a299ebb009c2a3ccb2520a18e5ff890"
+    }
+  ],
+  "covered_symbols": [
+    "GetBit",
+    "SetBit",
+    "BitCount",
+    "BitPos",
+    "BitOpAnd",
+    "BitOpOr",
+    "BitOpXor",
+    "BitOpNot"
+  ],
+  "properties": [
+    "getbit_is_the_bit_at_the_offset_and_zero_past_the_end",
+    "setbit_leaves_the_buffer_with_that_one_bit_changed_zero_extended_when_it_had_to_grow_and_returns_the_old_bit",
+    "setbit_answers_errbitvalue_and_errbitoffset_changing_nothing",
+    "bitcount_is_the_number_of_set_bits_of_the_resolved_range_in_bytes_or_in_bits",
+    "bitpos_is_the_first_offset_of_the_resolved_range_holding_the_bit_with_the_nil_buffer_and_zero_padded_right_conventions",
+    "bitop_and_or_xor_combine_their_sources_byte_by_byte_and_and_clears_the_tail_beyond_a_shorter_source",
+    "bitopnot_complements_every_byte"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/bitmap.dfy",
+        "verification/dafny/phase8_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase8_diff_test.go#TestBitmapBitCountAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/bitmap_int/bitmap_int.go"
+      ],
+      "translation_status": "The wrapper's twelve functions translate complete, with GetBit, SetBit, BitCount, BitPos and the four bit operations inlined into the search.",
+      "bounds": "11/11 wrapper specs hold with no counterexample (27 properties: 12 no-panic, 4 no-hang and 11 postconditions), each on 2,000 random trials and 15 of the 27 on every input of a small domain; 54 of the 6,000 random runs of SetBitBadBitChangesNothing ran out of fuel (none on any other function); 56 of 70 mutants of the wrapper functions fail their spec. No wrapper function shares a helper with its spec oracle."
+    }
+  ],
+  "assumptions": [
+    "The model's scans go one bit at a time and its bit operations one byte at a time, which is what the commands mean; Go's masked, word-skipping and word-counting loops in BitCount, BitPos and the word steps of the bit operations are tied to that definition by the differential tests (every two-byte buffer for 60 count ranges and 160 bit-position configurations, every pair of one-byte sources for each operation, and longer buffers at random), not by proof.",
+    "ExecuteFieldOps (the BITFIELD get, set and incrby commands with their WRAP, SAT and FAIL overflow policies) and the JSON code are SHA-256 pinned but outside the proof.",
+    "SetBit's in-place contract (the returned buffer shares the caller's array when nothing grew) is not modelled: a buffer is a value in the model, and what is proved is what the returned buffer holds.",
+    "The nil shortcuts of BitCount and BitPos compute the same answers the model computes without them. The panics on a bad bit in BitPos and on an unknown range unit are pinned by the regression tests, not modelled.",
+    "The go2lean route is search evidence on eleven wrapper properties, not a proof."
+  ],
+  "escape_hatches": []
+}

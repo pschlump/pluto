@@ -9,3 +9,41 @@ suppressed, early termination propagates, and later operand mutations are visibl
 insert rejects excluded values with `ErrOutsideView`; deletion and truncation
 affect only visible values. These views work with plain and `_ts` sets. Algebraic
 views remain read-only because writing to their results would be ambiguous.
+
+== Formal Verification
+
+`set_view` is formally verified in Phase 10
+(link:../verification/manifests/set_view.json[`verification/manifests/set_view.json`],
+link:../verification/results/phase10-report.md[`verification/results/phase10-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/set_view.dfy[`verification/dafny/set_view.dfy`] (439/439 verified;
+  slowest single verification condition 0.3s) proves all four lazy algebraic views (`Union`,
+  `Intersection`, `Difference`, `SymmetricDifference`) yield `Distinct` elements without any
+  auxiliary set, propagate early stop, and reflect live operand mutations, and proves
+  `MutableView` (`Wrap` and `Filter`) write-through domain enforcement: rejected `Insert`
+  returns `ErrOutsideView` leaving the backing set unchanged, `Delete` never removes hidden
+  elements, and filtered `Truncate` deletes only accepted elements while preserving hidden ones.
+
+* *Separation-logic live view ownership (`Gobra v26.09` + pinned `Z3 4.16.0`):*
+  link:../verification/gobra/set_view/set_view.gobra[`verification/gobra/set_view/set_view.gobra`]
+  (0 errors, non-generic `int` specialization with interval filter `[lo, hi]`) proves exclusive
+  heap ownership `View(v)` over `MutableView` and its backing set chain across `Wrap`,
+  `FilterRange`, `Contains`, `Insert`, `Delete`, and `Truncate`, differentially tested in
+  link:../verification/gobra/set_view/diff_test.go[`TestGobraSetViewDifferential`].
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase10_diff_test.go[`TestPhase10SetViewDiff`] verifies all four
+  algebraic view kinds plus unfiltered and filtered `MutableView` traces against Go.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/set_view_int/set_view_int.go[`verification/go2lean/set_view_int/`]
+  checks 5 properties directly on `pluto/set_view`: **5/5 hold with 0 counterexamples**
+  (24 properties; 14/24 exhausted; 20/25 wrapper mutants killed; 0 out-of-fuel).
+
+* *Scope & assumptions:*
+  `Filter` predicates must be pure and congruent with the backing set's equality. Nil view/set
+  reads and `Filter(set, nil)` panic are pinned in
+  link:../verification/phase10_regressions_test.go[`verification/phase10_regressions_test.go`].
+  Rerun via `make -C verification dafny dafny-diff gobra go2lean manifests`.

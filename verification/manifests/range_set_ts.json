@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "package": "range_set_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "range_set_ts/range_set_ts.go",
+      "sha256": "cf5d381543ea43176870963f9f03c90929f5a8d3f7b6d7f115c50bcedab982aa"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "All",
+    "Clear",
+    "Clone",
+    "Compare",
+    "Complement",
+    "Contains",
+    "Encloses",
+    "Equal",
+    "IsEmpty",
+    "Len",
+    "NewDiscreteRangeSet",
+    "NewDiscreteRangeSetFunc",
+    "NewRangeSet",
+    "NewRangeSetFunc",
+    "RangeContaining",
+    "RangeSet",
+    "Remove",
+    "Slice",
+    "Span",
+    "SubRangeSet"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

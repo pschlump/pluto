@@ -6,3 +6,11 @@ take snapshots before iteration. `Lock`/`Unlock` plus NlInsert/NlDelete/NlLen
 support compounds; do not call ordinary methods while holding the write lock.
 Zero values require New/NewFunc before mutation. The race test exercises
 concurrent insertion and overlap queries.
+
+== Formal Verification
+
+Phase 51 pins the production sources in `verification/manifests/r_tree_ts.json`.
+The TLA model covers RWMutex exclusion and snapshot isolation, Lock/Nl compound ownership, operand-at-a-time algebra without lock cycles. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

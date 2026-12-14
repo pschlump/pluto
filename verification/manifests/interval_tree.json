@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "package": "interval_tree",
+  "phase": 16,
+  "status": "verified_phase16",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "interval_tree/interval_tree.go", "sha256": "51e455416f7160cf7528098c9a24213e34da7589f8a7f4eddf5bf2c1cf279258"},
+    {"path": "interval_tree/query.go", "sha256": "32cd5760df652d521fef5c91b3a8c1db5302f3c87084f3ff686b6a6de1c2b0ca"},
+    {"path": "interval_tree/capabilities.go", "sha256": "494684f11920fd99247d8b430ed5722f0cdf5b5b92592ccc2af16d23273615a9"},
+    {"path": "interval_tree/iter.go", "sha256": "0d0a214ece5935448638c4cba5c43ce62b038c78359b1826182c22fbd3525613"},
+    {"path": "interval_tree/range.go", "sha256": "b5db36a27e505cae20fb616eab63584214c9569d5244814c0743f78312953bd2"}
+  ],
+  "covered_symbols": [
+    "NewIntervalTree", "NewIntervalTreeFunc", "Compare", "Insert", "Search", "Contains",
+    "Delete", "AnyOverlap", "Overlaps", "Stab", "Min", "Max", "Len", "Length", "IsEmpty",
+    "Truncate", "Depth", "Dump", "Slice", "String", "StringFunc", "Equal", "Clone", "All",
+    "Backward", "ContainsSlice", "ContainsAny", "DeleteSlice", "DeleteFunc", "OverlapsRange"
+  ],
+  "properties": [
+    "interval_keys_are_lexicographically_sorted_by_closed_endpoints_and_have_exact_association_list_contents",
+    "closed_overlap_is_inclusive_at_touching_endpoints",
+    "AllOverlaps_and_Stab_return_exactly_the_matching_entries_in_sorted_order",
+    "AnyOverlap_existence_agrees_with_the_exact_overlap_set",
+    "cached_maxHi_equals_the_true_subtree_maximum",
+    "left_and_right_rotations_preserve_interval_order_and_the_exact_maxHi_augmentation"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_recursive_interval_values_exact_query_model_and_augmented_rotation_proofs",
+      "proof_files": ["verification/dafny/interval_tree.dfy", "verification/dafny/phase16_driver.dfy"],
+      "differential_test": "verification/dafny/phase16_diff_test.go#TestPhase16IntervalTreeDiff",
+      "scope": "Proves lexicographic order, exact Put/Delete, closed overlap, all-overlap and stabbing semantics over arbitrary finite interval sequences; proves maxHi cache correctness and rotation preservation over arbitrary finite augmented values. Runs 80 randomized 90-operation real-Go traces with exact query results and reverse iteration."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_three_node_non_generic_int_interval_ownership_and_maxHi_rotation_proof",
+      "proof_files": ["verification/gobra/interval_tree/interval_tree.gobra"],
+      "scope": "Proves ownership, exact bounded size, lexicographic order and exact cached maxima; proves inorder- and maxHi-preserving rotations for the modeled one-child shapes."
+    }
+  ],
+  "assumptions": [
+    "The endpoint comparator implements a strict total order; production generics are modeled as Dafny naturals and bounded Gobra ints.",
+    "The complete unbounded red-black insertion/deletion fixups are exercised by differential and production invariant tests; the formal interval proof covers exact map/query semantics and augmentation-preserving rotations rather than every fixup branch.",
+    "The Dafny implementation is a separately compiled functional model; correspondence with production is established by seeded differential traces rather than translation validation.",
+    "The Gobra model is bounded to a root with up to two leaf children and proves the two one-child rotation shapes.",
+    "Range adapters, clone/equality, nil/zero-value behavior, and convenience methods are pinned by Go tests but are not all modeled formally.",
+    "No worst-case runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

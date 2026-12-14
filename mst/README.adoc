@@ -82,3 +82,11 @@ Not safe for concurrent use.  Use link:../mst_ts/[`mst_ts`], whose
 constructors read the graph's adjacency through `dijkstra_ts.Adj`
 snapshot copies taken under the read lock and then compute lock-free;
 its result objects are immutable and safe for concurrent reads.
+
+== Formal verification
+
+Phase 23 pins all five MST source files in `verification/manifests/mst.json`.
+Dafny enumerates connected spanning trees and proves the selected minimum optimal.
+All four real Go algorithms are compared with that oracle on signed, parallel, and
+self-loop inputs; an independent exhaustive Go oracle also covers disconnected
+minimum spanning forests. See `verification/results/phase23-report.md`.

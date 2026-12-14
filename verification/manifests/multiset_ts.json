@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "package": "multiset_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "multiset_ts/json.go",
+      "sha256": "6ece35c8296323e85c22c5a0b5f53d96209fa85f15ac23730e6fa337dd5f777e"
+    },
+    {
+      "path": "multiset_ts/linked.go",
+      "sha256": "0a052cc634005579cf34ec9aa34c85b7c0d7ab27265e19b09b359f55028ba838"
+    },
+    {
+      "path": "multiset_ts/linked_json.go",
+      "sha256": "d0f1a500d7fb783f6b172e4f8d12b0742822eba008d308ecddc3e31836f7f3ce"
+    },
+    {
+      "path": "multiset_ts/multiset_ts.go",
+      "sha256": "ccb2314c4ef71168ee023b9795378ae21be1df45d4f9125f19f416806bcc407b"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "AddIter",
+    "AddSlice",
+    "All",
+    "Clear",
+    "Clone",
+    "Contains",
+    "ContainsOccurrences",
+    "Count",
+    "DeleteAll",
+    "DistinctLen",
+    "Elements",
+    "Entries",
+    "EntriesSlice",
+    "Eq",
+    "Equal",
+    "FromSlice",
+    "FromSliceFunc",
+    "FromSliceLinked",
+    "FromSliceLinkedFunc",
+    "Hash",
+    "HashMultiset",
+    "HighestCountFirst",
+    "Intersection",
+    "IsEmpty",
+    "Len",
+    "LinkedHashMultiset",
+    "MarshalJSON",
+    "Minus",
+    "NewHashMultiset",
+    "NewHashMultisetFunc",
+    "NewLinkedHashMultiset",
+    "NewLinkedHashMultisetFunc",
+    "Remove",
+    "RemoveIter",
+    "RemoveSlice",
+    "SetCount",
+    "Slice",
+    "Sum",
+    "Union",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

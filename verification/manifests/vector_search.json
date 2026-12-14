@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "package": "vector_search",
+  "phase": 44,
+  "status": "verified_phase44",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "vector_search/quantize.go",
+      "sha256": "813381d59179330f94fca878cd5ecc9923c7f57ea0499088351062754fc42704"
+    },
+    {
+      "path": "vector_search/vector_search.go",
+      "sha256": "96323f39088796d1454c8979178591ead8432d16313ed1da4acda39a0334cabf"
+    }
+  ],
+  "covered_symbols": [
+    "AsymmetricDistance",
+    "CodeSize",
+    "CosineDistance",
+    "Decode",
+    "Dim",
+    "Distance",
+    "Document",
+    "DotProductDistance",
+    "Encode",
+    "EuclideanDistance",
+    "Hit",
+    "ProductQuantizer",
+    "Search",
+    "TrainProductQuantizer"
+  ],
+  "properties": [
+    "frontier ordering and path validity",
+    "admissible-heuristic optimality",
+    "exact distance and stable top-k",
+    "product-quantizer nearest-centroid selection, bounded codes, and decoding"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/astar_vector.dfy",
+        "verification/phase44_regression_test.go"
+      ],
+      "differential_test": "TestPhase44"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

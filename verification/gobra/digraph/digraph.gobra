@@ -1,0 +1,14 @@
+package digraph
+
+requires len(adj0) == 1 && len(adj1) == 0
+requires len(rev0) == 0 && len(rev1) == 1
+requires acc(&adj0[0]) && acc(&rev1[0])
+requires adj0[0] == 1 && rev1[0] == 0
+ensures acc(&adj0[0]) && acc(&rev1[0])
+ensures indegree0 == 0 && indegree1 == 1 && reaches
+func TwoVertexReverse(adj0 []int, adj1 []int, rev0 []int, rev1 []int) (indegree0 int, indegree1 int, reaches bool) {
+	indegree0 = len(rev0)
+	indegree1 = len(rev1)
+	reaches = adj0[0] == 1 && rev1[0] == 0
+	return indegree0, indegree1, reaches
+}

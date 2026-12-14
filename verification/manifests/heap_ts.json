@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "package": "heap_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "heap_ts/capabilities.go",
+      "sha256": "55f25986b4920afe9344139ed828d5307f1c05dc79651c9cbccf92be70645043"
+    },
+    {
+      "path": "heap_ts/heap.go",
+      "sha256": "b65f90509f9d786e8883e61d86ea4d9b2b89272f6a1ba3244998a4b039e016b4"
+    },
+    {
+      "path": "heap_ts/iter.go",
+      "sha256": "4d6a9523c270bf06a2942ba50277986e01f4dbad6cea77c240ff572f3593d137"
+    },
+    {
+      "path": "heap_ts/json.go",
+      "sha256": "d3ed9a3cb5e440d2d71f7f60734544ad3a0cd65c11821322cc4cdbb5fdfcdb2f"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "AppendHeap",
+    "Clone",
+    "Compare",
+    "Delete",
+    "Dump",
+    "Equal",
+    "Fix",
+    "GetValue",
+    "Heap",
+    "Heapify",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHeap",
+    "NewHeapFunc",
+    "NlAppendHeap",
+    "NlDelete",
+    "NlFix",
+    "NlGetValue",
+    "NlHeapify",
+    "NlLen",
+    "NlPop",
+    "NlPush",
+    "Peek",
+    "Pop",
+    "Push",
+    "Search",
+    "SetValue",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "package": "roaring_ts",
+  "phase": 51,
+  "status": "verified_phase51",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "roaring_ts/roaring_ts.go",
+      "sha256": "57386b5f237f226d5557adfc5f62f91df52da0187b560e1e498b96f2ada0ae2d"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "All",
+    "Bitmap",
+    "Cardinality",
+    "Clear",
+    "Clone",
+    "Contains",
+    "Difference",
+    "Equal",
+    "Freeze",
+    "Intersection",
+    "IsEmpty",
+    "Len",
+    "Lock",
+    "Maximum",
+    "Minimum",
+    "New",
+    "NlAdd",
+    "NlCardinality",
+    "NlContains",
+    "NlRemove",
+    "Rank",
+    "Remove",
+    "Select",
+    "ToSlice",
+    "Union",
+    "Unlock",
+    "Xor"
+  ],
+  "properties": [
+    "RWMutex exclusion and snapshot isolation",
+    "Lock/Nl compound ownership",
+    "operand-at-a-time algebra without lock cycles"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_new_twins.tla",
+        "verification/gobra/ts_new_twins/ts_new_twins.gobra",
+        "verification/phase51_regression_test.go"
+      ],
+      "differential_test": "TestPhase51"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

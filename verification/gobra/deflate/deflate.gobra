@@ -1,0 +1,18 @@
+package deflate
+
+requires acc(out) && len(out) == 4 && 0 < distance && distance <= len(out)
+requires 0 <= length && length <= 10
+ensures acc(res) && len(res) == len(out)+length
+ensures forall k int :: len(out) <= k && k < len(res) ==> res[k] == res[k-distance]
+func OverlapCopy(out []byte, distance int, length int) (res []byte) {
+  res = out
+  invariant acc(res) && len(out) == 4 && 0 < distance && distance <= len(out)
+  invariant 0 <= length && length <= 10
+  invariant len(out) <= len(res) && len(res) <= len(out)+length
+  invariant forall k int :: len(out) <= k && k < len(res) ==> res[k] == res[k-distance]
+  for len(res) < len(out)+length {
+    b := res[len(res)-distance]
+    res = append(perm(1), res, b)
+  }
+  return res
+}

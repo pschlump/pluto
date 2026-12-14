@@ -141,3 +141,11 @@ that pair consistent.
 `BenchmarkPut`, `BenchmarkGetByID` (the hash-index path, 100k records),
 `BenchmarkGetByName` (the B+ tree path, 100k records),
 `BenchmarkDelete`.
+
+== Formal Verification
+
+Phase 42 pins the production sources in `verification/manifests/database_disk_ts.json`.
+The TLA model covers multi-file persistence ordering, record-slot repair, cross-index crash recovery. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

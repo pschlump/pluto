@@ -110,3 +110,8 @@ n−1-max-flows alternative (pluto's `maxflow`) measures 5.7× slower at
 n=60 and 3× at n=150 — most of its cost is building n−1 `FlowNetwork`s
 — which is why Stoer–Wagner is the implementation here; the max-flow
 route survives in the test file as the cross-check oracle.
+
+
+== Formal verification (Phase 24)
+
+`verification/dafny/optimization.dfy` proves exhaustive proper-cut optimality, including undirected parallel weights and ignored self-loops. Real-Go certificates and 200 deterministic random differential cases check the implementation; `verification/gobra/global_mincut/global_mincut.gobra` proves bounded cut cases. Exact-source mutation testing kills the phase's adjacency, contraction, and minimization defects. See `verification/results/phase24-report.md` for scope and limits.

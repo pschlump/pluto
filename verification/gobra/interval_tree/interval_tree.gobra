@@ -1,0 +1,124 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package interval_tree_gobra
+
+type Node struct {
+	lo, hi      int
+	value       int
+	maxHi       int
+	left, right *Node
+}
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+ghost
+decreases
+pure func max2(a, b int) int {
+	return a > b ? a : b
+}
+
+pred (t *Tree) Mem() {
+	acc(&t.root) && acc(&t.size) && 0 <= t.size && t.size <= 3 &&
+	(t.root == nil ==> t.size == 0) &&
+	(t.root != nil ==> t.size > 0 && acc(&t.root.lo) && acc(&t.root.hi) && acc(&t.root.value) && acc(&t.root.maxHi) && acc(&t.root.left) && acc(&t.root.right) &&
+		t.root.lo <= t.root.hi &&
+		(t.root.left != nil ==> acc(&t.root.left.lo) && acc(&t.root.left.hi) && acc(&t.root.left.value) && acc(&t.root.left.maxHi) && acc(&t.root.left.left) && acc(&t.root.left.right) &&
+			t.root.left.left == nil && t.root.left.right == nil && t.root.left.lo <= t.root.left.hi && t.root.left.maxHi == t.root.left.hi) &&
+		(t.root.right != nil ==> acc(&t.root.right.lo) && acc(&t.root.right.hi) && acc(&t.root.right.value) && acc(&t.root.right.maxHi) && acc(&t.root.right.left) && acc(&t.root.right.right) &&
+			t.root.right.left == nil && t.root.right.right == nil && t.root.right.lo <= t.root.right.hi && t.root.right.maxHi == t.root.right.hi) &&
+		(t.root.left == nil && t.root.right == nil ==> t.size == 1 && t.root.maxHi == t.root.hi) &&
+		(t.root.left != nil && t.root.right == nil ==> t.size == 2 && t.root.maxHi == max2(t.root.hi, t.root.left.maxHi)) &&
+		(t.root.right != nil && t.root.left == nil ==> t.size == 2 && t.root.maxHi == max2(t.root.hi, t.root.right.maxHi)) &&
+		(t.root.left != nil && t.root.right != nil ==> t.size == 3 && t.root.maxHi == max2(t.root.hi, max2(t.root.left.maxHi, t.root.right.maxHi))))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func LeftValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.left == nil ? seq[int]{} : seq[int]{t.root.left.lo})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func RightValues(t *Tree) (res seq[int]) {
+	return unfolding t.Mem() in (t.root == nil || t.root.right == nil ? seq[int]{} : seq[int]{t.root.right.lo})
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Inorder(t *Tree) (res seq[int]) {
+	return LeftValues(t) ++ (unfolding t.Mem() in (t.root == nil ? seq[int]{} : seq[int]{t.root.lo})) ++ RightValues(t)
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func Ordered(t *Tree) bool {
+	return unfolding t.Mem() in
+		(t.root == nil || ((t.root.left != nil ==> t.root.left.lo < t.root.lo || (t.root.left.lo == t.root.lo && t.root.left.hi < t.root.hi)) &&
+			(t.root.right != nil ==> t.root.lo < t.root.right.lo || (t.root.lo == t.root.right.lo && t.root.hi < t.root.right.hi))))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func MaxHi(t *Tree) int {
+	return unfolding t.Mem() in (t.root == nil ? 0 : t.root.maxHi)
+}
+
+requires t != nil && t.Mem() && Ordered(t)
+requires unfolding t.Mem() in t.root != nil && t.root.left != nil && t.root.right == nil
+ensures t.Mem() && Ordered(t)
+ensures Inorder(t) == old(Inorder(t)) && MaxHi(t) == old(MaxHi(t))
+decreases
+func (t *Tree) RotateRight() {
+	ghost oldValues := Inorder(t)
+	ghost oldMax := MaxHi(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.left
+	assert pivot.lo < oldRoot.lo || (pivot.lo == oldRoot.lo && pivot.hi < oldRoot.hi)
+	oldRoot.left = pivot.right
+	pivot.right = oldRoot
+	oldRoot.maxHi = oldRoot.hi
+	if pivot.hi > oldRoot.maxHi { pivot.maxHi = pivot.hi } else { pivot.maxHi = oldRoot.maxHi }
+	t.root = pivot
+	assert pivot.left == nil && pivot.right == oldRoot
+	assert oldRoot.left == nil && oldRoot.right == nil
+	assert t.root == pivot && t.root.right == oldRoot
+	fold t.Mem()
+	assert Inorder(t) == oldValues && MaxHi(t) == oldMax
+	assert Ordered(t)
+}
+
+requires t != nil && t.Mem() && Ordered(t)
+requires unfolding t.Mem() in t.root != nil && t.root.right != nil && t.root.left == nil
+ensures t.Mem() && Ordered(t)
+ensures Inorder(t) == old(Inorder(t)) && MaxHi(t) == old(MaxHi(t))
+decreases
+func (t *Tree) RotateLeft() {
+	ghost oldValues := Inorder(t)
+	ghost oldMax := MaxHi(t)
+	unfold t.Mem()
+	oldRoot := t.root
+	pivot := oldRoot.right
+	assert oldRoot.lo < pivot.lo || (oldRoot.lo == pivot.lo && oldRoot.hi < pivot.hi)
+	oldRoot.right = pivot.left
+	pivot.left = oldRoot
+	oldRoot.maxHi = oldRoot.hi
+	if pivot.hi > oldRoot.maxHi { pivot.maxHi = pivot.hi } else { pivot.maxHi = oldRoot.maxHi }
+	t.root = pivot
+	assert pivot.right == nil && pivot.left == oldRoot
+	assert oldRoot.left == nil && oldRoot.right == nil
+	assert t.root == pivot && t.root.left == oldRoot
+	fold t.Mem()
+	assert Inorder(t) == oldValues && MaxHi(t) == oldMax
+	assert Ordered(t)
+}

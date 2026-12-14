@@ -117,3 +117,11 @@ from 0 at the top, `Backward` from 0 at the bottom.
 vacated slot, releases the backing array on a full drain); long
 grow/drain cycles still reallocate the window — point callers needing
 stable O(1) memory at `stack_sll_ts`.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/stack_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -1,0 +1,14 @@
+= nfa
+
+Thompson-style regular-expression NFAs over 256 byte symbols plus a distinct
+end-of-input symbol, with longest-match simulation and lowest-rule tie-breaking.
+
+== Formal verification
+
+Phase 20 models regex acceptance and abstract NFA moves in Dafny, including
+BOL/EOL handling and unique lowest-rule acceptance. Gobra proves bounded sparse
+set membership/addition and slice safety. Differential tests run 3,200 NFA cases
+against the derivative model and compare DFA/minimized-DFA results. Production
+pointer-graph construction is tested rather than claimed translation-validated.
+See `../verification/manifests/nfa.json` and
+`../verification/results/phase20-report.md`.

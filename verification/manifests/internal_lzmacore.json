@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "package": "internal/lzmacore",
+  "phase": 32,
+  "status": "verified_phase32",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "internal/lzmacore/core.go",
+      "sha256": "76aa6021a791a5da33cb03245485f59df14a99a0299bcdcdca07f723934f52d2"
+    },
+    {
+      "path": "internal/lzmacore/encode.go",
+      "sha256": "a9224ab23b77c38aab7e17e3e6d85f6ab5c30a5af4910da4de10d71d74cfb28c"
+    },
+    {
+      "path": "internal/lzmacore/encode2.go",
+      "sha256": "5731d4d700f1237c746de601786b060b361fef6ca26f3951bf64f48305dd28e6"
+    }
+  ],
+  "covered_symbols": [
+    "Bit",
+    "DecodeDist",
+    "DecodeLen",
+    "DecodeSlot",
+    "Direct",
+    "DistSlot",
+    "EncodeEndMarker",
+    "EncodeLen",
+    "Flush",
+    "LeadingZeros",
+    "Literal",
+    "LzmaDecode",
+    "LzmaDecodeSome",
+    "LzmaDecodeStream",
+    "LzmaEncode",
+    "LzmaEncodeNoFlush",
+    "LzmaState",
+    "MatchState",
+    "NewLzmaState",
+    "NewRangeDecoder",
+    "NewRangeDecoderReader",
+    "NewRcEncoder",
+    "Next",
+    "Normalize",
+    "PosSlotTree",
+    "RangeDecoder",
+    "RcEncoder",
+    "RepState",
+    "ResetProbs",
+    "Reverse",
+    "ShiftLow",
+    "ShortRepState",
+    "Tree"
+  ],
+  "properties": [
+    "range coder normalization and probability bounds",
+    "LZMA/LZMA2 framing and termination",
+    "hostile-input bounds"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/lzma_xz.dfy",
+        "verification/phase32_regression_test.go"
+      ],
+      "differential_test": "TestPhase32"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

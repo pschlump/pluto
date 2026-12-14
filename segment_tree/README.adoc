@@ -84,3 +84,42 @@ link:../segment_tree_ts/[pluto/segment_tree_ts] guards the identical
 API with a `sync.RWMutex` — reads (`Query`/`Value`/`Len`) under the
 read lock, `Update` under the write lock, plus a real `Lock`/`Unlock`
 and `Nl*` methods for compound operations.
+
+== Formal Verification
+
+`segment_tree` is formally verified in Phase 7
+(link:../verification/manifests/segment_tree.json[`verification/manifests/segment_tree.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/segment_tree.dfy[`verification/dafny/segment_tree.dfy`]
+  (1,154/1,154 verified; slowest single verification condition 0.1s) is proved for any
+  monoid, of which the sum is one instance: `size` is the smallest power of two at least
+  `n`; the leaf row holds the data and then the identity; every internal node combines
+  its children; `Query(lo, hi)` is the monoid fold of the half-open range; `Update`
+  assigns the leaf and recombines the path to the root; `Value` is the leaf; and an
+  out-of-range or reversed query reports `false` and changes nothing.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestSegmentTreeDifferentialAgainstDafny`]
+  drives both through the same randomized traces of `Update`, `Query` and `Value` — 14
+  traces of 80 steps with half-open ranges in and out of order — and compares every
+  answer.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/segment_tree_int/segment_tree_int.go[`verification/go2lean/segment_tree_int/`]
+  checks four properties directly on `SegmentTree[int]` — `ValueIsElement`,
+  `QueryIsSum`, `UpdateThenQuery` and `LenEmpty` — against plain sums over the data:
+  **4/4 hold with no counterexample** — each on 2,000 random trials, 4 of the 10
+  properties (the specs, and no-panic and no-hang for every function) on every input of
+  a small domain, and 8 of 8 mutants of the wrapper functions (go2lean's mutation pass
+  mutates the wrapper, not Pluto's code) failing their spec. This is search evidence,
+  not a proof.
+* *Scope & assumptions:*
+  covers the `int` specialization with the sum monoid — the model itself is proved for
+  any monoid; overflow of the numeric type is not modelled.  `NewSegmentTree(empty)`,
+  `NewSegmentTreeFunc` with a nil combine or empty data, and `Update` on a nil tree
+  panic by contract; the nil tolerance of the reads is pinned by regression tests, not
+  modelled.  `MarshalJSON`, `UnmarshalJSON` and the `Lock`/`Unlock` no-ops are SHA-256
+  pinned in the manifest but outside the proof.  The O(log n) bounds are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

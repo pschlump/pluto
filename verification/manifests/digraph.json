@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "package": "digraph",
+  "phase": 21,
+  "status": "verified_phase21",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"digraph/digraph.go","sha256":"c9152daff1ed731eda46c98ae770e6c782bb902e51ddbcd548e2318887aa8a53"},
+    {"path":"digraph/dfs.go","sha256":"3435c2f6737e019cc905950165c10d2712744db5bf57f6a74a2fdd287b30152e"},
+    {"path":"digraph/bfs.go","sha256":"92b67d53d44298248ceabc39154fe35e52156540dc36e25739321841d284cb41"},
+    {"path":"digraph/cycle.go","sha256":"97173cbad6b080289f5f37d7d892293ac9020153264b6162d39a38b7448c2057"},
+    {"path":"digraph/order.go","sha256":"d3a552b563247b986f4cfd7e4c429299a5c044c4ddff6f097a862b22bfcd8a50"},
+    {"path":"digraph/topological.go","sha256":"dcb3bd04745734aaeeaa2a6f8d413f86975874ff8fb071c693da929db3ed8e7f"},
+    {"path":"digraph/scc.go","sha256":"6aa5ee3b2c0303146fdd68ef60a8b2c2ee58242f996f6e196532bd68ca25ecdb"},
+    {"path":"digraph/tarjan_scc.go","sha256":"c56da37230ba1a4ad2859a400c4670d2a5a42e9a540d376e37ffd2c821aa2084"},
+    {"path":"digraph/gabow_scc.go","sha256":"c59824f58a972fb32485a86a7ed70390940520f8674e5f0696072fb84d6268ae"},
+    {"path":"digraph/closure.go","sha256":"540fcb37d986adf2aa6009db5b3d355b782132513b50edd535c9cb30a741427f"}
+  ],
+  "covered_symbols": ["Digraph.AddEdge","Digraph.Reverse","NewDirectedDFS","NewBFSDirectedPaths","NewDirectedCycle","NewTopological","NewKosarajuSCC","NewTarjanSCC","NewGabowSCC","NewTransitiveClosure"],
+  "properties": ["indegree_and_reverse_preserve_edge_multiplicity","closure_is_existential_path_reachability","strong_connectivity_is_mutual_reachability","all_three_scc_algorithms_define_the_same_partition","topological_order_strictly_increases_along_every_walk"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"unbounded_path_scc_and_topological_semantics_with_differential_traces","proof_files":["verification/dafny/graph.dfy","verification/dafny/phase21_driver.dfy"],"differential_test":"verification/dafny/phase21_diff_test.go#TestPhase21GraphSemanticDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_two_vertex_reverse_indegree_memory_proof","proof_files":["verification/gobra/digraph/digraph.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_three_scc_closure_and_topological_regressions","proof_files":["verification/phase21_regression_test.go"]}
+  ],
+  "assumptions": ["SCC identifiers need not be equal across algorithms; their induced partitions are checked for equality.","Directed Eulerian walks are covered by production tests; the shared walk model and undirected certificates cover the common path semantics."],
+  "escape_hatches": []
+}

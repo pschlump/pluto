@@ -72,3 +72,11 @@ tree are no-ops.
 == Concurrency
 
 Safe for concurrent use.  Run the tests with `go test -race`.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/segment_tree_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

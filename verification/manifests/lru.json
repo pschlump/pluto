@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "package": "lru",
+  "phase": 35,
+  "status": "verified_phase35",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lru/capabilities.go",
+      "sha256": "9c47668d6059a566f93ccdf1aa4bc0cfa1803bf0c87763811178ea94f89a3f21"
+    },
+    {
+      "path": "lru/iter.go",
+      "sha256": "87fb1372cd65c7a72035d962ddf23e5a1b4c023da4645a43f57bc22335c3776b"
+    },
+    {
+      "path": "lru/json.go",
+      "sha256": "b886a6a3a8b5c9cab392868083ac426ffdc8234739b1fd1444f9daf5cea6227f"
+    },
+    {
+      "path": "lru/lru.go",
+      "sha256": "b17fb547f92943974415ed89b445ed638cc1ddd7d023fab7c842b2e936420cb5"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Capacity",
+    "Clear",
+    "Delete",
+    "Get",
+    "Len",
+    "Lock",
+    "Lru",
+    "MarshalJSON",
+    "NewLru",
+    "NewLruFunc",
+    "Oldest",
+    "Peek",
+    "PopOldest",
+    "Put",
+    "String",
+    "StringFunc",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "map contents and eviction policy",
+    "counter arithmetic and aging",
+    "capacity and weighted-size conservation"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/cache_policies.dfy",
+        "verification/phase35_regression_test.go"
+      ],
+      "differential_test": "TestPhase35"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

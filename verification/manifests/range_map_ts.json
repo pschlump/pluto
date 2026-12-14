@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "package": "range_map_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "range_map_ts/range_map_ts.go",
+      "sha256": "c6187f1caa62a5534aa5be972212a7c5324fc8df9e01ea9d5044e374f76255b1"
+    }
+  ],
+  "covered_symbols": [
+    "Clear",
+    "Clone",
+    "Compare",
+    "Entries",
+    "EntriesSlice",
+    "Equal",
+    "Get",
+    "IsEmpty",
+    "Len",
+    "NewDiscreteRangeMap",
+    "NewDiscreteRangeMapFunc",
+    "NewRangeMap",
+    "NewRangeMapFunc",
+    "Put",
+    "RangeContaining",
+    "RangeMap",
+    "Remove",
+    "SubRangeMap"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

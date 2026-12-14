@@ -1,0 +1,342 @@
+= search — embedded lexical, vector, and hybrid retrieval
+
+`search` is an immutable, in-memory, multi-field document index. It combines
+BM25 text retrieval, exact keywords, float64 ranges, stored fields, approximate
+HNSW vectors, Boolean composition, phrases, score explanations, and reciprocal
+rank fusion. Document IDs are generic and comparable.
+
+This implements the M0–M4 retrieval/indexing milestones and the M5 hardening core
+in `docs/lucene-replacement-plan.md`. It supports both immutable in-memory and live
+durable indexes, but is not yet a complete Lucene replacement.
+
+== Use
+
+[source,go]
+----
+documents := []search.Document[string]{
+    {ID: "go", Fields: []search.Field{
+        search.Text("title", "Embedded Go Search", true),
+        search.Keyword("language", "go", true),
+        search.Vector("embedding", []float64{1, 0}, false),
+    }},
+    {ID: "java", Fields: []search.Field{
+        search.Text("title", "Embedded Java Search", true),
+        search.Keyword("language", "java", true),
+        search.Vector("embedding", []float64{0.8, 0.2}, false),
+    }},
+}
+index, err := search.New(documents)
+if err != nil {
+    log.Fatal(err)
+}
+query := search.Boolean(
+    search.MustClause(search.Match("title", "embedded search")),
+    search.FilterClause(search.Term("language", "go")),
+)
+hits, err := index.Search(query, 10)
+document, found := index.Document(hits[0].ID)
+----
+
+`VectorSearch(field, vector, k, efSearch)` returns approximate IDs and distances.
+`ExactVectorSearch(field, vector, k)` exhaustively scores all live vectors for
+recall 1.0. `Hybrid`
+runs independent lexical and vector candidate searches and combines their ranks
+with weighted reciprocal rank fusion; it does not add incompatible score scales.
+
+== Fields and analysis
+
+* `Text` runs a configurable analyzer, indexes token frequencies and positions,
+  and scores with BM25. The default is `bm25.UnicodeWords`. `AnalyzeTokens` accepts
+  an `analysis.Pipeline` with offsets, gaps, synonyms, shingles, and other filters.
+* `Keyword` indexes the entire string as one exact term, including an empty string.
+* `Float64` supports `NumberRange` with independent inclusive/exclusive bounds.
+  NaN and infinity are rejected in documents; infinite query bounds are allowed.
+* `Vector` stores copied float64 vectors in an HNSW graph. All values must be
+  finite and dimensions must agree. A document may have only one value per vector
+  field. Configure M, construction breadth, seed, and distance with `FieldConfig`.
+* `MultiVector` permits repeated vectors per document for exact late interaction.
+* `GeoPoint`, `GeoBox`, `GeoPolygon`, and convex `GeoSpherePolygon` values may share
+  a geographic field. Antimeridian boxes split at +/-180. `XYPoint`, `XYBox`, and
+  `XYPolygon` provide a separate planar Cartesian family.
+* A document may repeat text, keyword, and numeric fields. Repeated text values
+  have a one-position gap, preventing phrases from crossing values.
+* The same field name cannot have different kinds in one index.
+* `Stored` controls whether `Document(id)` returns a defensive copy of a field.
+  Unstored input is indexed but not returned.
+
+`Config` defaults to `K1=1.2` and `B=0.75`. A supplied config requires positive
+finite K1 and B in `[0,1]`. A field boost defaults to 1 and must be positive and
+finite. A field may set `Analyze` or `AnalyzeTokens`, but not both. A field with
+neither selects `bm25.UnicodeWords`. The default analyzer is not UAX #29
+segmentation, stemming, stop-word removal, or locale folding.
+`Config.MaxExpansions` defaults to 1024 and bounds dictionary and multi-phrase
+expansion.
+
+== Query semantics
+
+* `Term` performs exact indexed-term lookup without analysis on text or keyword
+  fields.
+* `Match` analyzes text input, removes duplicate nonempty terms, ORs them, and sums
+  their BM25 contributions. On keyword fields it matches the entire input exactly.
+* `Phrase` uses analyzed relative positions, including stop-word gaps and
+  same-position synonym alternatives. It has no slop. `MultiPhrase` accepts raw
+  alternative terms at explicit positions.
+* `Prefix`, `Wildcard`, `Regexp`, `Fuzzy`, and `TermRange` expand the sorted term
+  dictionary. Wildcards use `*`, `?`, and backslash escapes; regexps use Go RE2;
+  fuzzy queries use zero to two Unicode-code-point Levenshtein edits.
+* `DisMax` uses maximum child score plus an optional tie-break contribution.
+  `ConstantScore` and `Boost` wrap other queries.
+* `ParseQuery` supports fielded terms, quoted phrases, parentheses, AND/OR/NOT,
+  `+`/`-`, wildcards, fuzzy suffixes, boosts, and numeric or lexical ranges.
+  Adjacent clauses are ORed and AND binds more tightly. It is deliberately not
+  Lucene's complete query-parser grammar.
+* `Boolean` supports `MustClause`, `ShouldClause`, `FilterClause`, and
+  `MustNotClause`. Filters never contribute to scores. With no required clauses,
+  at least one should clause is required. With required clauses, should clauses
+  are optional unless `BooleanMinShould` sets a minimum. Pure-negative queries
+  return no hits.
+* `MatchAll` returns every document with score 1. Numeric range matches have
+  score 1 when used as positive queries and score 0 when used as filters.
+* `Search` returns descending scores with indexing-order ties. `Count` returns
+  total matches. `Explain` reports lexical terms and Boolean child matches.
+* Unknown fields return no lexical hits. A query applied to a known field of the
+  wrong kind returns an error. `VectorSearch` reports unknown fields as errors.
+* k<=0 returns no hits. Nil indexes behave as empty. The zero `Query` and empty
+  Boolean query are invalid.
+
+BM25 is calculated independently per field and multiplied by that field's boost.
+This is not combined-field BM25F. Phrase scores sum participating term scores;
+they are not asserted to equal Lucene phrase scores.
+
+== Live indexing and durability
+
+`Writer[ID]` supports concurrent `Add`, `Update`, `Delete`, and `Commit` calls.
+`NewSearcher` creates an immutable snapshot; `Searcher.Refresh` atomically replaces
+it. Searches already in progress and callers holding `Searcher.Index()` retain the
+old snapshot. Updates receive new indexing-order positions. `SequenceNumber`
+identifies the latest mutation. Input documents and vectors are copied. Append-only
+refresh reuses unchanged postings and graph mappings and computes changed-statistic
+BM25 scores lazily per queried term; updates/deletes retain the general merge path.
+
+[source,go]
+----
+writer, err := search.NewWriter(search.WriterConfig[string]{
+    Directory: "./index",
+    IDs: search.StringIDCodec(),
+})
+if err != nil { log.Fatal(err) }
+defer writer.Close() // Close does NOT commit.
+_, err = writer.Add(document)
+err = writer.Commit()
+----
+
+Durable writers require deterministic, mutually inverse `IDCodec` functions.
+Configuration and analyzer functions are not serialized; supply compatible
+`WriterConfig.Config` on every open. `CreateOrAppend` recovers existing data and
+`Create` discards it. A single-writer lock uses `flock` on Unix and an exclusive
+lock file on other platforms; stale non-Unix lock files require manual removal
+after confirming that no writer is active.
+
+Each mutation writes a CRC-checksummed WAL record. `Commit` writes and fsyncs a
+commit marker containing the sequence and session base, fsyncs the directory, then
+writes a versioned, checksummed full snapshot to a temporary file, fsyncs it,
+atomically renames it, and fsyncs the directory again. Format version 2 also stores
+lexical postings, numeric values, and HNSW graph segments, allowing direct indexed
+reopen; spatial fields use the version-1 source-document representation and rebuild.
+Invalid or incompatible indexed data falls back to checked source recovery. Recovery applies only
+committed records from the current session beyond the snapshot. Partial trailing
+WAL records are treated as uncommitted; checksum mismatches and malformed complete
+records return `ErrCorruptIndex`. Uncommitted operations are discarded without
+reusing their sequence numbers.
+
+A snapshot error after the WAL commit leaves recovery information intact and can
+be retried. A WAL write error poisons the writer with `ErrWALFailed` until close and
+reopen. In-memory mode has no persistence and `Commit` is a no-op. Closing a writer
+never implicitly commits; existing search snapshots remain usable.
+
+== Concurrency
+
+An index is immutable and supports concurrent queries and stored-document reads.
+Writer serializes mutations and commits; Searcher.Refresh coordinates with writers
+and publishes with an atomic pointer, so queries and refreshes can run concurrently.
+No `_ts` twin is needed. Caller-provided analyzers and distance functions must
+support the concurrency at which they are used. Query values contain cloned
+Boolean clause slices but should otherwise be treated as immutable.
+
+== Advanced vector and spatial retrieval
+
+* `FilteredVectorSearch` applies a lexical/structured filter. Filters with at most
+  k documents use exact search immediately. Accept-filtered HNSW traversal can walk
+  rejected vertices but retains only accepted candidates; underfilled approximate
+  results trigger exact fallback. High-breadth requests may select exact search when
+  graph exploration is unlikely to be cheaper. Exact paths evaluate stored vectors
+  directly with bounded top-k selection rather than copying and sorting all candidates.
+* `VectorRecall` measures mean recall@k against exact search. `DotProductDistance`
+  in `vector_search` supplies a monotone nonnegative mapping for dot-product indexes.
+* `LateInteractionSearch` sums each query vector's nearest document-vector distance
+  over repeated multi-vector fields. It is exact and deterministic.
+* `GeoWithin` returns shapes intersecting a box. `GeoContainsPoint` includes polygon
+  boundaries. R-trees prune candidates and exact geometry checks reject false
+  positives, including containment and edge crossings. Spatial fields survive
+  writer merges and deletions. Geographic boxes split at the antimeridian. Convex
+  spherical polygons support great-circle point containment. Cartesian queries use
+  exact planar geometry. GeoWithin does not evaluate spherical polygon/box overlap.
+
+== Application-facing retrieval
+
+`SearchWith(ctx, SearchOptions[ID])` returns `SearchResults[ID]` with a page, total
+query hits, optional next cursor, and facets. `Searcher` exposes the same method over
+its current snapshot.
+
+* `K` defaults to 10. `Fields` selects stored-field projections; nil selects all
+  stored fields and a non-nil empty slice selects none.
+* `Sort` uses the first stored text, keyword, or float64 value. Missing values sort
+  last, followed by descending score and indexing-order ties. Vector fields are not
+  sortable.
+* `After` accepts a snapshot-bound offset `Cursor`. Refreshing changes the index
+  generation and causes `ErrCursorMismatch` instead of silently changing a page.
+* Context cancellation is checked during collection. `MaxMatches` defaults to
+  100,000 and returns `ErrResourceLimit` on excess. A `Collector` observes every
+  original match.
+* `Facets` count distinct matching documents per analyzed text term, exact keyword,
+  or float64 value. Results sort by descending count then ascending value.
+* `Highlights` use stored text and analyzed offsets, with configurable tags,
+  UTF-8-safe fragments, and fragment limits. Custom legacy string analyzers require
+  migration to `AnalyzeTokens`; character filters that change offsets may make
+  original-text highlighting unsuitable.
+* `Rerank` reorders or eliminates a bounded candidate prefix. `Candidates` defaults
+  to at least 100 or the requested page end. Total and facets continue to describe
+  the original query matches.
+* `AfterKey` uses a unique document ID plus snapshot and sort fingerprints instead
+  of an offset. `NextKey` resumes after the last returned document in the same order.
+* `TermVector` returns frequencies, copied positions, and best-effort offsets;
+  `MoreLikeThis` uses the source's ten strongest TF-IDF terms. `SuggestTerms` and
+  `Complete` provide spelling and prefix suggestions.
+* `GroupBy` returns top groups and bounded hits with full per-group totals.
+  `JoinChildren` and `JoinParents` join stored keys in either direction and exclude
+  the source query's document set. `Writer.AddBlock` atomically indexes document
+  blocks.
+* `SearchCached` uses a typed concurrent LRU with generation-scoped entries,
+  defensive copies, explicit invalidation, and hit/miss statistics.
+
+== Complexity
+
+Compiled iterators emit internal document IDs in increasing order. Selective
+lexical queries cost `O(selected posting advances + matches log k)`; sequential
+advancement is `O(1)` and skips use galloping plus binary search. Match-all scans
+`N` documents. Number ranges binary-search values, then sort and deduplicate only
+matching document IDs. Each primitive term filter/exclusion can use an `N/8`-byte
+bitset. Other per-query memory is proportional to query terms, clauses, and `k`.
+Top-k uses a typed bounded heap. BM25 contributions are precomputed per posting when
+an immutable snapshot is built or merged. Filters, exclusions, and `Count` do not
+compute unused BM25 scores.
+
+Phrase evaluation intersects term streams from the rarest term and performs a
+coordinated linear position scan. Common top-level term and disjunction queries
+use allocation-free-per-hit collectors; one-term-plus-bitset Boolean queries have
+a specialized path. Document retrieval copies stored vector data. Construction
+is expected `O(total tokens + N log N)` for numeric sorting plus HNSW graph
+construction. Vector and hybrid complexity and recall depend on HNSW settings
+and data distribution.
+
+== Explicit limitations
+
+Refresh analyzes only pending documents and merges existing postings and vector
+segments without rebuilding them. `Compact` and `StartCompactor` provide explicit
+and interval-based merge scheduling. `ApplyBatch` and `DeleteQuery` are atomic under
+the writer lock. `SyncCommit`, `SyncWrites`, and `SyncNone` select sync policy;
+WAL compaction is automatic unless `RetainWAL` is set. `MaxPendingDocuments`,
+`MaxWALBytes`, and `WriterStats` provide limits and accounting. Commit deliberately
+writes a full snapshot; mmap and future format migration are optional work.
+
+Span/interval queries, function scoring, BM25F, alternate similarities, and Lucene
+file-format compatibility remain absent. Character-filter offsets are not mapped
+back to original input. Compact/quantized vectors reconstruct for distance calls,
+trading memory for query work. Spherical polygons must be convex and do not support
+GeoWithin box overlap. See the phased roadmap before using this package as a
+complete Lucene replacement.
+
+== Production hardening
+
+* `InspectIndex` validates committed state and reports `WriterStats` without an
+  active writer. `RepairIndex` discards uncommitted trailing data, writes a fresh
+  snapshot, rotates the WAL, and removes abandoned temporary files. Complete
+  checksum/corruption errors are returned rather than silently repaired.
+* `WriterConfig.OnEvent` reports commit, refresh, and compact operations after locks
+  are released. Events include time, duration, sequence, document count, and error;
+  callbacks may safely call `Stats`.
+* Parser, analysis, wildcard, fuzzy, and snapshot decoding have Go fuzz targets.
+  Wildcard and fuzzy fuzzing compare against independent regexp/edit-distance oracles.
+  Short real fuzz runs have passed, and affected packages cross-compile for 32-bit
+  Linux and big-endian s390x.
+* `docs/lucene-parity-matrix.md` records implemented, partial, and absent Lucene
+  capabilities with semantic differences.
+
+== Benchmarks
+
+`benchmarks/lucene/` runs equivalent generated workloads against Lucene 10.5.1
+with JMH and Go benchmarks. The smoke harness validates match counts and vector
+identity before timing. Its results are workload-specific and are not evidence of
+general superiority.
+
+The recorded M0 comparison is in `benchmarks/lucene/README.md`. After the compiled
+iterator pass, two-term disjunction measured 23.3 µs versus Lucene's 31.6 µs and
+rare-term search measured 0.124 µs versus 1.53 µs. Boolean/filter was at rough
+parity (44.9 versus 44.3 µs). Common-term, phrase, and vector paths remained
+slower. Typical lexical allocations fell from about 92 KiB to under 1 KiB, and
+Boolean/filter allocations from about 277 KiB to 2.7 KiB. These short Apple M4 Max
+measurements are a baseline for M6, not release-level benchmark evidence.
+
+The pre-M6 expanded-query smoke run measured prefix at 14.5 µs versus 7.58 µs,
+wildcard at 192.3 µs versus 7.60 µs, and one-edit fuzzy at 552.2 µs versus
+29.2 µs for Lucene. The M4 filtered-vector baseline measured 2.026 ms versus
+Lucene's 12.5 µs and allocated about 1.33 MiB per query.
+
+The first M6 pass uses precomputed posting scores, prefix-restricted compiled
+wildcards, bounded fuzzy matching, direct Float64 distances, typed HNSW heaps, and
+accept-filtered traversal. In the final short run, wildcard measured 9.77 µs, fuzzy
+81.2 µs, and filtered vectors 38.2 µs; two-term (19.4 µs), Boolean/filter (40.5 µs),
+and rare-term (0.114 µs) queries led their Lucene counterparts. Common-term, phrase,
+fuzzy, vector, and filtered-vector queries still trailed. Fuzzy uses about 1.05 KiB/7
+allocations and filtered vectors 15.2 KiB/18. These unsupported-JDK smoke results are
+not matched-recall or statistical release claims; see `benchmarks/lucene/README.md`.
+
+The M6 second pass adds direct term filters, exact HNSW scans, dictionary rune/ASCII
+metadata, a two-term phrase path, and fast vector norms with scaled fallback. A full
+five-Go-process/three-JMH-fork run on supported JDK 21 measured ordinary vectors at
+2.889 µs versus 7.447 µs and filtered vectors at 6.442 µs versus 11.862 µs. Rare-term,
+two-term, and Boolean/filter queries also led. Exact recall-1.0 vector searches trailed
+at 151.44 µs versus 129.65 µs, fuzzy at 66.21 µs versus 27.20 µs, and broad filtered
+vectors at 310.30 µs versus 34.60 µs. Approximate Go recall was 1.0 while Lucene's was
+lower, so those are explicitly unequal-recall results. The full table and limitations
+are in `benchmarks/lucene/README.md`.
+
+The third pass limits HNSW sorting to returned hits, uses generic sorting and pooled
+generation-stamped visited arrays, generates short ASCII one-edit neighborhoods when
+cheaper than dictionary scans, and selects exact filtered scans for sufficiently broad
+requests. Fuzzy generation and wildcard/matcher fuzzers retain independent oracles.
+The third full run measured fuzzy at 15.38 µs versus Lucene's 27.39 µs, ordinary vectors
+at 1.652 µs versus 7.094 µs, filtered vectors at 4.876 µs versus 12.393 µs, and broad
+unfiltered vectors at 61.84 µs versus 168.44 µs. Broad filtered vectors remained slower
+at 92.72 µs versus 34.60 µs and deliberately use exact recall at that setting. Exact
+vector paths also remained slightly slower. See the complete third-pass table and
+unequal-recall qualifications in `benchmarks/lucene/README.md`.
+
+The fourth pass precomputes ten ranked posting indexes per term for direct single-term
+results through k=10, adds a top-level two-term phrase collector, and accelerates default
+Euclidean HNSW distance with an unrolled finite-input loop and checked fallback. Larger
+lexical pages and custom distance functions retain their general implementations.
+The fourth full run measured common-term/prefix/wildcard queries at 0.165/0.238/0.302 µs,
+fuzzy at 5.955 µs, exact vectors at 98.70 µs, and exact filtered vectors at 66.06 µs,
+all below their Lucene counterparts. Phrase measured 53.32 µs versus 52.75 µs (near
+parity with overlapping ranges). Broad filtered exact-recall Go took 68.13 µs, below
+Lucene exact's 76.79 µs but above its lower-recall approximate 34.48 µs. Full evidence
+and qualifications are in `benchmarks/lucene/README.md`.
+
+== Formal Verification
+
+Phase 52 pins the production sources in `verification/manifests/search.json`.
+The DAFNY model covers Unicode token offsets, position gaps, and structured-filter adjacency, Boolean/phrase acceptance, stable top-k, and cursor generation isolation, filtered-vector exactness and committed-only WAL recovery with bounded frames. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

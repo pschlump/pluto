@@ -1,0 +1,11 @@
+{
+  "schema_version":1,"package":"bzip2","phase":31,"status":"verified_phase31","updated":"2026-12-13",
+  "source_files":[{"path":"bzip2/bzip2.go","sha256":"40d629e97dc1dad7adb63cac3301c655cabb55ec46ccb4034bec7228aec62a7c"},{"path":"bzip2/expand.go","sha256":"de98b4bba88aa88c56a0827382fe28abe6af9ca7c8fbb1efc612307cb48d74fc"},{"path":"bzip2/huff.go","sha256":"e958e16a7ea027a44a72f69c1ddd2786a79a5db03e24b556b783f227f9d0bfd4"},{"path":"bzip2/bits.go","sha256":"16675e82c49c5a9f2383bf55ba0bc18237fb25d9484aa9152af251a91566ca1b"},{"path":"bzip2/stream.go","sha256":"f8782f335b5c3767fd36befd61c0feb619196d30d59f639471a0e54eed1677e5"}],
+  "covered_symbols":["Compress","CompressLevel","Expand","NewReader","NewWriter","rleFill","bwt","emitZeroRun","decodeBlock"],
+  "properties":["rle1_chunk_limit_259","bwt_inverse_bijection","move_to_front_permutation","bijective_runa_runb_expansion","multi_table_and_hostile_input_bounds"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"rle_bwt_mtf_and_zero_run_model","proof_files":["verification/dafny/lz4_bzip2.dfy","verification/dafny/phase31_driver.dfy"],"differential_test":"verification/dafny/phase31_diff_test.go"},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"stdlib_interoperability_round_trips_and_streaming","proof_files":["verification/phase31_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"31_exact_source_mutations_across_lz4_and_bzip2","proof_files":["verification/phase31_mutations.py"]}
+  ],"assumptions":["The model isolates the reversible transformations; real-Go tests and the standard-library reader pin the complete bitstream and CRC framing."],"escape_hatches":[]
+}

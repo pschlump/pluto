@@ -19,3 +19,11 @@ atomic and preserves existing inverse views.
 
 Use `NewHashBiMap` for comparable keys and values or `NewHashBiMapFunc` for
 custom equality/hash functions. The zero value is empty and read-only.
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/bimap_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

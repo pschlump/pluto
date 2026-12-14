@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "package": "g_lib",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "g_lib/generic_functions.go",
+      "sha256": "5d5536957ec8c25d33fb2ff6c78cbc26f4ec83ffbaa54dd4a584001e65d84779"
+    },
+    {
+      "path": "g_lib/math.go",
+      "sha256": "ed42ef8bba7db895f476abf7166ed794edbf6635e847b3ee0003cb10c8de3395"
+    },
+    {
+      "path": "g_lib/point2d.go",
+      "sha256": "2f0b4107b31360a3f0ec097a457c0d8c84369f0be5940c41e2316506a5536758"
+    }
+  ],
+  "covered_symbols": [
+    "Min",
+    "Max",
+    "MinArray",
+    "MaxArray",
+    "IfTrue",
+    "InArray",
+    "LocationInArray",
+    "ArrayHas",
+    "EqualSlice",
+    "RemoveAt",
+    "RemoveComparable",
+    "Unique",
+    "ToBoolMap",
+    "Abs",
+    "Pow",
+    "Point2D.DistanceSquaredTo",
+    "CompareXY",
+    "CompareYX",
+    "Area2",
+    "CCW",
+    "Point2D.PolarOrder",
+    "RectHV.Contains",
+    "RectHV.Intersects",
+    "RectHV.DistanceSquaredTo"
+  ],
+  "properties": [
+    "Min_Max_MinArray_MaxArray_LocationInArray_InArray_ArrayHas_EqualSlice_RemoveAt_RemoveComparable_Unique_ToBoolMap_Abs_and_Pow_satisfy_exact_specs",
+    "CompareXY_and_CompareYX_are_strict_total_orders_on_Point2D",
+    "DistanceSquared_is_nonnegative_symmetric_and_zero_iff_equal",
+    "Area2_and_CCW_satisfy_skew_symmetry_cyclic_and_translation_invariance_and_degeneracy_zero",
+    "PolarCompare_is_reflexive_and_antisymmetric",
+    "RectHV_Contains_is_closed_and_empty_when_inverted_and_Intersects_is_symmetric_and_reflexive_on_valid_rects",
+    "RectHV_DistanceSquaredTo_is_exact_minimum_squared_distance_over_all_points_in_rect",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/g_lib.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10GLibDiff"
+    },
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "ieee_special_value_signed_zero_and_recursive_rounding_error_model",
+      "proof_files": ["verification/dafny/ieee754.dfy"]
+    },
+    {
+      "tool": "go",
+      "tool_version": "1.27.4",
+      "claim_type": "degenerate_fma_nan_infinity_and_signed_zero_regressions_plus_12_mutations",
+      "proof_files": ["verification/phase27_regression_test.go", "verification/phase27_mutations.py"]
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/g_lib_int/g_lib_int.go"
+      ],
+      "translation_status": "All reached functions of g_lib and g_lib_int translate complete (zero partial warnings).",
+      "bounds": "8/8 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (20 properties: 10 no_panic, 2 no_hang, 8 postcondition; 18/20 exhausted; 2/2 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Phase 27 ieee754.dfy models NaN/±Inf and signed-zero predicates over mathematical reals and proves a generic two-rounding relative-error recurrence with Welford, FFT butterfly, and Gauss correction instantiations. The FMA contraction guard and real float64 overflow behavior are pinned by Phase 27 real-Go regressions; this is not a bit-level formalization of every hardware rounding mode.",
+    "Signed integer overflow in Abs(MinInt) and Pow is explicitly undocumented/ignored by Go and excluded from the unbounded integer model.",
+    "Remove (reflect.DeepEqual), KeysForStringMap/GetMapKeys/SortedKeysForStringMap, SortSlice, FormatSorted, Ptr, and Point2D.DistanceTo (math.Sqrt) / String are SHA-256 pinned but outside the formal proof models."
+  ],
+  "escape_hatches": []
+}

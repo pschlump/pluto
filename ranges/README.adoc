@@ -10,3 +10,54 @@ Checked signed/unsigned DiscreteDomain values detect successor, predecessor, and
 distance overflow. Canonical uses discrete closed-open form. ContiguousSet is
 lazy and supports finite-domain extrema, exact size/rank, membership, and early-
 stoppable iteration without materializing the set. No `_ts` twin is needed.
+
+== Formal Verification
+
+`ranges` is formally verified in Phase 7
+(link:../verification/manifests/ranges.json[`verification/manifests/ranges.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/ranges.dfy[`verification/dafny/ranges.dfy`] (602/602
+  verified; slowest single verification condition 5.3s) models a range as its two cuts
+  and proves that `Contains` is membership between them; that `compareLower`,
+  `compareUpper` and `compareLowerUpper` are the cut order; that `Encloses` is inclusion
+  of both cuts and so of every point; that `IsConnected` is each lower bound reaching
+  the other's upper bound; that `Intersection` is the meet and `Span` the join, holding
+  exactly the common points and the smallest enclosing range; that `Equal` is identity
+  of bounds; that `Canonical` is the closed-open equivalent over a checked discrete
+  domain — modelled as every Go integer type's domain, with its successors,
+  predecessors, extrema and distances; and that `ContiguousSet` is exactly the domain
+  points of its range, with `Len`, `Rank` and `All`.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestRangesDifferentialAgainstDafny`]
+  compares 60 random pairs of ranges of every kind — bounded on both sides, on one side,
+  on neither, the empty forms, and ones the constructors reject — on `IsEmpty`,
+  `Contains`, `Encloses`, `IsConnected`, `Intersection`, `Span` and `Equal`; then 40
+  random contiguous sets over small domains and eight fixed cases over Go's signed 8-bit
+  domain on `IsEmpty`, `Len`, `Contains`, `Rank`, `All` with early stopping and the
+  canonical range.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/ranges_int/ranges_int.go[`verification/go2lean/ranges_int/`]
+  checks nine properties directly on `Range[int]` and `ContiguousSet[int]` — `Contains`,
+  `Encloses`, `Connected`, `Span`, `Intersection`, `Equal`, `SetLen`, `SetContains` and
+  `SetRank` — against integer arithmetic on the endpoints
+  (`verification/go2lean/rangekinds/`): **9/9 hold with no counterexample** — each on
+  2,000 random trials, 8 of the 18 properties (the specs, and no-panic and no-hang for
+  every function) on every input of a small domain, and 15 of 15 mutants of the wrapper
+  functions (go2lean's mutation pass mutates the wrapper, not Pluto's code) failing
+  their spec. This is search evidence, not a proof.
+* *Scope & assumptions:*
+  covers the `int` specialization; the model's `Dom(min, max)` is every fixed-width
+  integer type's checked domain — `SignedDomain` and `UnsignedDomain` of each width —
+  whose `Distance` results are modelled as the integers their `uint64` values denote. 
+  The panics are by contract and pinned by regression tests: reversed endpoints and `(a, a)`
+  in the constructors, `Intersection` of disconnected ranges, a nil comparison function,
+  and `NewContiguousSet` on an unbounded range over a domain lacking the needed
+  extremum.  `ContainsAll`, the comparator accessors and unsigned wrapping of `Distance`
+  outside the signed range are outside the proof; the domain operations are proved under
+  `DomMatchesCmp` — that the comparator agrees with the integer order, as every library
+  domain's does — not for an arbitrary caller's.  The O(1) bounds are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

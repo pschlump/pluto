@@ -71,3 +71,11 @@ concurrent touch/read with exact final counts (each Touch is atomic —
 nothing lost), concurrent add/delete with present-count ⟺ `Len`
 agreement, and the eviction-shaped `Lock`+`Nl*` compound racing
 writers — the `ExampleLfu_Lock` checked example shows the same scan.
+
+== Formal Verification
+
+Phase 40 pins the production sources in `verification/manifests/lfu_ts.json`.
+The TLA model covers cache policy under mutual exclusion, bounded event rings and stale-event suppression, merge snapshots and atomic count caches. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

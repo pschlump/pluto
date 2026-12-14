@@ -1,0 +1,370 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+//
+// Phase 10 Gobra separation-logic proof for pluto/set_view.MutableView
+// (set_view/writable.go; specialized to int with an explicit backing IntSet
+// and a range-predicate filter [lo, hi]).
+//
+// Proves separation-logic heap ownership and live write-through semantics of
+// MutableView:
+//   - View(v) owns v's fields and exclusively owns the backing IntSet's heap
+//     node chain (SetMem(v.set));
+//   - Wrap(s) creates an unfiltered live view; FilterRange(s, lo, hi) creates
+//     a filtered live view accepting lo <= x <= hi;
+//   - Contains(x) returns true iff x is in the view domain AND present in the
+//     backing set, without mutating the heap;
+//   - Insert(x) rejects out-of-domain values (errOutside == true) leaving the
+//     backing set's heap and element sequence completely unchanged, and writes
+//     through to the backing set when accepted;
+//   - Delete(x) ignores out-of-domain values (returns false, backing set
+//     unchanged — never deletes hidden elements), and deletes from the backing
+//     set when accepted;
+//   - Truncate() clears the entire backing set when unfiltered, and removes
+//     every accepted element while preserving every excluded element when
+//     filtered.
+//
+// Zero escape hatches (no assume / inhale / exhale / axiom / decreases _).
+
+package set_view_gobra
+
+type setNode struct {
+	val  int
+	next *setNode
+}
+
+type IntSet struct {
+	head   *setNode
+	length int
+}
+
+type MutableView struct {
+	backing    *IntSet
+	lo         int
+	hi         int
+	unfiltered bool
+}
+
+// Acyclic singly linked chain of exact length n.
+pred NodeChain(head *setNode, n int) {
+	n >= 0 &&
+	(n == 0 ==> head == nil) &&
+	(n > 0 ==> head != nil && acc(&head.val) && acc(&head.next) && NodeChain(head.next, n-1))
+}
+
+ghost
+requires NodeChain(head, n)
+ensures len(res) == n
+decreases n
+pure func chainElems(head *setNode, n int) (res seq[int]) {
+	return unfolding NodeChain(head, n) in
+		(n == 0 ? seq[int]{} : seq[int]{head.val} ++ chainElems(head.next, n-1))
+}
+
+ghost
+decreases len(s)
+pure func hasElem(s seq[int], x int) bool {
+	return len(s) == 0 ? false : (s[0] == x || hasElem(s[1:], x))
+}
+
+ghost
+decreases len(s)
+pure func distinct(s seq[int]) bool {
+	return len(s) == 0 ? true : (!hasElem(s[1:], s[0]) && distinct(s[1:]))
+}
+
+pred SetMem(s *IntSet) {
+	acc(&s.head) && acc(&s.length) && s.length >= 0 &&
+	NodeChain(s.head, s.length) &&
+	distinct(chainElems(s.head, s.length))
+}
+
+ghost
+requires SetMem(s)
+ensures distinct(res)
+decreases
+pure func setElems(s *IntSet) (res seq[int]) {
+	return unfolding SetMem(s) in chainElems(s.head, s.length)
+}
+
+pred View(v *MutableView) {
+	acc(&v.backing) && acc(&v.lo) && acc(&v.hi) && acc(&v.unfiltered) &&
+	v.backing != nil && SetMem(v.backing)
+}
+
+ghost
+decreases
+pure func accepts(unfiltered bool, lo int, hi int, x int) bool {
+	return unfiltered || (lo <= x && x <= hi)
+}
+
+ghost
+requires View(v)
+decreases
+pure func viewBackingElems(v *MutableView) seq[int] {
+	return unfolding View(v) in setElems(v.backing)
+}
+
+ghost
+requires View(v)
+decreases
+pure func viewAccepts(v *MutableView, x int) bool {
+	return unfolding View(v) in accepts(v.unfiltered, v.lo, v.hi, x)
+}
+
+// -----------------------------------------------------------------------------
+// Backing IntSet operations
+// -----------------------------------------------------------------------------
+
+requires NodeChain(head, n)
+ensures NodeChain(head, n)
+ensures chainElems(head, n) == old(chainElems(head, n))
+ensures found == hasElem(chainElems(head, n), x)
+decreases n
+func nodeHas(head *setNode, ghost n int, x int) (found bool) {
+	ghost es := chainElems(head, n)
+	unfold NodeChain(head, n)
+	if head == nil {
+		fold NodeChain(head, n)
+		return false
+	}
+	if head.val == x {
+		fold NodeChain(head, n)
+		return true
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	found = nodeHas(head.next, n-1, x)
+	fold NodeChain(head, n)
+	return found
+}
+
+requires NodeChain(head, n) && distinct(chainElems(head, n))
+ensures NodeChain(newHead, newN) && distinct(chainElems(newHead, newN))
+ensures deleted == hasElem(old(chainElems(head, n)), x)
+ensures newN == n - (deleted ? 1 : 0)
+ensures forall y int :: hasElem(chainElems(newHead, newN), y) ==
+	(y != x && hasElem(old(chainElems(head, n)), y))
+decreases n
+func nodeDelete(head *setNode, n int, x int) (newHead *setNode, deleted bool, newN int) {
+	ghost es := chainElems(head, n)
+	unfold NodeChain(head, n)
+	if head == nil {
+		fold NodeChain(head, n)
+		return nil, false, 0
+	}
+	if head.val == x {
+		nxt := head.next
+		assert es[1:] == chainElems(nxt, n-1)
+		assert !hasElem(es[1:], x)
+		return nxt, true, n - 1
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	hv := head.val
+	nextHead, ok, nextN := nodeDelete(head.next, n-1, x)
+	ghost tailEs := chainElems(nextHead, nextN)
+	head.next = nextHead
+	fold NodeChain(head, nextN+1)
+	assert chainElems(head, nextN+1)[0] == hv
+	assert chainElems(head, nextN+1)[1:] == tailEs
+	return head, ok, nextN + 1
+}
+
+// Filter out all nodes accepted by [lo, hi] (used by filtered Truncate).
+requires NodeChain(head, n) && distinct(chainElems(head, n))
+ensures NodeChain(newHead, newN) && distinct(chainElems(newHead, newN))
+ensures forall y int :: hasElem(chainElems(newHead, newN), y) ==
+	(hasElem(old(chainElems(head, n)), y) && !accepts(false, lo, hi, y))
+decreases n
+func nodeDeleteAccepted(head *setNode, n int, lo int, hi int) (newHead *setNode, newN int) {
+	ghost es := chainElems(head, n)
+	unfold NodeChain(head, n)
+	if head == nil {
+		fold NodeChain(head, n)
+		return nil, 0
+	}
+	assert es[1:] == chainElems(head.next, n-1)
+	hv := head.val
+	restHead, restN := nodeDeleteAccepted(head.next, n-1, lo, hi)
+	if lo <= hv && hv <= hi {
+		return restHead, restN
+	}
+	ghost tailEs := chainElems(restHead, restN)
+	head.next = restHead
+	fold NodeChain(head, restN+1)
+	assert chainElems(head, restN+1)[0] == hv
+	assert chainElems(head, restN+1)[1:] == tailEs
+	return head, restN + 1
+}
+
+ensures s != nil && SetMem(s) && setElems(s) == seq[int]{}
+decreases
+func NewIntSet() (s *IntSet) {
+	s = &IntSet{head: nil, length: 0}
+	fold NodeChain(s.head, 0)
+	fold SetMem(s)
+	return s
+}
+
+requires s != nil && SetMem(s)
+ensures SetMem(s) && setElems(s) == old(setElems(s))
+ensures found == hasElem(setElems(s), x)
+decreases
+func (s *IntSet) Contains(x int) (found bool) {
+	unfold SetMem(s)
+	found = nodeHas(s.head, s.length, x)
+	fold SetMem(s)
+	return found
+}
+
+requires s != nil && SetMem(s)
+ensures SetMem(s)
+ensures added == !hasElem(old(setElems(s)), x)
+ensures forall y int :: hasElem(setElems(s), y) == (y == x || hasElem(old(setElems(s)), y))
+decreases
+func (s *IntSet) Insert(x int) (added bool) {
+	unfold SetMem(s)
+	if nodeHas(s.head, s.length, x) {
+		fold SetMem(s)
+		return false
+	}
+	n := &setNode{val: x, next: s.head}
+	s.head = n
+	s.length++
+	fold NodeChain(s.head, s.length)
+	assert chainElems(s.head, s.length)[0] == x
+	assert chainElems(s.head, s.length)[1:] == old(setElems(s))
+	fold SetMem(s)
+	return true
+}
+
+requires s != nil && SetMem(s)
+ensures SetMem(s)
+ensures deleted == hasElem(old(setElems(s)), x)
+ensures forall y int :: hasElem(setElems(s), y) == (y != x && hasElem(old(setElems(s)), y))
+decreases
+func (s *IntSet) Delete(x int) (deleted bool) {
+	unfold SetMem(s)
+	newHead, ok, newN := nodeDelete(s.head, s.length, x)
+	s.head = newHead
+	s.length = newN
+	fold SetMem(s)
+	return ok
+}
+
+requires s != nil && SetMem(s)
+ensures SetMem(s) && setElems(s) == seq[int]{}
+decreases
+func (s *IntSet) Truncate() {
+	unfold SetMem(s)
+	s.head = nil
+	s.length = 0
+	fold NodeChain(s.head, 0)
+	fold SetMem(s)
+}
+
+// -----------------------------------------------------------------------------
+// Live write-through MutableView operations (set_view/writable.go)
+// -----------------------------------------------------------------------------
+
+requires s != nil && SetMem(s)
+ensures v != nil && View(v)
+ensures viewBackingElems(v) == old(setElems(s))
+ensures forall x int :: viewAccepts(v, x)
+decreases
+func Wrap(s *IntSet) (v *MutableView) {
+	v = &MutableView{backing: s, lo: 0, hi: 0, unfiltered: true}
+	fold View(v)
+	return v
+}
+
+requires s != nil && SetMem(s)
+ensures v != nil && View(v)
+ensures viewBackingElems(v) == old(setElems(s))
+ensures forall x int :: viewAccepts(v, x) == (lo <= x && x <= hi)
+decreases
+func FilterRange(s *IntSet, lo int, hi int) (v *MutableView) {
+	v = &MutableView{backing: s, lo: lo, hi: hi, unfiltered: false}
+	fold View(v)
+	return v
+}
+
+requires v != nil && View(v)
+ensures View(v)
+ensures viewBackingElems(v) == old(viewBackingElems(v))
+ensures forall x int :: viewAccepts(v, x) == old(viewAccepts(v, x))
+ensures found == (viewAccepts(v, val) && hasElem(viewBackingElems(v), val))
+decreases
+func (v *MutableView) Contains(val int) (found bool) {
+	unfold View(v)
+	if !v.unfiltered && (val < v.lo || val > v.hi) {
+		fold View(v)
+		return false
+	}
+	found = v.backing.Contains(val)
+	fold View(v)
+	return found
+}
+
+// Go's MutableView.Insert: writes through iff accepted; returns errOutside == true
+// with zero mutation to the backing set when rejected.
+requires v != nil && View(v)
+ensures View(v)
+ensures forall x int :: viewAccepts(v, x) == old(viewAccepts(v, x))
+ensures errOutside == !viewAccepts(v, val)
+ensures errOutside ==> (!added && viewBackingElems(v) == old(viewBackingElems(v)))
+ensures !errOutside ==> (
+	added == !hasElem(old(viewBackingElems(v)), val) &&
+	(forall y int :: hasElem(viewBackingElems(v), y) == (y == val || hasElem(old(viewBackingElems(v)), y))))
+decreases
+func (v *MutableView) Insert(val int) (added bool, errOutside bool) {
+	unfold View(v)
+	if !v.unfiltered && (val < v.lo || val > v.hi) {
+		fold View(v)
+		return false, true
+	}
+	added = v.backing.Insert(val)
+	fold View(v)
+	return added, false
+}
+
+// Go's MutableView.Delete: ignores out-of-domain values without touching backing.
+requires v != nil && View(v)
+ensures View(v)
+ensures forall x int :: viewAccepts(v, x) == old(viewAccepts(v, x))
+ensures !viewAccepts(v, val) ==> (!deleted && viewBackingElems(v) == old(viewBackingElems(v)))
+ensures viewAccepts(v, val) ==> (
+	deleted == hasElem(old(viewBackingElems(v)), val) &&
+	(forall y int :: hasElem(viewBackingElems(v), y) == (y != val && hasElem(old(viewBackingElems(v)), y))))
+decreases
+func (v *MutableView) Delete(val int) (deleted bool) {
+	unfold View(v)
+	if !v.unfiltered && (val < v.lo || val > v.hi) {
+		fold View(v)
+		return false
+	}
+	deleted = v.backing.Delete(val)
+	fold View(v)
+	return deleted
+}
+
+// Go's MutableView.Truncate: clears whole backing set when unfiltered, or
+// deletes only accepted elements while preserving all excluded elements.
+requires v != nil && View(v)
+ensures View(v)
+ensures forall x int :: viewAccepts(v, x) == old(viewAccepts(v, x))
+ensures forall y int :: hasElem(viewBackingElems(v), y) ==
+	(hasElem(old(viewBackingElems(v)), y) && !viewAccepts(v, y))
+decreases
+func (v *MutableView) Truncate() {
+	unfold View(v)
+	if v.unfiltered {
+		v.backing.Truncate()
+		fold View(v)
+		return
+	}
+	unfold SetMem(v.backing)
+	newHead, newN := nodeDeleteAccepted(v.backing.head, v.backing.length, v.lo, v.hi)
+	v.backing.head = newHead
+	v.backing.length = newN
+	fold SetMem(v.backing)
+	fold View(v)
+}

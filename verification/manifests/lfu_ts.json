@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "package": "lfu_ts",
+  "phase": 40,
+  "status": "verified_phase40",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lfu_ts/capabilities.go",
+      "sha256": "53d432cdff6f341d4fd81e96639845b44529cc1dbfd2b398d4af66aeafe9fd59"
+    },
+    {
+      "path": "lfu_ts/json.go",
+      "sha256": "e1bc1c384040359a669b78e6ef055e00d39f4123f301a94ea7de3f8f58d61ae4"
+    },
+    {
+      "path": "lfu_ts/lfu.go",
+      "sha256": "5677ec25e5ed85344504202a6de863d1b00e07fe55c06228f15baf846fe812df"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "Counter",
+    "Delete",
+    "IdleMinutes",
+    "Keys",
+    "Len",
+    "Lfu",
+    "Lock",
+    "MarshalJSON",
+    "MorrisCounter",
+    "NewLfu",
+    "NewLfuWithClock",
+    "NlAdd",
+    "NlCounter",
+    "NlDelete",
+    "NlIdleMinutes",
+    "NlKeys",
+    "NlLen",
+    "NlTouch",
+    "NlTruncate",
+    "String",
+    "StringFunc",
+    "Touch",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "cache policy under mutual exclusion",
+    "bounded event rings and stale-event suppression",
+    "merge snapshots and atomic count caches"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_caches_probabilistic.tla",
+        "verification/phase40_regression_test.go"
+      ],
+      "differential_test": "TestPhase40"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

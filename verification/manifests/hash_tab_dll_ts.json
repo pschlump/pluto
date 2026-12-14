@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab_dll_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_tab_dll_ts/capabilities.go",
+      "sha256": "126125c5e50aa1bd6054855a02c5ee4b2d9f96aac2a23febce70fd0705aba56c"
+    },
+    {
+      "path": "hash_tab_dll_ts/hash_tab_dll.go",
+      "sha256": "fbfac9e5eb805816c6223de2c25bdd206298a0107bdbbd4cdca7b52333de841d"
+    },
+    {
+      "path": "hash_tab_dll_ts/iter.go",
+      "sha256": "d9343809348b12e4cdb413c34e799f3e0551c90efcbb70d1ee81d61848490480"
+    },
+    {
+      "path": "hash_tab_dll_ts/json.go",
+      "sha256": "a049583fc93db683a3e4bd01c83367031690976932697635f07022d3f746f249"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFound",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "HashTab",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlDeleteFound",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

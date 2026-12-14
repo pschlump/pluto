@@ -166,3 +166,8 @@ optimality.  On top of that:
   unique optima (identity and anti-diagonal pricing), 12-decade
   magnitude spreads, and integers near algs4's documented 2^52
   exactness ceiling.
+
+
+== Formal verification (Phase 24)
+
+`verification/dafny/optimization.dfy` enumerates assignment permutations and proves lower-bound and optimality rules. The real solver's rows, total, and dual feasibility are checked against that independent oracle on 200 deterministic random matrices and targeted adversarial cases. `verification/gobra/assignment_problem/assignment_problem.gobra` supplies bounded integer proofs; `verification/results/phase24-report.md` records the mutation campaign and arithmetic limits.

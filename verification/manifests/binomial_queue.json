@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "package": "binomial_queue",
+  "phase": 6,
+  "status": "verified_phase6",
+  "updated": "2026-12-07",
+  "source_files": [
+    {
+      "path": "binomial_queue/binomial_queue.go",
+      "sha256": "5cb165a8d1ba69c71fcfd0141131375f68d700a8e7019b57a8f500b7f8477a73"
+    },
+    {
+      "path": "binomial_queue/capabilities.go",
+      "sha256": "3e90afe3242c0ce3edec653117d0e6db240039f40c9e17c79d125aca5ada3abc"
+    },
+    {
+      "path": "binomial_queue/iter.go",
+      "sha256": "d95d60b0b6afc6357aceda2f335f20331fc94fd2f683e6bd7936270dd408c262"
+    },
+    {
+      "path": "binomial_queue/json.go",
+      "sha256": "8a50acb9ee955a5d1ba66b9f55873f2f1b89140c09334a867b88be05c8dde7b0"
+    }
+  ],
+  "covered_symbols": [
+    "NewBinomialQueue",
+    "NewBinomialQueueFunc",
+    "Insert",
+    "FindMin",
+    "Peek",
+    "DeleteMin",
+    "minRoot",
+    "Merge",
+    "link",
+    "mergeForest",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate"
+  ],
+  "properties": [
+    "binomial_tree_invariant_child_i_has_degree_i_root_le_every_element",
+    "degree_k_tree_has_exactly_2_pow_k_nodes",
+    "forest_invariant_strictly_increasing_degrees",
+    "Length_equals_the_binary_counter_sum_of_2_pow_degree",
+    "binary_addition_mergeForest_with_carry_preserves_forest_and_exact_multiset",
+    "Insert_is_a_one_node_merge",
+    "DeleteMin_detaches_a_minimum_root_and_merges_its_children_back",
+    "Merge_absorbs_other_leaving_it_empty",
+    "FindMin_DeleteMin_return_a_minimum_of_all_elements",
+    "total_termination",
+    "pointer_ownership_tree_through_children_slice_Gobra",
+    "owned_trees_have_distinct_roots_Gobra",
+    "link_transfers_loser_tree_ownership_into_winner_Gobra",
+    "minRoot_scans_only_owned_cells_and_returns_a_smallest_root_Gobra"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/binomial_queue.dfy"
+      ],
+      "differential_test": "verification/dafny/phase6_diff_test.go#TestBinomialQueueDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/binomial_queue_int/binomial_queue_int.go"
+      ],
+      "translation_status": "BinomialQueue[int].Insert partial: its q.cmp == nil guard is a nil comparison on a value of unknown nil-ness (havoc). DeleteMin, Merge, link, mergeForest, minRoot, compare, Len, Length and NewBinomialQueue translate complete.",
+      "bounds": "9/9 properties hold, 0 counterexamples. DrainSorted: 2000 random trials + 9724 exhaustive inputs, 3/4 mutants killed. MergeDrain: 1930 of 2000 random trials spec-checked (70 ran out of fuel; none of 20 reruns of those recurs), 5/8 mutants killed; exhaustive search skipped (two-slice domain 9.46e7 > 300000). MergeEmptiesOther: 2000 random trials, 13/15 mutants killed; exhaustive skipped (same domain). No panics, no hangs in any trial. NOT a proof."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "separation_logic_pointer_ownership_of_link_newNode_minRoot_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/binomial_queue/binomial_queue.gobra"
+      ],
+      "differential_test": "verification/gobra/binomial_queue/diff_test.go#TestBinomialQueueGobraDifferentialAgainstPluto",
+      "scope": "Covers the pointer-level internals only: the BTree ownership predicate (quantified permissions over the children-slice cells, non-nil and pairwise-distinct children), the distinctness lemmas treeDistinct/childDistinct/childrenDistinct, newNode, link, minRoot, and a client linkFresh. mergeForest, Insert, FindMin, DeleteMin, Merge and Truncate are NOT proved in Gobra; they are proved as a functional model by the Dafny route.",
+      "bounds": "0 errors. Mutation check, 15 mutants: 13 killed (wrong child count, each of the two distinctness lemma calls removed, link without unfold or without fold, treeDistinct without unfolds, root-value fraction lowered to 1/4, minRoot with the comparison flipped / never updating / skipping the first root, client expecting the maximum, loser identity swapped). 2 survive with known causes and are NOT counted as passes: dropping the pairwise-distinct conjunct from BTree still verifies, because injectivity for already-held children is discharged from the held instances and the appended child's inequality still comes from the lemmas (the conjunct is an explicit proved no-aliasing invariant, not a soundness requirement); lowering the root-value fraction from 3/4 to 1/2 still verifies, because treeDistinct also holds the caller's 1/4 share (1/2 + 1/2 + 1/4 > 1)."
+    }
+  ],
+  "assumptions": [
+    "int specialization over natural ordering; a caller-supplied comparison function (including a reversed one for a max-first queue) is not modeled",
+    "NewBinomialQueueFunc(nil), Insert on a nil or zero-value queue, and Merge on a nil receiver with a non-empty other panic by contract; nil/zero-value tolerance and a zero-value receiver adopting other's comparator are not modeled",
+    "the Dafny model is a functional datatype: node sharing and aliasing cannot occur there by construction; pointer ownership is covered by the Gobra route for link, newNode and minRoot only",
+    "Gobra v26.09 does not parse Go generics: the pointer-ownership proof is a non-generic int specialization",
+    "Clone, Equal, Slice, String, StringFunc, All/Backward iteration, JSON, Dump and the Lock/Unlock no-ops are SHA-256 pinned but outside every proof route",
+    "no complexity or amortized-cost claims are proved"
+  ],
+  "escape_hatches": []
+}

@@ -77,6 +77,98 @@ func TestProofManifests(t *testing.T) {
 		"quick_sort", "heap_sort", "multiway_merge", "string_sort", "ordering",
 		// Phase 5
 		"priority_queue", "multiway_pq", "stable_pq", "min_max_pq", "index_pq",
+		// Phase 6
+		"binomial_queue", "fib_heap",
+		// Phase 7
+		"binary_search_st", "fenwick_tree", "segment_tree", "sparse_vector",
+		"ranges", "range_set", "range_map",
+		// Phase 8
+		"math_util", "bitmap", "crc", "hashing", "internal/murmur3",
+		// Phase 9
+		"hash_tab", "hash_tab_dll", "hash_tab_bt", "hash_grow",
+		// Phase 10
+		"cuckoo", "hash_set", "set_view", "set_util", "map_util", "iter_util", "g_lib",
+		// Phase 11
+		"bimap", "linked_hash_map", "multiset",
+		// Phase 12
+		"multimap",
+		// Phase 13
+		"table", "immutable",
+		// Phase 14
+		"binary_tree", "splay_tree",
+		// Phase 15
+		"avl_tree", "tree_set",
+		// Phase 16
+		"rb_tree", "interval_tree",
+		// Phase 17
+		"b_tree", "skip_list",
+		// Phase 18
+		"trie", "tst", "patricia_trie",
+		// Phase 19
+		"substring", "suffix_array",
+		"srcpos", "regex_ast", "nfa", "dfa",
+		// Phase 21
+		"graph", "digraph", "symbol_graph", "internal/testgraphs",
+		// Phase 22
+		"generic_graph",
+		// Phase 23
+		"dijkstra", "bellman_ford", "floyd_warshall", "mst",
+		// Phase 24
+		"global_mincut", "maxflow", "bipartite", "assignment_problem",
+		// Phase 25
+		"stats",
+		// Phase 26
+		"fft", "gauss", "geometry", "kd_tree", "geo",
+		// Phase 28
+		"bloom", "bloom_filter", "hyperloglog",
+		// Phase 29
+		"run_length", "huffman", "lzw", "compress_z",
+		// Phase 30
+		"deflate", "gzip", "zlib",
+		// Phase 31
+		"lz4", "bzip2",
+		// Phase 32
+		"lzma", "xz", "internal/lzmacore",
+		// Phase 33
+		"zstd",
+		// Phase 34
+		"ppmd", "ppmd8",
+		// Phase 35
+		"lru", "lfu", "tiny_lfu",
+		// Phase 52
+		"analysis", "search",
+		// Phase 51
+		"roaring_ts", "cuckoo_filter_ts", "r_tree_ts",
+		// Phase 50
+		"hnsw",
+		// Phase 49
+		"r_tree",
+		// Phase 48
+		"count_min", "ddsketch",
+		// Phase 47
+		"cuckoo_filter",
+		// Phase 46
+		"bk_tree", "minhash",
+		// Phase 45
+		"roaring",
+		// Phase 44
+		"astar", "vector_search",
+		// Phase 43
+		"aho_corasick", "bm25", "edit_distance", "rank_fusion",
+		// Phase 42
+		"database_disk_ts",
+		// Phase 41
+		"b_tree_disk_ts", "hash_index_disk_ts", "lru_disk_ts",
+		// Phase 40
+		"lru_ts", "lfu_ts", "tiny_lfu_ts", "bloom_ts", "bloom_filter_ts", "hyperloglog_ts",
+		// Phase 39
+		"hash_tab_ts", "hash_tab_bt_ts", "hash_tab_dll_ts", "hash_grow_ts", "hash_set_ts", "cuckoo_ts", "cuckoo_grow15_ts", "sharded_hash_ts", "bimap_ts", "linked_hash_map_ts", "multiset_ts", "multimap_ts", "table_ts", "graph_ts", "digraph_ts", "dijkstra_ts", "mst_ts", "bellman_ford_ts", "floyd_warshall_ts", "kd_tree_ts",
+		// Phase 38
+		"binary_tree_ts", "avl_tree_ts", "rb_tree_ts", "interval_tree_ts", "skip_list_ts", "tree_set_ts", "binary_search_st_ts", "range_set_ts", "range_map_ts", "fenwick_tree_ts", "segment_tree_ts", "sparse_vector_ts", "trie_ts", "tst_ts", "patricia_trie_ts",
+		// Phase 37
+		"stack_ts", "stack_sll_ts", "queue_ts", "bag_ts", "dqueue_ts", "evicting_queue_ts", "sll_ts", "dll_ts", "quicklist_ts", "stream_ts", "union_find_ts", "heap_ts", "heap_sort_ts", "priority_queue_ts", "multiway_pq_ts", "min_max_pq_ts", "index_pq_ts",
+		// Phase 36
+		"cache", "intern",
 	}
 	seen := make(map[string]bool)
 

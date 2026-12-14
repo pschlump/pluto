@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "package": "sparse_vector",
+  "phase": 7,
+  "status": "verified_phase7",
+  "updated": "2026-12-10",
+  "source_files": [
+    {
+      "path": "sparse_vector/sparse_vector.go",
+      "sha256": "81c75e7ab7b9f108f4c14a5ae7cb137aab96d13dea64319d64abdef37fb3fb0d"
+    }
+  ],
+  "covered_symbols": [
+    "NewSparseVector",
+    "store",
+    "Put",
+    "Get",
+    "Dimension",
+    "NNz",
+    "Dot",
+    "DotSparse",
+    "Scale",
+    "Plus",
+    "Axpy",
+    "Clone",
+    "Dense"
+  ],
+  "properties": [
+    "the_stored_map_is_exactly_the_nonzero_slots_for_every_operation",
+    "Put_assigns_the_slot_and_a_zero_put_unmaps_out_of_range_puts_report_false",
+    "Get_reports_a_stored_slot_with_its_value",
+    "NNz_is_the_number_of_stored_slots",
+    "Dense_is_the_dimension_length_vector_of_the_stored_slots_on_zeros",
+    "Dot_is_the_inner_product_with_a_dense_vector",
+    "DotSparse_Plus_and_Axpy_are_pointwise",
+    "Axpy_with_a_vector_as_its_own_operand_is_pointwise_and_v_Axpy(-1, v)_is_the_zero_vector",
+    "Scale_multiplies_every_entry_and_leaves_the_original",
+    "Clone_is_an_independent_copy",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/sparse_vector.dfy"
+      ],
+      "differential_test": "verification/dafny/phase7_diff_test.go#TestSparseVectorDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/sparse_vector_int/sparse_vector_int.go"
+      ],
+      "translation_status": "Put, Get, NNz, Dense, Dot and Axpy \u2014 with the other vector and with the vector itself as the operand \u2014 translate complete. Clone, Plus and Scale translate 'partial': go2lean v0.1.3 does not model maps.Copy (\"call to maps.Copy ignored (no result, effects not modelled)\") nor the map updates and lookups that follow it; their specs are checked where the gap does not bite (ScaleGet) and reported where it does (see known_spurious_counterexamples). In every wrapper of this phase the function under test shares no helper with its spec oracle, so that the mutation pass is not blind to a shared guard.",
+      "bounds": "7/9 wrapper functions satisfy their spec-in-Go oracle with no counterexample: AxpyAdds: 2,000 random trials, 4/4 mutants killed; AxpySelf: 2,000 random trials, 4/4 mutants killed; DotIsInnerProduct: 2,000 random trials, 12/14 mutants killed; GetReportsPut: 2,000 random trials + 13,824 exhaustive inputs, 4/4 mutants killed; PutDense: 2,000 random trials, 8/9 mutants killed; PutZeroUnmaps: 2,000 random trials + 576 exhaustive inputs, 5/5 mutants killed; ScaleGet: 2,000 random trials, 4/4 mutants killed. 23 properties in all (specs, no-panic and no-hang), 5 of them on every input of their (small) domain; go2lean's mutation pass, which mutates the wrapper package's own functions (the targets of its properties \u2014 not Pluto's code) and checks that each spec sees the change: 41/44 mutants killed. CloneIsIndependent is reported at seed 42 trial 9, PlusAdds is reported at seed 42 trial 1 \u2014 both go2lean model gaps, see known_spurious_counterexamples. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "int specialization; overflow of the numeric type is not modelled; the iteration order of a Go map is never observed (the model's loops enumerate the slots 0..d-1)",
+    "NewSparseVector(d < 1), Put and Axpy on a nil vector, Dot with a dense operand of another length, and DotSparse, Plus or Axpy with an operand of another dimension panic by contract \u2014 the seven panics; the nil tolerance of the reads is pinned by regression tests, not modelled",
+    "Each, String and the Lock/Unlock no-ops are SHA-256 pinned but outside the proof",
+    "the O(nnz) bounds are not proved"
+  ],
+  "escape_hatches": [],
+  "known_spurious_counterexamples": [
+    {
+      "id": "go2lean_sparse_vector_int_CloneIsIndependent_s42_t9",
+      "cause": "go2lean v0.1.3 does not model maps.Copy: SparseVector[int].Clone translates 'partial' with \"call to maps.Copy ignored (no result, effects not modelled)\", so in its model the clone is empty (it reported same=false, cloneNnz=0).",
+      "evidence": "The input is d=1, xs=[-9223372036854775807, 0, 1]. On the real Go code verification/go2lean/sparse_vector_int's TestGo2leanWitnesses gets (true, 1, 1), and TestSpecsHold checks the same spec on every input of a window; the Dafny model proves Clone an independent copy, and TestSparseVectorDifferentialAgainstDafny compares it with Go.",
+      "status": "go2lean_model_gap_not_a_defect"
+    },
+    {
+      "id": "go2lean_sparse_vector_int_PlusAdds_s42_t1",
+      "cause": "go2lean v0.1.3 does not model maps.Copy nor the lookups that follow it in SparseVector[int].Plus ('partial': \"call to maps.Copy ignored\", \"lookup in map the model knows nothing about is havoc\"), so the receiver's share of the sum is unconstrained in its model.",
+      "evidence": "The input is d=7, xs=[-7, 4], ys=[-1, 2, 4, 6, 6]. On the real Go code TestGo2leanWitnesses gets [-8, 6, 4, 6, 6, 0, 0]; TestSpecsHold checks the spec on every input of a window; the Dafny model proves Plus pointwise, and TestSparseVectorDifferentialAgainstDafny compares it with Go.",
+      "status": "go2lean_model_gap_not_a_defect"
+    }
+  ]
+}

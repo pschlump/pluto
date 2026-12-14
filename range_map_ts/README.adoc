@@ -3,3 +3,11 @@
 Thread-safe twin of `range_map`, using an RWMutex. Mutations are atomic and
 entries, submaps, clones, and equality use snapshots. See
 `range_map/README.adoc` and `docs/packages/range_map.md`.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/range_map_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

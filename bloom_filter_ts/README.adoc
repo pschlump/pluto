@@ -8,3 +8,11 @@ lock, so opposite-direction merges do not deadlock. Put/MightContain inherit
 the plain package's allocation-free probe path; Compatible reads each shape
 under its own read lock in O(1) (it no longer copies both bit arrays). Run
 tests with -race.
+
+== Formal Verification
+
+Phase 40 pins the production sources in `verification/manifests/bloom_filter_ts.json`.
+The TLA model covers cache policy under mutual exclusion, bounded event rings and stale-event suppression, merge snapshots and atomic count caches. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

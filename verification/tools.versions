@@ -30,3 +30,5 @@ SBT_VERSION=2.1.2
 VERIFY_CACHE_DIR=$(HOME)/.cache/pluto-verification
 GOBRA_JAR=$(VERIFY_CACHE_DIR)/gobra-v26.09/target/scala-2.13/gobra.jar
 Z3_416_EXE=$(VERIFY_CACHE_DIR)/z3-4.16.0/z3-4.16.0-arm64-osx-15.7.3/bin/z3
+TLA_VERSION=v1.8.0
+TLA_TOOLS_JAR=$(VERIFY_CACHE_DIR)/tla-1.8.0/tla2tools.jar

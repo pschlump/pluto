@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "package": "tree_set",
+  "phase": 15,
+  "status": "verified_phase15",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "tree_set/algebra.go", "sha256": "89079582d0bace4258f0fa759bc1c43a72328a3ac1877814b48b9d4d952ac2d0"},
+    {"path": "tree_set/json.go", "sha256": "ababa4d255d9caee4fa5e2d874acbb8e1a454f0005fb8e22a842b0405d0b53a8"},
+    {"path": "tree_set/range_navigation.go", "sha256": "0e3b9f6f4e8012ba079442893561d7fbe9925750ae3ba21b89ca231b43caf253"},
+    {"path": "tree_set/tree_set.go", "sha256": "84e9edd6b9dca0b8a29c7c5498233a57b1876f6c7f533f8d71b57b496183f235"}
+  ],
+  "covered_symbols": [
+    "NewTreeSet", "NewTreeSetFunc", "FromSlice", "FromSliceFunc", "Insert", "Upsert", "Delete",
+    "Remove", "Search", "Contains", "Len", "Length", "IsEmpty", "Truncate", "FindMin", "FindMax",
+    "Floor", "Ceil", "Lower", "Higher", "DeleteAtHead", "DeleteAtTail", "Index", "Range", "RangeOf",
+    "Slice", "Clone", "Equal", "Union", "Intersect", "Minus", "SymmetricDifference", "UnionOf",
+    "IntersectionOf", "DifferenceOf", "SymmetricDifferenceOf", "IsSubsetOf", "IsProperSubsetOf",
+    "IsSupersetOf", "IsProperSupersetOf", "IsDisjointWith", "InsertSlice", "InsertIter", "DeleteSlice",
+    "DeleteFunc", "ContainsSlice", "ContainsAny", "String", "StringFunc", "All", "Backward",
+    "WalkInOrder", "WalkPreOrder", "WalkPostOrder", "MarshalJSON", "UnmarshalJSON"
+  ],
+  "properties": [
+    "tree_set_observes_the_same_sorted_membership_upsert_delete_navigation_and_closed_range_semantics_as_its_avl_model",
+    "Union_Intersection_Difference_and_SymmetricDifference_construct_the_exact_corresponding_sets",
+    "subset_proper_subset_superset_and_disjoint_relations_match_extensional_set_membership",
+    "destination_algebra_is_checked_for_receiver_operand_aliasing_in_real_go_regressions"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "finite_set_algebra_proofs_plus_avl_driver_and_differential_test",
+      "proof_files": ["verification/dafny/tree_set.dfy", "verification/dafny/avl_tree.dfy", "verification/dafny/phase15_driver.dfy"],
+      "differential_test": "verification/dafny/phase15_diff_test.go#TestPhase15TreeSetAlgebraDiff",
+      "scope": "Proves extensional union/intersection/difference and subset/proper-subset/disjoint laws; randomized real-Go traces check operation sequences, closed Range, Floor/Ceil/Index, and all four algebra operations against the compiled Dafny model."
+    }
+  ],
+  "assumptions": [
+    "The caller comparator implements a strict total order and all operands to a relation or algebra operation use consistent comparisons.",
+    "TreeSet delegates its ordered representation to avl_tree; the Dafny model is checked against both real Go types rather than being claimed as extracted production code.",
+    "Iterators, clone/equality, JSON, nil/zero-value behavior, and convenience batches are pinned by production and Phase 15 regression tests but are not all modeled formally.",
+    "No runtime or allocation complexity claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "package": "hash_grow_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_grow_ts/capabilities.go",
+      "sha256": "bf5c5ec5e556a8086720e0743fb46bd4aa90b36a98d4f0ccd1d79ea9ed66a653"
+    },
+    {
+      "path": "hash_grow_ts/hash_tab.go",
+      "sha256": "22163a5378ba1a388f8f487362c96599df58146edc3cb082c3896bd5fd59c74d"
+    },
+    {
+      "path": "hash_grow_ts/iter.go",
+      "sha256": "f223f604ef2bb4ae44d0c5e1f7a52456906d92e5a37a321ad4bf9db8ba408761"
+    },
+    {
+      "path": "hash_grow_ts/json.go",
+      "sha256": "b522445423d380e424eb4470535eee40d7d286857239724db274855da880f0f8"
+    },
+    {
+      "path": "hash_grow_ts/scan.go",
+      "sha256": "f04320501199628895a675350b1227301d97e53c22a11d0768cb37df4f2db5ba"
+    },
+    {
+      "path": "hash_grow_ts/upsert.go",
+      "sha256": "aa1a484ba866125a1d0056dce70e85c35015e428fa0fc3e70a2e6daf1183ac2b"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "GetOrInsert",
+    "HashTab",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlGetOrInsert",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlRemove",
+    "NlSearch",
+    "NlUpsert",
+    "NlUpsertFunc",
+    "Remove",
+    "Scan",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Upsert",
+    "UpsertFunc",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

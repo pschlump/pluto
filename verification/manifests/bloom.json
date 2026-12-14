@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "package": "bloom",
+  "phase": 28,
+  "status": "verified_phase28",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"bloom/bloom.go","sha256":"7b77ec6ab3e6acaf79c11c16554f6497d14a49174cafae0fcedb18b281fbb483"},
+    {"path":"bloom/hash.go","sha256":"86778de1031981bdd6ef8b676e6f227d082e7e593178ecdea9fed4b7460b3a6d"}
+  ],
+  "covered_symbols": ["Bloom.Add","Bloom.MayContain","Bloom.TestAndSet","Bloom.Merge","Bloom.Bytes","BloomFromBytes","Bloom.probes"],
+  "properties": ["bounded_kirsch_mitzenmacher_probes","no_false_negatives","or_merge_preservation","frozen_hash_encoding_and_safe_codec","empirical_fpp_formula"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_probe_and_bit_transition_model","proof_files":["verification/dafny/probabilistic.dfy","verification/dafny/phase28_driver.dfy"],"differential_test":"verification/dafny/phase28_diff_test.go#TestPhase28ProbeDifferential"},
+    {"tool":"gobra","tool_version":"v26.09","claim_type":"bounded_probe_step_and_advance","proof_files":["verification/gobra/bloom/bloom.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"frozen_reference_codec_merge_and_empirical_fpp","proof_files":["verification/phase28_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_killed","proof_files":["verification/phase28_mutations.py"]}
+  ],
+  "assumptions": ["Frozen hash functions are deterministic and unchanged.","FPP accuracy is empirical and formula evidence, not a stochastic formal proof."],
+  "escape_hatches": []
+}

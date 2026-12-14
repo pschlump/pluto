@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "package": "binary_search_st",
+  "phase": 7,
+  "status": "verified_phase7",
+  "updated": "2026-12-10",
+  "source_files": [
+    {
+      "path": "binary_search_st/binary_search_st.go",
+      "sha256": "468688106d44587242294db0b5b1da4b4516c20091c6ff0a9b3c65491b6c6c4d"
+    },
+    {
+      "path": "binary_search_st/capabilities.go",
+      "sha256": "5571c5e23f2d86d3320f5e515f13614f3ba0a68fcb1fffc9bcda86b4d52e54fa"
+    },
+    {
+      "path": "binary_search_st/iter.go",
+      "sha256": "e7279c72fa55546ac9194eb0aac5bd49103d1eae20b4fe49645a029b6b5dc7aa"
+    },
+    {
+      "path": "binary_search_st/json.go",
+      "sha256": "c6313d33fffa71250107554bde8f084efc67293fc8341b3d74e300470d6fcc02"
+    },
+    {
+      "path": "binary_search_st/range_navigation.go",
+      "sha256": "daad21cdbdcd2bd54818c33c9ada9d50a1659822de3c81413a4dc1b2f3f92a61"
+    },
+    {
+      "path": "binary_search_st/rank.go",
+      "sha256": "e709384e996a28867872da74c399ee68b28168f8a2c7ca355981099ecdcb215a"
+    }
+  ],
+  "covered_symbols": [
+    "NewBinarySearchST",
+    "NewBinarySearchSTFunc",
+    "search",
+    "Put",
+    "Get",
+    "Delete",
+    "Contains",
+    "FindMin",
+    "FindMax",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "Truncate",
+    "Floor",
+    "Ceil",
+    "Rank",
+    "AtIndex",
+    "span",
+    "CountRange",
+    "DeleteRange",
+    "Lower",
+    "Higher",
+    "All",
+    "Backward",
+    "Range",
+    "DeleteFunc",
+    "Len",
+    "IsEmpty"
+  ],
+  "properties": [
+    "keys_strictly_sorted_and_paired_with_their_values_for_every_operation",
+    "search_is_the_lower_bound_the_index_of_the_first_key_at_or_after_the_key",
+    "Put_replaces_or_inserts_at_the_lower_bound_keeping_the_table_sorted",
+    "Get_and_Contains_find_the_key_exactly_when_it_is_present",
+    "Delete_removes_a_present_key_by_lower_bound_shift_or_truncation",
+    "DeleteAtHead_and_DeleteAtTail_remove_the_extreme_keys",
+    "FindMin_and_FindMax_are_the_first_and_last_entries",
+    "Floor_is_the_greatest_key_at_or_below_the_probe_and_Ceil_the_least_at_or_above",
+    "Rank_and_AtIndex_are_inverse_for_a_present_key_and_report_false_otherwise",
+    "Lower_and_Higher_are_the_strict_neighbours",
+    "span_CountRange_and_DeleteRange_cover_the_closed_range_both_ends_included",
+    "All_Backward_and_Range_visit_every_entry_in_order_until_one_refuses_and_count_that_one",
+    "DeleteFunc_keeps_exactly_the_entries_the_predicate_keeps_in_order",
+    "Truncate_and_the_empty_table",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/binary_search_st.dfy"
+      ],
+      "differential_test": "verification/dafny/phase7_diff_test.go#TestBinarySearchSTDifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/binary_search_st_int/binary_search_st_int.go"
+      ],
+      "translation_status": "The int specialization of BinarySearchST[int, int] over the natural ordering. Every function the wrappers call translates complete.",
+      "bounds": "10/10 wrapper functions satisfy their spec-in-Go oracle with no counterexample: DeleteHeadRemovesMin: 2,000 random trials + 9,724 exhaustive inputs, 4/6 mutants killed; DeleteRangeRemoves: 2,000 random trials, 6/14 mutants killed; DeleteRemoves: 2,000 random trials + 204,204 exhaustive inputs, 6/8 mutants killed; DeleteTailRemovesMax: 2,000 random trials + 9,724 exhaustive inputs, 4/6 mutants killed; FloorCeil: 2,000 random trials, 2/4 mutants killed; MinMax: 2,000 random trials + 9,724 exhaustive inputs, 5/7 mutants killed; PutGet: 2,000 random trials + 204,204 exhaustive inputs, 7/8 mutants killed; RangeCount: 2,000 random trials, 2/4 mutants killed; RankRoundTrip: 2,000 random trials + 204,204 exhaustive inputs, 9/11 mutants killed; SortedDistinct: 2,000 random trials + 9,724 exhaustive inputs, 7/15 mutants killed. 31 properties in all (specs, no-panic and no-hang), 25 of them on every input of their (small) domain; go2lean's mutation pass, which mutates the wrapper package's own functions (the targets of its properties \u2014 not Pluto's code) and checks that each spec sees the change: 52/83 mutants killed. No panics, no hangs. NOT a proof."
+    }
+  ],
+  "assumptions": [
+    "int key and value specialization over any comparator satisfying IsTotalOrder \u2014 Go's cmp.Compare and a caller-supplied three-way comparison alike; the model is the int specialization of the generic table",
+    "NewBinarySearchSTFunc(nil), and Put on a nil or a zero-value table, panic by contract; the nil/zero-value tolerance of the reads is pinned by regression tests, not modelled",
+    "Keys, Clone, PutIter, RangeOf, String, StringFunc, MarshalJSON and UnmarshalJSON are SHA-256 pinned but outside the proof (Range and All cover the iteration RangeOf is built on)",
+    "the O(log n) reads and O(n) shifting writes are not proved"
+  ],
+  "escape_hatches": []
+}

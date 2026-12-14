@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "fenwick_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "fenwick_tree_ts/fenwick_tree.go",
+      "sha256": "d3d8bee052a3432cc1c3e10a08090d7bab7ad6e248fc161df43431d051495f00"
+    },
+    {
+      "path": "fenwick_tree_ts/json.go",
+      "sha256": "cd75f72aa18399ced057670e876a477a7e8bd51a7f083fe79911ed4012fc057c"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "FenwickTree",
+    "IsEmpty",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "NewFenwickTree",
+    "NewFenwickTreeFrom",
+    "NlAdd",
+    "NlLen",
+    "NlRangeSum",
+    "NlSet",
+    "NlSum",
+    "NlValue",
+    "RangeSum",
+    "Set",
+    "Sum",
+    "Unlock",
+    "UnmarshalJSON",
+    "Value"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

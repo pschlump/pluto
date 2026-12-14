@@ -81,3 +81,54 @@ callbacks outside the lock, and its two-vector operations
 (`DotSparse`/`Plus`/`Axpy`) snapshot the operand under the operand's
 own lock so no two locks are ever held at once (aliases like
 `v.Axpy(α, v)` are legal).
+
+== Formal Verification
+
+`sparse_vector` is formally verified in Phase 7
+(link:../verification/manifests/sparse_vector.json[`verification/manifests/sparse_vector.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/sparse_vector.dfy[`verification/dafny/sparse_vector.dfy`]
+  (94/94 verified; slowest single verification condition 0.1s) proves that the stored
+  map is exactly the non-zero slots after every operation: `Put` assigns a slot and a
+  zero put unmaps it; `Get` reports a stored slot with its value; `NNz` is the number of
+  stored slots; `Dense` is the dimension-length vector over zeros; `Dot` is the inner
+  product with a dense vector; `DotSparse`, `Plus` and `Axpy` are pointwise — `Axpy`
+  also with the vector itself as the operand, since its postcondition speaks of the
+  operand's *old* entries, so `v.Axpy(-1, v)` is the zero vector; `Scale` multiplies
+  every entry and leaves the original alone; and `Clone` is an independent copy.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestSparseVectorDifferentialAgainstDafny`]
+  drives both through the same traces over two vectors of one dimension — `Put`, `Get`,
+  `NNz`, `Dense`, `Dot` with a dense vector, `DotSparse`, `Scale`, `Plus`, `Axpy` with
+  the other vector and with a vector as its own operand, and `Clone`: four hand-traced
+  traces (the first is the package's own `TestAxpyAlias` witness: `v.Axpy(2, v)`, then
+  `v.Axpy(-1, v)`) and 12 randomized traces of 70 steps with zero values, which unmap a
+  slot, and out-of-range indices, each ending in the self-elimination `v.Axpy(-1, v)` —
+  and compares every answer, each dense result in full.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/sparse_vector_int/sparse_vector_int.go[`verification/go2lean/sparse_vector_int/`]
+  checks nine properties directly on `SparseVector[int]` — `PutDense`, `PutZeroUnmaps`,
+  `GetReportsPut`, `DotIsInnerProduct`, `ScaleGet`, `PlusAdds`, `AxpyAdds`, `AxpySelf`
+  (a vector as its own operand) and `CloneIsIndependent`: **7/9 hold** — each on 2,000
+  random trials, 5 of the 23 properties (the specs, and no-panic and no-hang for every
+  function) on every input of a small domain, and 41 of 44 mutants of the wrapper
+  functions failing their spec.  The two it reports, `CloneIsIndependent` and
+  `PlusAdds`, are go2lean model gaps, not library behaviour: go2lean does not model
+  `maps.Copy`, so in its model a clone comes back empty.  The same inputs give `(true, 1, 1)`
+  and `[-8, 6, 4, 6, 6, 0, 0]` on the real code (`TestGo2leanWitnesses`), and the
+  manifest records both under `known_spurious_counterexamples`. This is search evidence,
+  not a proof.
+* *Scope & assumptions:*
+  covers the `int` specialization; overflow of the numeric type is not modelled, and the
+  iteration order of a Go map is never observed (the model's loops enumerate the slots).
+   The seven documented panics — `NewSparseVector(d < 1)`, `Put` and `Axpy` on a nil
+  vector, `Dot` with a dense operand of another length, and `DotSparse`, `Plus` or
+  `Axpy` with an operand of another dimension — are pinned by regression tests, not
+  modelled; nor is the nil tolerance of the reads.  `Each`, `String` and the
+  `Lock`/`Unlock` no-ops are SHA-256 pinned in the manifest but outside the proof.  The
+  O(nnz) bounds are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

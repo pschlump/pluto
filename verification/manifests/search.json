@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "package": "search",
+  "phase": 52,
+  "status": "verified_phase52",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "search/append.go",
+      "sha256": "9f32142b2b3d0f1389ca3cf633e7faa8cc0b15f72f661cede329a978e685b706"
+    },
+    {
+      "path": "search/cache.go",
+      "sha256": "583e20e2a9eaa7b9b8421191cde59c646e8df9035f10d7faa58829ba28f40636"
+    },
+    {
+      "path": "search/eval.go",
+      "sha256": "398ffdbbb0c54ad979e590f44dde8bb430fcd13047d3ec598c49ceed8e0bf16f"
+    },
+    {
+      "path": "search/expand.go",
+      "sha256": "73fccaf0521e85d27c8f1423e3928997f57907a6b149e753af7e2b518b2c233c"
+    },
+    {
+      "path": "search/facet.go",
+      "sha256": "60bea293e0309e94352135f629c2b5924f8c7ce87ed0b2abb659574f42a12fc4"
+    },
+    {
+      "path": "search/filelock_other.go",
+      "sha256": "5f98bd345307915ad1fe66811225fade678715c59911b1ee7e969d7935009845"
+    },
+    {
+      "path": "search/filelock_unix.go",
+      "sha256": "d54ebd2880b357399a034359f871ca956e1388e85fd0f3d5d631ffe4698a76b6"
+    },
+    {
+      "path": "search/group.go",
+      "sha256": "f13f48d53a7bbdfecba79249a235a56433852910c36ff0a0eb382f29f3609e78"
+    },
+    {
+      "path": "search/highlight.go",
+      "sha256": "82426f02e7a103a6bf02d0aaaa552fa3e1eea9061b9bb386c817f8075f85e405"
+    },
+    {
+      "path": "search/inspect.go",
+      "sha256": "0bbaa6b440a9e204a8ecf06129b874cda09d14119e7b28d71265ea0377e05943"
+    },
+    {
+      "path": "search/merge.go",
+      "sha256": "5e6855a1ab9beb6c4dffdb668f57b2915f1923a703b2e15b0df50006ea4a14d9"
+    },
+    {
+      "path": "search/multi_vector.go",
+      "sha256": "2d8334c2aee9b55c5c637aac57242197b309887077c3397047adf24a97e21620"
+    },
+    {
+      "path": "search/parser.go",
+      "sha256": "d3659fb988ddd9cef704c1faf892497e3a5201fb044692923eaa9fe3ccb33779"
+    },
+    {
+      "path": "search/persist.go",
+      "sha256": "784cc7c3ca9d2bd115fc8987be909f31cac9144c3486a33b6a660b48b6dd3904"
+    },
+    {
+      "path": "search/persist_index.go",
+      "sha256": "013ef35de33da5f21ab098038aa4c16109a0ca9d9b2590fa257a4eadd0e3c233"
+    },
+    {
+      "path": "search/phrase.go",
+      "sha256": "436fe3e414f289e6b5d7f5d3cbae8d66887c090b25d36cacaa216327ddebf57b"
+    },
+    {
+      "path": "search/query.go",
+      "sha256": "7781ba87ed9e9f9b2f23d168a504d511d381282e257d145809acdcc6cc14d061"
+    },
+    {
+      "path": "search/results.go",
+      "sha256": "543fe1805739dcf3806f3600a3a9a5ca9710c4c713347b3079ba3b14ad40b207"
+    },
+    {
+      "path": "search/search.go",
+      "sha256": "6b9318eb78d534621dfbb34b175718d57111dbb87ac4ae6b942a8749e9ccca9d"
+    },
+    {
+      "path": "search/sort.go",
+      "sha256": "461985d09eaacc06c4963a17f884d8c026f77d5f5eba54b4df6438ca8dd3d928"
+    },
+    {
+      "path": "search/spatial.go",
+      "sha256": "4d976a5e60909666ca3a79590ab9e0fefdf373036258b05ccc57af545e791862"
+    },
+    {
+      "path": "search/termvector.go",
+      "sha256": "0f2db400e3f27b9d9cda27e94bb535f09cac6feee2d70712ba8e15498dc6ba9e"
+    },
+    {
+      "path": "search/vector.go",
+      "sha256": "f1e9b270451cb00d491e3ee636c2162ef9c2c702e90ee9e2101ae017f5a3cc57"
+    },
+    {
+      "path": "search/vector_filtered.go",
+      "sha256": "418f5b863689489b6f758dbe669c1b62d732b434609f66196b20b40718363084"
+    },
+    {
+      "path": "search/writer.go",
+      "sha256": "d064c4ffae178670ec7dabe199ee255926ba8f4d6dd340d5b58c542d98cd4b3c"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "AddBlock",
+    "All",
+    "Analyzer",
+    "ApplyBatch",
+    "Batch",
+    "Boolean",
+    "BooleanMinShould",
+    "Boost",
+    "ByteVector",
+    "CartesianContainsPoint",
+    "CartesianPoint",
+    "CartesianWithin",
+    "Clause",
+    "Close",
+    "Collector",
+    "Commit",
+    "Compact",
+    "Complete",
+    "Config",
+    "ConstantScore",
+    "Count",
+    "Cursor",
+    "DefaultConfig",
+    "Delete",
+    "DeleteQuery",
+    "DisMax",
+    "Document",
+    "Event",
+    "EventKind",
+    "ExactVectorSearch",
+    "Explain",
+    "Explanation",
+    "FacetRequest",
+    "FacetResult",
+    "Field",
+    "FieldConfig",
+    "FieldKind",
+    "FilterClause",
+    "FilteredVectorSearch",
+    "Float64",
+    "Fuzzy",
+    "GeoBox",
+    "GeoContainsPoint",
+    "GeoPoint",
+    "GeoPolygon",
+    "GeoSpherePolygon",
+    "GeoWithin",
+    "Group",
+    "GroupBy",
+    "HighlightRequest",
+    "Hit",
+    "Hybrid",
+    "HybridConfig",
+    "IDCodec",
+    "Index",
+    "IndexReport",
+    "InspectIndex",
+    "Invalidate",
+    "InvalidateQuery",
+    "JoinChildren",
+    "JoinParents",
+    "KeyCursor",
+    "Keyword",
+    "LateInteractionApprox",
+    "LateInteractionSearch",
+    "Len",
+    "Match",
+    "MatchAll",
+    "MergeError",
+    "MoreLikeThis",
+    "MultiPhrase",
+    "MultiVector",
+    "MustClause",
+    "MustNotClause",
+    "New",
+    "NewQueryCache",
+    "NewSearcher",
+    "NewWriter",
+    "NumberRange",
+    "Occur",
+    "OpenMode",
+    "ParseQuery",
+    "Phrase",
+    "PhrasePosition",
+    "Point",
+    "Prefix",
+    "Query",
+    "QueryCache",
+    "QueryCacheStats",
+    "Refresh",
+    "Regexp",
+    "RepairIndex",
+    "Rescorer",
+    "ResultHit",
+    "Search",
+    "SearchCached",
+    "SearchOptions",
+    "SearchResults",
+    "SearchWith",
+    "Searcher",
+    "SequenceNumber",
+    "ShouldClause",
+    "SortField",
+    "StartCompactor",
+    "Stats",
+    "StringIDCodec",
+    "SuggestTerms",
+    "Suggestion",
+    "SyncMode",
+    "Term",
+    "TermExplanation",
+    "TermOffset",
+    "TermRange",
+    "TermVector",
+    "TermVectorEntry",
+    "Text",
+    "Token",
+    "TokenAnalyzer",
+    "Update",
+    "Vector",
+    "VectorHit",
+    "VectorRecall",
+    "VectorSearch",
+    "Wildcard",
+    "Writer",
+    "WriterConfig",
+    "WriterStats",
+    "XYBox",
+    "XYPoint",
+    "XYPolygon"
+  ],
+  "properties": [
+    "Unicode token offsets, position gaps, and structured-filter adjacency",
+    "Boolean/phrase acceptance, stable top-k, and cursor generation isolation",
+    "filtered-vector exactness and committed-only WAL recovery with bounded frames"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/analysis_search.dfy",
+        "verification/gobra/analysis_search/analysis_search.gobra",
+        "verification/phase52_regression_test.go"
+      ],
+      "differential_test": "TestPhase52"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

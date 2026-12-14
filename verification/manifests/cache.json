@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "package": "cache",
+  "phase": 36,
+  "status": "verified_phase36",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "cache/buffer.go",
+      "sha256": "b112233a009509c808cb864c7f85cf2751d9af257af87be8817b80f427c058e4"
+    },
+    {
+      "path": "cache/cache.go",
+      "sha256": "3766ffb1f853245fd1a9547feb4fcec0a96540c95024976263f8ceb797418018"
+    },
+    {
+      "path": "cache/config.go",
+      "sha256": "8129badc8c469a008c486358023f210f95e5e8d27c848f08ee752e4932bf2436"
+    },
+    {
+      "path": "cache/load.go",
+      "sha256": "28e9a06f3b68b829d1baa05aaaacd0010ec2f2d3737a5fc758ab4cfa2c2fae9c"
+    },
+    {
+      "path": "cache/loading.go",
+      "sha256": "0b4a0aa8cf80e45caa749e0cb5c81fda16dff4b556121e44710757a9f4adfe0e"
+    },
+    {
+      "path": "cache/table.go",
+      "sha256": "805fbe3ac59f9a45bde7d48aa2b94e0f03aecbdda9711681e7e97e60474b1463"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "BulkLoader",
+    "Cache",
+    "CleanUp",
+    "ClearStats",
+    "DeleteValue",
+    "Entry",
+    "Get",
+    "GetAll",
+    "GetIfPresent",
+    "GetWith",
+    "Invalidate",
+    "InvalidateAll",
+    "InvalidateKeys",
+    "IsEmpty",
+    "Len",
+    "Loader",
+    "LoadingCache",
+    "New",
+    "NewFunc",
+    "NewLoading",
+    "NewLoadingFunc",
+    "Notification",
+    "Option",
+    "Peek",
+    "Put",
+    "PutIfAbsent",
+    "RemovalCause",
+    "Replace",
+    "Snapshot",
+    "Stats",
+    "WithBulkLoader",
+    "WithClock",
+    "WithConcurrencyLevel",
+    "WithExecutor",
+    "WithExpireAfterAccess",
+    "WithExpireAfterWrite",
+    "WithListenerExecutor",
+    "WithMaximumSize",
+    "WithMaximumWeight",
+    "WithRefreshAfterWrite",
+    "WithRemovalListener",
+    "WithWeigher"
+  ],
+  "properties": [
+    "bounded concurrent protocol safety",
+    "single-flight and representative uniqueness",
+    "snapshot and expiration invariants"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/cache_intern.tla",
+        "verification/phase36_regression_test.go"
+      ],
+      "differential_test": "TestPhase36"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

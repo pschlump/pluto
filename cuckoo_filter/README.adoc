@@ -22,3 +22,11 @@ empty and rejects writes with false.
 Use `cuckoo_filter_ts` for synchronized mutation. Tests cover legal-operation
 false negatives, duplicates, forced-kick rollback, measured false-positive rate,
 and concurrent twin access.
+
+== Formal Verification
+
+Phase 47 pins the production sources in `verification/manifests/cuckoo_filter.json`.
+The DAFNY model covers alternate-bucket involution and nonzero fingerprints, duplicate limit and count conservation, bounded relocation and exact rollback. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

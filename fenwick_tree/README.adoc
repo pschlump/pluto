@@ -83,3 +83,44 @@ link:../fenwick_tree_ts/[pluto/fenwick_tree_ts] guards the identical
 API with a `sync.RWMutex` — reads (`Sum`/`RangeSum`/`Value`/`Len`)
 under the read lock, writes (`Add`/`Set`) under the write lock, plus a
 real `Lock`/`Unlock` and `Nl*` methods for compound operations.
+
+== Formal Verification
+
+`fenwick_tree` is formally verified in Phase 7
+(link:../verification/manifests/fenwick_tree.json[`verification/manifests/fenwick_tree.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/fenwick_tree.dfy[`verification/dafny/fenwick_tree.dfy`]
+  (387/387 verified; slowest single verification condition 0.1s) proves that the slot-k
+  node covers the slots ending at k−1 (`Lowbit`); that `Add` adds delta to exactly the
+  nodes covering the slot; that `Sum(i)` is the sum of slots 0..i and zero past either
+  end; that `RangeSum(lo, hi)` is `Sum(hi) − Sum(lo−1)` when both ends are in range and
+  in order; that `Value` is the slot and `Set` assigns it; that `From` builds the same
+  tree in one pass; and that an out-of-range `Add` or `Set` reports `false` and changes
+  nothing.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestFenwickTreeDifferentialAgainstDafny`]
+  drives both through the same randomized traces of `Add`, `Sum`, `RangeSum`, `Value`
+  and `Set` — 16 traces of 70 steps over trees built from a size and from data, with
+  out-of-range indices and negative deltas — and compares every answer, including what
+  `Sum` returns past the end.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/fenwick_tree_int/fenwick_tree_int.go[`verification/go2lean/fenwick_tree_int/`]
+  checks five properties directly on `FenwickTree[int]` — `ValueIsElement`,
+  `RangeSumIsSum`, `AddThenSum`, `SetThenValue` and `ZerosSum` — against plain sums over
+  the data: **5/5 hold with no counterexample** — each on 2,000 random trials, 5 of the
+  13 properties (the specs, and no-panic and no-hang for every function) on every input
+  of a small domain, and 12 of 12 mutants of the wrapper functions (go2lean's mutation
+  pass mutates the wrapper, not Pluto's code) failing their spec. This is search
+  evidence, not a proof.
+* *Scope & assumptions:*
+  covers the `int` specialization of the generic numeric tree; overflow of the numeric
+  type is not modelled — the model's integers are unbounded.  `NewFenwickTree(n < 1)`,
+  `NewFenwickTreeFrom(empty)` and `Add` or `Set` on a nil tree panic by contract; the
+  nil tolerance of the reads is pinned by regression tests, not modelled. 
+  `MarshalJSON`, `UnmarshalJSON` and the `Lock`/`Unlock` no-ops are SHA-256 pinned in
+  the manifest but outside the proof.  The O(log n) bounds are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

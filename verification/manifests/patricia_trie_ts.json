@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "package": "patricia_trie_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "patricia_trie_ts/capabilities.go",
+      "sha256": "50717f084ca67cf0641ff3a99b41ecde304543d7ecc944acac3754ae50d3ff3a"
+    },
+    {
+      "path": "patricia_trie_ts/json.go",
+      "sha256": "e297f86f25eae643ccd70eefe3aea99a988fb6a67cd16b49b955a9fb7cd03441"
+    },
+    {
+      "path": "patricia_trie_ts/patricia_trie.go",
+      "sha256": "d024f0d1499a31785da91b11bc2193eff5343f7e03d86c83bce774fa33dfd653"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "Insert",
+    "IsEmpty",
+    "Keys",
+    "KeysThatMatch",
+    "KeysWithPrefix",
+    "Len",
+    "Length",
+    "Lock",
+    "LongestPrefixOf",
+    "MarshalJSON",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "PatriciaTrie",
+    "Search",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

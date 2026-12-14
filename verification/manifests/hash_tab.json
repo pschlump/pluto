@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab",
+  "phase": 9,
+  "status": "verified_phase9",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "hash_tab/capabilities.go",
+      "sha256": "76121c4e5b94cffa2268b16d5bd0fe8f185b7412a9f5c3c08436cebe3e018294"
+    },
+    {
+      "path": "hash_tab/hash_tab.go",
+      "sha256": "e1d53cd30256c9bb36a6514985812fdf2040476c6ac6b11ee0d3a5c4534269d8"
+    },
+    {
+      "path": "hash_tab/iter.go",
+      "sha256": "39404b9f55a8b8bad428a6184e5e7a8540d49638dd360bbd5aa04335adaa5ad8"
+    },
+    {
+      "path": "hash_tab/json.go",
+      "sha256": "47cc82e377fcb246b925f0f3a084293f506aca9e284492753887fe348d9eb477"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashTab",
+    "NewHashTabFunc",
+    "Insert",
+    "Search",
+    "Delete",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate",
+    "Contains",
+    "Slice",
+    "ContainsSlice",
+    "ContainsAny",
+    "Equal",
+    "Clone",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "Walk",
+    "All",
+    "Values"
+  ],
+  "properties": [
+    "finite_set_and_representative_refinement_under_eq_hash_agreement",
+    "bucket_placement_and_distinct_equivalence_classes_across_all_chains",
+    "Insert_replaces_in_place_or_prepends_at_chain_head_updating_only_item_class",
+    "Search_and_Contains_agree_with_store_Find_and_Has",
+    "Delete_unlinks_matching_element_leaving_all_other_classes_and_buckets_unchanged",
+    "Truncate_empties_every_bucket_chain_and_zeroes_length",
+    "Equal_holds_iff_both_tables_contain_the_same_equivalence_classes",
+    "Clone_produces_a_fresh_independent_table_with_identical_chains",
+    "InsertSlice_InsertIter_DeleteSlice_and_DeleteFunc_satisfy_sequential_store_laws",
+    "Walk_All_and_Values_visit_bucket_order_newest_first_stopping_at_first_refusal",
+    "pointer_ownership_acyclic_singly_linked_chains_and_disjoint_buckets_Gobra",
+    "Clone_returns_disjoint_heap_ownership_Table_ht_and_Table_res_Gobra",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_tab.dfy",
+        "verification/dafny/phase9_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase9_diff_test.go#TestPhase9HashTabDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "separation_logic_pointer_ownership_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/hash_tab/hash_tab.gobra"
+      ],
+      "differential_test": "verification/gobra/hash_tab/diff_test.go#TestGobraHashTabDifferential",
+      "scope": "Proves acyclic singly linked bucketNode chain ownership (Chain), whole-table slice and disjoint per-bucket chain ownership with exact length sum (Table), and memory-safe heap ownership across NewHashTab, Insert, Search, Delete, Truncate, and deep-copy Clone (returning separately owned Table(ht) && Table(res))."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hash_tab_int/hash_tab_int.go"
+      ],
+      "translation_status": "HashTab[int].Insert is partial (two nil comparisons on function-valued fields are havoc); all other reached methods and all wrapper functions translate complete.",
+      "bounds": "9/9 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (37 properties: 20 no_panic, 8 no_hang, 9 postcondition; 25/37 exhausted; 27/35 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied eq must be an equivalence relation and hash must agree with eq (eq(a, b) ==> hash(a) == hash(b)); NewHashTab uses == and stdlib hash/maphash, whose hash values are not modelled.",
+    "Nil tables and zero-value tables (read-only empty tables) and constructor/Insert panics (n < 5, nil eq/hash, Insert on nil/zero table) are outside the formal models and pinned by verification/phase9_regressions_test.go.",
+    "Gobra v26.09 does not parse Go generics: gobra/hash_tab/hash_tab.gobra is a non-generic int specialization with caller-supplied uint64 hash.",
+    "String, StringFunc, Dump, and JSON marshaling/unmarshaling (hash_tab/json.go) are SHA-256 pinned but outside the formal proof models.",
+    "No complexity or distribution/load-balance claims are proved."
+  ],
+  "escape_hatches": []
+}

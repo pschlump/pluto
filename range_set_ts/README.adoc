@@ -3,3 +3,11 @@
 Thread-safe twin of `range_set`, using an RWMutex. Mutations are atomic and
 iterators, complements, subranges, clones, and equality use snapshots. See
 `range_set/README.adoc` and `docs/packages/range_set.md`.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/range_set_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
