@@ -1170,7 +1170,7 @@ codecs, disk stores, and graph/vector indexes that warrant their own phase).
     Gobra for shared forward/inverse lock (`bimap_ts`), snapshot-then-traverse
     graphs, and single-lock live views.
 
-- [ ] **Phase 40 (`verify/phase-40-ts-caches-and-probabilistic`)** — 6 `_ts`
+- [x] **Phase 40 (`verify/phase-40-ts-caches-and-probabilistic`)** — 6 `_ts`
   packages: `lru_ts`, `lfu_ts`, `tiny_lfu_ts`, `bloom_ts`, `bloom_filter_ts`,
   `hyperloglog_ts`.
   - *Routes:* TLA+ + Gobra / Goose.

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "bloom_filter_ts",
+  "phase": 40,
+  "status": "verified_phase40",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "bloom_filter_ts/bloom_filter.go",
+      "sha256": "054ccde448f757c4a241e5d5e3dc0ba48b1541185780cef9f10df1c0830c7127"
+    }
+  ],
+  "covered_symbols": [
+    "ApproximateElementCount",
+    "BitCount",
+    "BloomFilter",
+    "Bytes",
+    "Clone",
+    "Compatible",
+    "Copy",
+    "Count",
+    "ExpectedFPP",
+    "FromBytes",
+    "FromGuavaBytes",
+    "HashCount",
+    "Merge",
+    "MightContain",
+    "New",
+    "NewBloomFilter",
+    "NewWithBits",
+    "Put",
+    "ReadFrom",
+    "ReadGuavaFrom",
+    "Saturation",
+    "SetBitCount",
+    "WriteGuavaTo",
+    "WriteTo"
+  ],
+  "properties": [
+    "cache policy under mutual exclusion",
+    "bounded event rings and stale-event suppression",
+    "merge snapshots and atomic count caches"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_caches_probabilistic.tla",
+        "verification/phase40_regression_test.go"
+      ],
+      "differential_test": "TestPhase40"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "package": "lru_ts",
+  "phase": 40,
+  "status": "verified_phase40",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lru_ts/capabilities.go",
+      "sha256": "dcb773d0bce2338c296758a00c72cf8f910590303552b769f0750f386971b0c6"
+    },
+    {
+      "path": "lru_ts/json.go",
+      "sha256": "ba68cc9c469c613590b43d521c45f6289721e0c0856fab109b36f90608d96dc6"
+    },
+    {
+      "path": "lru_ts/lru.go",
+      "sha256": "51935bfbaf741df4dff3945215a5e09a1913b39bcf8fc698d97d57f3e6322c2f"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Capacity",
+    "Clear",
+    "Delete",
+    "Get",
+    "Len",
+    "Lock",
+    "Lru",
+    "MarshalJSON",
+    "NewLru",
+    "NewLruFunc",
+    "NlCapacity",
+    "NlClear",
+    "NlDelete",
+    "NlGet",
+    "NlLen",
+    "NlOldest",
+    "NlPeek",
+    "NlPopOldest",
+    "NlPut",
+    "Oldest",
+    "Peek",
+    "PopOldest",
+    "Put",
+    "String",
+    "StringFunc",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "cache policy under mutual exclusion",
+    "bounded event rings and stale-event suppression",
+    "merge snapshots and atomic count caches"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_caches_probabilistic.tla",
+        "verification/phase40_regression_test.go"
+      ],
+      "differential_test": "TestPhase40"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

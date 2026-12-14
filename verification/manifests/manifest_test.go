@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 40
+		"lru_ts", "lfu_ts", "tiny_lfu_ts", "bloom_ts", "bloom_filter_ts", "hyperloglog_ts",
 		// Phase 39
 		"hash_tab_ts", "hash_tab_bt_ts", "hash_tab_dll_ts", "hash_grow_ts", "hash_set_ts", "cuckoo_ts", "cuckoo_grow15_ts", "sharded_hash_ts", "bimap_ts", "linked_hash_map_ts", "multiset_ts", "multimap_ts", "table_ts", "graph_ts", "digraph_ts", "dijkstra_ts", "mst_ts", "bellman_ford_ts", "floyd_warshall_ts", "kd_tree_ts",
 		// Phase 38
