@@ -82,9 +82,9 @@ base are recorded in the manifest. Run `make -C verification all` to check the
 proofs, manifests, and cumulative regressions.
 """
             readme.write_text(text)
-    roadmap = ROOT / "docs" / "formal-proof-todo.md"
+    roadmap = ROOT / "docs" / "formal-proof-todo.adoc"
     text = roadmap.read_text()
-    text = text.replace(f"- [ ] **Phase {phase} ", f"- [x] **Phase {phase} ", 1)
+    text = text.replace(f"* [ ] *Phase {phase} ", f"* [x] *Phase {phase} ", 1)
     roadmap.write_text(text)
 
 

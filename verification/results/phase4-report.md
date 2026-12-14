@@ -101,7 +101,7 @@ Shared Phase 4 verified driver: `verification/dafny/phase4_driver.dfy`
 5. **An `index_pq` comparator written as `a.key - b.key` is not a total order**
    on extreme keys (it overflows), which silently violates `MergeKFunc`'s
    sorted-input precondition. All verification comparators use `<`/`>`. This is
-   the same hazard `docs/formal-proof-todo.md` already flags for callers.
+   the same hazard `docs/formal-proof-todo.adoc` already flags for callers.
 
 ## 4. The `multiway_merge` go2lean counterexample: evidence and disposition
 

@@ -25,7 +25,7 @@ across 140 properties, and the only counterexample reports anywhere are the
 9 already documented as model artefacts in Phases 4, 5, and 7. No
 production Go source of the seven packages changed in this phase: every
 path touched is under `verification/`, the seven packages' `README.adoc`,
-the CI workflow, and `docs/formal-proof-todo.md`.
+the CI workflow, and `docs/formal-proof-todo.adoc`.
 
 Phase 10 covers 3,292 lines of non-test Go: `cuckoo` (1,212), `hash_set`
 (797), `set_view` (203), `set_util` (80), `map_util` (88), `iter_util`

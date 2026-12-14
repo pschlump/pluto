@@ -25,7 +25,7 @@ and 0 moot/stuck across 156 properties, and the only reports anywhere are
 the 9 already documented as model artefacts in Phases 4, 5 and 7. No
 production Go source of the four packages changed in this phase: every
 path touched is under `verification/`, the four packages' `README.adoc`,
-the CI workflow, and `docs/formal-proof-todo.md`.
+the CI workflow, and `docs/formal-proof-todo.adoc`.
 
 Phase 9 covers 3,347 lines of non-test Go: `hash_tab` (723), `hash_tab_dll`
 (751), `hash_tab_bt` (716), and `hash_grow` (1,157). All three verification
