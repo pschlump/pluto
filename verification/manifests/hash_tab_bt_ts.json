@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab_bt_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_tab_bt_ts/capabilities.go",
+      "sha256": "fcf16970a322ab2aa4749a1aff1432494ff256fff87e38b05d9f7b82deb4615b"
+    },
+    {
+      "path": "hash_tab_bt_ts/hash_tab_bt.go",
+      "sha256": "c84433753ca567a95f9ac59c87bdde027d4837343cb6586f060ca33f76352224"
+    },
+    {
+      "path": "hash_tab_bt_ts/iter.go",
+      "sha256": "daef8d0c27cec2d83d53f32b001d41f92f1c0788463b4a808e0eef05aacc1432"
+    },
+    {
+      "path": "hash_tab_bt_ts/json.go",
+      "sha256": "736b58c5705654ffa61302ed183be59a4292d7c2a1b299d4b5a06cc20f4dfb04"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "HashTab",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

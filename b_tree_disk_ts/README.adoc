@@ -198,3 +198,11 @@ A W-TinyLFU trial passed the correctness and crash-recovery suites but was
 rejected on performance: hot/cold/Zipf search means slowed 36.7%/37.3%/4.9%
 versus LRU. The comparison and synthetic hit-rate gains are documented in
 link:../tiny_lfu/README.adoc[`tiny_lfu`].
+
+== Formal Verification
+
+Phase 41 pins the production sources in `verification/manifests/b_tree_disk_ts.json`.
+The TLA model covers crash/recovery protocol safety, block and directory invariants, bounded deadlock freedom. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "package": "immutable",
+  "phase": 13,
+  "status": "verified_phase13",
+  "updated": "2026-12-12",
+  "source_files": [
+    {"path": "immutable/immutable.go", "sha256": "65e12508398523ff17e7dc997462153f52072deb6dfd082f465b649628bfb432"},
+    {"path": "immutable/list.go", "sha256": "0812c353df8fc48fc0dbc5f224f16ed4456156d3e5629c6a24ab5b2c1ed4e19f"},
+    {"path": "immutable/set.go", "sha256": "868507ce3bff6b9889550a7c2f8a5c7509ca9a3fdf7240a88643b8e17540a3fc"},
+    {"path": "immutable/map.go", "sha256": "93877a90812625d0b00ecbf27f4748ffb2c7f4179cff4380c5507c9dd1ca12d8"},
+    {"path": "immutable/sorted_set.go", "sha256": "6eee463b1c6fa5dc4d298b71f31de31eb15bf51f6d5866026f883237ebd16bf7"},
+    {"path": "immutable/sorted_map.go", "sha256": "4752bef9ff3882b1b84be270d64b7ddbf69255b17b6e1e66913110a02730059d"},
+    {"path": "immutable/multiset.go", "sha256": "f0b14f0dc65d0f1770df6f28313c808dfee6cce2d40569bbbfea0fb1755c3ab4"},
+    {"path": "immutable/multimap.go", "sha256": "56c61d61c27924795628c9c5c9dc54adce99e26005d38b1ee24c953ee1968b3c"},
+    {"path": "immutable/bimap.go", "sha256": "d9c5cdf42994c0c465f7fd93069b480170b479cc114e4fafae915b1d41fbb62b"},
+    {"path": "immutable/table.go", "sha256": "e4cf9101c10b0dd3b1deaabadb6b57a8456c410104d08460bbd7dd7f72a470c0"},
+    {"path": "immutable/range_collections.go", "sha256": "21059f98255e19f46280cc56dbbee7b37bdecea0e3a4b6d48d1032a7b9b43b6c"},
+    {"path": "immutable/json.go", "sha256": "2a6c696e538e6a9105160f2e0a17855398cfbc2da0abbf2078df9d4e33687229"}
+  ],
+  "covered_symbols": [
+    "NewList", "NewSet", "NewMap", "NewSortedSet", "NewSortedMap", "NewMultiset",
+    "NewMultimap", "NewBiMap", "CopyOfList", "CopyOfSet", "CopyOfMap", "CopyOfBiMap",
+    "SubList", "SubRange", "Head", "Tail", "Slice", "EntriesSlice", "Get", "GetValue",
+    "GetKey", "Inverse", "FreezeHashBiMap", "FreezeHashMultiset", "FreezeTreeMultiset",
+    "FreezeListMultimap", "FreezeRangeSet", "FreezeRangeMap", "ListBuilder", "MapBuilder",
+    "SetBuilder", "SortedSetBuilder", "SortedMapBuilder", "BiMapBuilder"
+  ],
+  "properties": [
+    "constructors_defensively_copy_input_and_iterators_do_not_expose_mutable_backing_storage",
+    "List_SubList_and_sorted_subranges_obey_exact_bounds_and_return_independent_values",
+    "Map_and_BiMap_reject_duplicates_and_immutable_inverse_remains_coupled",
+    "Multimap_groups_never_escape_through_Get_AsMap_or_iterators",
+    "builders_publish_independent_snapshots_and_CopyOf_returns_existing_immutable_values",
+    "range_and_table_freeze_operations_are_isolated_from_later_source_mutation"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "value_semantic_defensive_copy_and_bounds_model_plus_differential_test",
+      "proof_files": ["verification/dafny/immutable.dfy", "verification/dafny/phase13_driver.dfy"],
+      "differential_test": "verification/dafny/phase13_diff_test.go#TestPhase13ImmutableDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "non_generic_int_list_slice_ownership_and_defensive_copy_proof_plus_differential_test",
+      "proof_files": ["verification/gobra/immutable/immutable.gobra"],
+      "differential_test": "verification/gobra/immutable/diff_test.go#TestGobraImmutableListDifferential",
+      "scope": "Proves list/slice ownership, fresh-copy content for NewList/Slice, exact SubList length, and an element-wise copy loop. Other collection families are covered by Dafny and real-Go isolation regressions."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": ["verification/go2lean/immutable_int/immutable_int.go"],
+      "translation_status": "List and builder wrappers translate and search cleanly. Hash-index-backed BiMap wrappers are omitted after go2lean v0.1.3 produced index-out-of-range model artefacts; Dafny and real-Go regressions cover duplicate rejection and inverse behavior.",
+      "bounds": "2/2 wrapper specs hold with 0 counterexamples and 0 moot/stuck (4 properties, all exhausted; 0/2 builder wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Dafny uses value-semantic sequences, so caller and snapshot mutations cannot alias; concrete Go backing-slice isolation is pinned by Gobra for List and by regression tests for every family.",
+    "Caller equality/hash functions agree and comparators implement a strict total order; random hash/maphash values are not modelled.",
+    "Payload objects are not deeply immutable; proofs cover collection-owned storage only.",
+    "RangeMap/RangeSet domain behavior, JSON encoding, nil receivers, concurrent reads, and all builder families are covered by production and regression tests but not all are modeled.",
+    "No complexity claim is proved."
+  ],
+  "escape_hatches": []
+}

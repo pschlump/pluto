@@ -55,3 +55,11 @@ memSize).  Encoder: byte-exact re-encode of every golden (embedded
 and live-swept), round trips across corpora that force escapes,
 rescales, and restarts.  See docs/packages/ppmd.md for the arithmetic
 details that bit.
+
+== Formal Verification
+
+Phase 34 pins the production sources in `verification/manifests/ppmd.json`.
+The DAFNY model covers carryless range coder bounds, arena and context safety, SEE escape and model restart/rebuild validity, hostile-input bounds. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

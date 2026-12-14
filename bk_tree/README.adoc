@@ -15,3 +15,11 @@ Insertion and query complexity are data-dependent, potentially O(n). Poor
 metrics, large radii, and skewed insertion order can eliminate pruning. The tree
 is mutable and not safe for concurrent use. `edit_distance.Runes` is a checked
 example metric. Random tests compare against brute-force scans.
+
+== Formal Verification
+
+Phase 46 pins the production sources in `verification/manifests/bk_tree.json`.
+The DAFNY model covers metric pruning completeness and result order, deterministic minima and immutable signatures, band membership and stable candidate order. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

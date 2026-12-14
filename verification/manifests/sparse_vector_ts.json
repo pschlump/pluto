@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "package": "sparse_vector_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "sparse_vector_ts/sparse_vector.go",
+      "sha256": "d5a2d0d5c2d700d60816e945434f686b6bce551df18e0e244c112b186e5eece4"
+    }
+  ],
+  "covered_symbols": [
+    "Axpy",
+    "Clone",
+    "Dense",
+    "Dimension",
+    "Dot",
+    "DotSparse",
+    "Each",
+    "Get",
+    "Lock",
+    "NNz",
+    "NewSparseVector",
+    "NlDimension",
+    "NlDot",
+    "NlEach",
+    "NlGet",
+    "NlNNz",
+    "NlPut",
+    "Plus",
+    "Put",
+    "Scale",
+    "SparseVector",
+    "String",
+    "Unlock"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

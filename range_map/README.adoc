@@ -24,3 +24,45 @@ logarithmic; the splice itself is a memmove of the slice tail.
 
 `range_map_ts` supplies atomic writes, snapshot entries/submaps, and non-nested
 equality locks through an RWMutex. Immutable conversions live in `immutable`.
+
+== Formal Verification
+
+`range_map` is formally verified in Phase 7
+(link:../verification/manifests/range_map.json[`verification/manifests/range_map.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/range_map.dfy[`verification/dafny/range_map.dfy`]
+  (1,571/1,571 verified; slowest single verification condition 7.0s) reuses
+  `range_set.dfy`'s lemmas under the touching-allowed invariant and proves that `Put`
+  keeps the map stored — valid, non-empty, pairwise disjoint ranges in ascending order —
+  while mapping the operand's points to the new value and every other point as before,
+  the insertion bubble being shown to stop at the place ordered by lower bound; that
+  `Remove` unmaps exactly the operand's points; and that `RangeContaining` (so `Get`)
+  finds the only entry that can hold a point and returns its range and value.  Three
+  worked examples pin the theorems on concrete maps.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestRangeMapDifferentialAgainstDafny`]
+  drives both through the same randomized traces of `Put`, `Remove`, `Get` and
+  `RangeContaining` — 14 traces of 80 steps, then every point of −6..10 — and compares
+  every answer, including the exact fragments `Put` and `Remove` leave with their
+  values, and touching neighbours kept apart.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/range_map_int/range_map_int.go[`verification/go2lean/range_map_int/`]
+  checks six properties directly on `RangeMap[int, int]` — `PutMaps`, `PutOverwrites`,
+  `RemoveUnmaps`, `LenAfterTwoPuts`, `LenAfterRemove` and `EntriesOrdered` — against
+  integer arithmetic on the endpoints: **6/6 hold with no counterexample** — each on
+  2,000 random trials, 3 of the 20 properties (the specs, and no-panic and no-hang for
+  every function) on every input of a small domain, and 27 of 33 mutants of the wrapper
+  functions (go2lean's mutation pass mutates the wrapper, not Pluto's code) failing
+  their spec. This is search evidence, not a proof.
+* *Scope & assumptions:*
+  is modelled WITHOUT a discrete domain — the configuration of `NewRangeMapFunc`; an
+  empty operand is not modelled (Go returns early): the model takes valid, non-empty
+  operands.  `SubRangeMap`, `Clone`, `Equal`, `Clear`, `Entries` and the nil receiver
+  are SHA-256 pinned in the manifest but outside the proof.  `NewRangeMapFunc(nil)`,
+  `Put` or `Remove` on a zero-value map, and `Equal` with a nil value equality panic by
+  contract.  The O(log r) comparisons and the O(r) shift are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

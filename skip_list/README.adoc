@@ -217,3 +217,15 @@ is equality with an empty list, `DeleteFunc` on nil returns false).
 
 `Lower`/`Higher` add strict navigation. `RangeOf` accepts general ranges and
 preserves global result ranks with positioned expected-O(log₂ n + m) iteration.
+
+== Formal verification
+
+Phase 17 proves exact sorted membership, rank/index, neighbor, closed-range,
+and range/rank deletion semantics, together with deterministic forward-span
+arithmetic. The compiled Dafny specification is checked against real Go for 80
+seeded 100-operation traces. Gobra proves bounded linked-chain ownership,
+positive spans, and a local removal update. Random tower heights are separate
+from the positional proofs; complete multi-level pointer operations are checked
+by differential and production invariant tests. See
+`../verification/results/phase17-report.md` and
+`../verification/manifests/skip_list.json` for exact scope and source hashes.

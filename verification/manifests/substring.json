@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "package": "substring",
+  "phase": 19,
+  "status": "verified_phase19",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "substring/kmp.go", "sha256": "a2e61fd613a14406406bb9c08c1b1c40393a04ec417972e8f044437aa5ab705f"},
+    {"path": "substring/boyer_moore.go", "sha256": "b43e19ad3f812ad30d063111e46a6194538ad1a447908594f67cee5885880c1e"},
+    {"path": "substring/rabin_karp.go", "sha256": "2e5fbaa39b17d870f693a55798a19ccb81dbcf934128c9c8abb2f867062c37d8"}
+  ],
+  "covered_symbols": [
+    "NewKMP", "KMP.Search", "KMP.Pattern",
+    "NewBoyerMoore", "BoyerMoore.Search", "BoyerMoore.Pattern",
+    "NewRabinKarp", "RabinKarp.Search", "RabinKarp.Pattern", "RabinKarp.hash", "RabinKarp.check"
+  ],
+  "properties": [
+    "raw_byte_search_returns_the_leftmost_occurrence_and_empty_patterns_match_at_zero",
+    "kmp_restart_states_are_proper_borders_and_transitions_choose_the_longest_valid_border",
+    "boyer_moore_uses_the_rightmost_occurrence_and_a_positive_bad_character_skip",
+    "rabin_karp_rolling_hash_removes_the_outgoing_byte_and_adds_the_incoming_byte",
+    "rabin_karp_byte_for_byte_candidate_verification_prevents_false_positives"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_functional_substring_model_with_executable_driver_and_differential_traces",
+      "proof_files": ["verification/dafny/substring.dfy", "verification/dafny/phase19_driver.dfy"],
+      "differential_test": "verification/dafny/phase19_diff_test.go#TestPhase19SubstringDiff",
+      "scope": "Proves 23 verification units over raw-byte sequences: proper KMP borders and exact automaton transitions, rightmost-byte Boyer-Moore skips with positive clamping, rolling hash arithmetic and exact candidate verification. Eighty trials of 100 mixed binary and planted-match operations compare all three production searchers with the executable specification."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_dfa_bad_character_and_rolling_hash_ownership_proof",
+      "proof_files": ["verification/gobra/substring/substring.gobra"],
+      "scope": "Proves a two-state, 256-symbol DFA's slice ownership and exact Step/Set transitions, a 256-entry bad-character table with exact positively-clamped Skip, and mathematical rolling-hash update formulas. Production tables can be larger and are exercised by differential and exhaustive real-Go tests."
+    }
+  ],
+  "assumptions": [
+    "The Dafny implementation is a separately compiled functional model, not generated Go; correspondence with production is established by seeded differential traces and exhaustive small-input tests rather than translation validation.",
+    "The Gobra DFA is bounded to two states and does not claim a proof of arbitrary-length production constructor loops.",
+    "Nil and zero-value behavior, immutability and Pattern accessors are pinned by real-Go regressions rather than fully modeled in Dafny.",
+    "No worst-case, expected runtime or allocation claim about production Go is proved."
+  ],
+  "escape_hatches": []
+}

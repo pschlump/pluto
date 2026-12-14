@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "package": "cuckoo_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "cuckoo_ts/capabilities.go",
+      "sha256": "a4102a6b60fec33eeff68250816a04d7a5988b8b53a7eab25888f74abaeed46f"
+    },
+    {
+      "path": "cuckoo_ts/hash_tab.go",
+      "sha256": "8aef2836a883a8c866b3ba5073308637ad7f251273e22caa24ea0b55b5ae2624"
+    },
+    {
+      "path": "cuckoo_ts/iter.go",
+      "sha256": "ba81f87757a255c123859f7fdc1b3d3746b74c5c615c39b1f20d552b32fea18e"
+    },
+    {
+      "path": "cuckoo_ts/json.go",
+      "sha256": "7dfef5572538b5e5b7db228b672bdd64c881034d3c5872f5312174be147c0220"
+    },
+    {
+      "path": "cuckoo_ts/scan.go",
+      "sha256": "6bcc564e29fca1320488784f8ec881687a64e8d9776048b4bc7763474ec40792"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Capacity",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "HashTab",
+    "Info",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "MarshalJSON",
+    "NewHashTab",
+    "NewHashTabFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Saturation",
+    "Scan",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

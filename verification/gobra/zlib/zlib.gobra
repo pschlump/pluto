@@ -1,0 +1,28 @@
+package zlib
+
+ensures cmf == 0x78 && flg == 0x9c
+ensures (int(cmf)*256+int(flg))%31 == 0
+func CanonicalHeader() (cmf byte, flg byte) {
+  return 0x78, 0x9c
+}
+
+requires s1 < 65521 && s2 < 65521
+ensures next1 < 65521 && next2 < 65521
+ensures next1 == (s1+uint32(b))%65521
+ensures next2 == (s2+next1)%65521
+func AdlerStep(s1 uint32, s2 uint32, b byte) (next1 uint32, next2 uint32) {
+  next1 = (s1+uint32(b))%65521
+  next2 = (s2+next1)%65521
+  return next1, next2
+}
+
+requires acc(data)
+ensures acc(data) && s1 < 65521 && s2 < 65521
+func AdlerBytes(data []byte) (s1 uint32, s2 uint32) {
+  s1, s2 = 1, 0
+  invariant acc(data) && s1 < 65521 && s2 < 65521
+  for _, b := range data {
+    s1, s2 = AdlerStep(s1, s2, b)
+  }
+  return s1, s2
+}

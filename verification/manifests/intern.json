@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "package": "intern",
+  "phase": 36,
+  "status": "verified_phase36",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "intern/intern.go",
+      "sha256": "f78747d39c0ea34da41f34b7e47f71dcce6f51a2004974664f2302d04d4d71ba"
+    }
+  ],
+  "covered_symbols": [
+    "Clear",
+    "Contains",
+    "Intern",
+    "Interner",
+    "IsEmpty",
+    "Len",
+    "New",
+    "NewFunc"
+  ],
+  "properties": [
+    "bounded concurrent protocol safety",
+    "single-flight and representative uniqueness",
+    "snapshot and expiration invariants"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/cache_intern.tla",
+        "verification/phase36_regression_test.go"
+      ],
+      "differential_test": "TestPhase36"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

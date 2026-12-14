@@ -155,3 +155,11 @@ there is nothing for a lock to protect.
   recurses until stack exhaustion).
 * Tie-breaking is fixed (deterministic output); algs4's `MinPQ` order
   is an implementation accident.
+
+
+== Formal verification (Phase 29)
+
+`verification/dafny/codecs.dfy` proves the full-binary-tree identity and the
+511-node cap for at most 256 leaves. Direct-source go2lean search, deterministic
+round trips, exhaustive truncation checks, and exact-source mutations cover the
+real encoder, decoder, tie ordering, and hostile-input behavior.

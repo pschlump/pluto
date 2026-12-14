@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "package": "rb_tree_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "rb_tree_ts/capabilities.go",
+      "sha256": "2b1be283bd96e5f4d012897d15a974c7afa6ca8c8e41344d9803988031d07269"
+    },
+    {
+      "path": "rb_tree_ts/iter.go",
+      "sha256": "4fc007cd08c57c41950f14146204765ae8cebf20083530531c4d9e9ee088fb87"
+    },
+    {
+      "path": "rb_tree_ts/json.go",
+      "sha256": "e73bd5bd0b6852cb81e61d48e986acc73b87f7af2af2fa9f69b8d2b6a6071bbd"
+    },
+    {
+      "path": "rb_tree_ts/rb_tree_ts.go",
+      "sha256": "e14757e86465608d1587d03b5024c0d973f8848d261d187ea2b9ec85270f6a59"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Backward",
+    "Clone",
+    "Compare",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Depth",
+    "Dump",
+    "Equal",
+    "FindMax",
+    "FindMin",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "MarshalJSON",
+    "NewRbTree",
+    "NewRbTreeFunc",
+    "RbTree",
+    "RbTreeNode",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

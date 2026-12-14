@@ -1,0 +1,21 @@
+package symbol_graph
+
+requires len(names) == 3 && len(indices) == 3
+requires acc(&names[0]) && acc(&names[1]) && acc(&names[2])
+requires acc(&indices[0]) && acc(&indices[1]) && acc(&indices[2])
+requires forall i int :: 0 <= i && i < 3 ==> 0 <= indices[i] && indices[i] < 3
+requires forall i, j int :: 0 <= i && i < j && j < 3 ==> names[i] != names[j]
+requires forall i int :: 0 <= i && i < 3 ==> indices[i] == i
+requires name == names[0] || name == names[1] || name == names[2]
+ensures acc(&names[0]) && acc(&names[1]) && acc(&names[2])
+ensures acc(&indices[0]) && acc(&indices[1]) && acc(&indices[2])
+ensures 0 <= index && index < 3 && names[index] == name && indices[index] == index
+func FrozenLookup(names []string, indices []int, name string) (index int) {
+	index = 0
+	if name == names[1] {
+		index = 1
+	} else if name == names[2] {
+		index = 2
+	}
+	return index
+}

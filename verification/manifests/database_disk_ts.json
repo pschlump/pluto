@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "package": "database_disk_ts",
+  "phase": 42,
+  "status": "verified_phase42",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "database_disk_ts/database_disk_ts.go",
+      "sha256": "ee75cc0aec74470086919ec078ad11f6527a434605988713a0b27d18e70af8aa"
+    },
+    {
+      "path": "database_disk_ts/ops.go",
+      "sha256": "deeb6cb66e46687c1a8fe78b4633cbc882f0e98fcf40d4bfc7e0818268f31469"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Close",
+    "DB",
+    "DBConfig",
+    "DeleteByID",
+    "DeleteByName",
+    "GetByID",
+    "GetByName",
+    "Len",
+    "MaxData",
+    "OpenDB",
+    "Put",
+    "RangeByName",
+    "Sync"
+  ],
+  "properties": [
+    "multi-file persistence ordering",
+    "record-slot repair",
+    "cross-index crash recovery"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/disk_database.tla",
+        "verification/phase42_regression_test.go"
+      ],
+      "differential_test": "TestPhase42"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

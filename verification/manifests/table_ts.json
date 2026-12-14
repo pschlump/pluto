@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "package": "table_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "table_ts/array_table_ts.go",
+      "sha256": "2a731386b68587f135b0eaecf45c0255c29764c49a4192e2f06f51c191bae96b"
+    },
+    {
+      "path": "table_ts/hash_table_ts.go",
+      "sha256": "cbaa229049bcce224ddd1e062f3108cad8afe63d2585d2becc41d0da9b19f2c8"
+    },
+    {
+      "path": "table_ts/json.go",
+      "sha256": "b049d2f2d5736299a5f8c8a27cc15d522c0920821c060e40278c8039edef23a9"
+    },
+    {
+      "path": "table_ts/tree_table_ts.go",
+      "sha256": "e50a015d7c99fe10e061b86f9f70e2b1d38043f08013a5d842074a781c8364c4"
+    },
+    {
+      "path": "table_ts/views.go",
+      "sha256": "ed41aba76ef3d302d4776cd2cf3997edb19abe9f5f356b61ce00304142232966"
+    }
+  ],
+  "covered_symbols": [
+    "ArrayTable",
+    "CellView",
+    "Cells",
+    "Clear",
+    "Clone",
+    "Column",
+    "ColumnKeys",
+    "ColumnView",
+    "Columns",
+    "Contains",
+    "ContainsColumn",
+    "ContainsRow",
+    "Delete",
+    "DeleteAt",
+    "Freeze",
+    "Get",
+    "GetAt",
+    "HashTable",
+    "IsEmpty",
+    "Len",
+    "MarshalJSON",
+    "NewArrayTable",
+    "NewArrayTableFunc",
+    "NewHashTable",
+    "NewHashTableFunc",
+    "NewTreeTable",
+    "NewTreeTableFunc",
+    "Put",
+    "PutAt",
+    "Replace",
+    "Row",
+    "RowKeys",
+    "RowView",
+    "Rows",
+    "Transpose",
+    "TreeTable",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

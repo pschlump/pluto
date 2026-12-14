@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "package": "hash_index_disk_ts",
+  "phase": 41,
+  "status": "verified_phase41",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_index_disk_ts/bucket.go",
+      "sha256": "789587e293a32d227b0cab88ee47d159ce06a14660d6ca7af5797c524eaa10a0"
+    },
+    {
+      "path": "hash_index_disk_ts/cache.go",
+      "sha256": "7728ad5186252c356375b4613a51897865531fb227d6bc3b8d29c6d085508007"
+    },
+    {
+      "path": "hash_index_disk_ts/hash.go",
+      "sha256": "71c68098adb92f7e50c1971b02fd99160bd8e093f8c6a49d84f02cefb0e3d1d0"
+    },
+    {
+      "path": "hash_index_disk_ts/hash_index_disk_ts.go",
+      "sha256": "de02c5772508af39e5e647be34f432f6b6990b5b8febef53b53f75e78613d158"
+    },
+    {
+      "path": "hash_index_disk_ts/index.go",
+      "sha256": "83002bc528d81f25a1c8de33d8acfffeff4f69af5cc84e74d05a7ebdfe1450fe"
+    },
+    {
+      "path": "hash_index_disk_ts/json.go",
+      "sha256": "79488268f0826e3ec6aaa018520ba4ac3922f68ad1954487bdb2fac7ca7a925e"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Close",
+    "Delete",
+    "Index",
+    "IndexConfig",
+    "Indexes",
+    "Insert",
+    "Length",
+    "MarshalJSON",
+    "NewIndex",
+    "OpenStore",
+    "Search",
+    "Store",
+    "StoreConfig",
+    "Sync",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "crash/recovery protocol safety",
+    "block and directory invariants",
+    "bounded deadlock freedom"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/disk_indexes.tla",
+        "verification/phase41_regression_test.go"
+      ],
+      "differential_test": "TestPhase41"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

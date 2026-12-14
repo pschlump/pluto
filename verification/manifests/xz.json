@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "package": "xz",
+  "phase": 32,
+  "status": "verified_phase32",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "xz/encode.go",
+      "sha256": "1840a385c89b43ccb10fa78508c0a5f0d090125447e6c123854922d900599ee1"
+    },
+    {
+      "path": "xz/expand.go",
+      "sha256": "80fbaeccdcfba14e6ff9fbf24b0fdefaa05f4f9c9b870fe15b71aa5c32bc984f"
+    },
+    {
+      "path": "xz/lzma.go",
+      "sha256": "429a4adafb31c696b0c1b6a32a263c293f5338fd299f4bf1deeb47cdd6f1ef76"
+    },
+    {
+      "path": "xz/lzma2.go",
+      "sha256": "33ba0becba89ba073b69dedbbcdc326a1f8e646f2e1191180a38a5abf0ff427a"
+    },
+    {
+      "path": "xz/stream.go",
+      "sha256": "1e81e375efc10a32a4912825745a8ad532b700998199cd2a510bc72306539d09"
+    },
+    {
+      "path": "xz/xz.go",
+      "sha256": "fadd7e753e6dc85e001a7c08736d22a8fc2a1c3a3fe4a128ce43e800047cbea4"
+    }
+  ],
+  "covered_symbols": [
+    "Close",
+    "Compress",
+    "DecodeLZMA2",
+    "Expand",
+    "Flush",
+    "NewReader",
+    "NewWriter",
+    "Read",
+    "Reader",
+    "Write",
+    "Writer"
+  ],
+  "properties": [
+    "range coder normalization and probability bounds",
+    "LZMA/LZMA2 framing and termination",
+    "hostile-input bounds"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/lzma_xz.dfy",
+        "verification/phase32_regression_test.go"
+      ],
+      "differential_test": "TestPhase32"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

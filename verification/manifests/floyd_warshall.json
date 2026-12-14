@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "package": "floyd_warshall",
+  "phase": 23,
+  "status": "verified_phase23",
+  "updated": "2026-12-13",
+  "source_files": [{"path":"floyd_warshall/floyd_warshall.go","sha256":"4e60d59ebd2e5db0a5cb964cdb6ac176fdbada09df75c9f37f76d7c1d64f5f85"}],
+  "covered_symbols": ["NewFloydWarshall","FloydWarshall.Dist","FloydWarshall.Path","FloydWarshall.NegativeCycle"],
+  "properties": ["all_pairs_dynamic_programming_matches_bounded_relaxation","parallel_edges_use_minimum_weight","negative_diagonal_yields_continuous_negative_cycle","nonfinite_weights_are_rejected"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"all_pairs_distance_differential_on_nonnegative_and_signed_DAG_graphs","proof_files":["verification/dafny/weighted_graphs.dfy","verification/dafny/phase23_driver.dfy"],"differential_test":"verification/dafny/phase23_diff_test.go"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_intermediate_relaxation_and_predecessor_proof","proof_files":["verification/gobra/floyd_warshall/floyd_warshall.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"path_and_whole_graph_negative_cycle_regressions","proof_files":["verification/phase23_regression_test.go"]}
+  ],
+  "assumptions": ["Finite integer weights are used for exact differential arithmetic."],
+  "escape_hatches": []
+}

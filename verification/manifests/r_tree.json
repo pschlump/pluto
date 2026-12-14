@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "package": "r_tree",
+  "phase": 49,
+  "status": "verified_phase49",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "r_tree/r_tree.go",
+      "sha256": "f5707e4e6a29e60af50a4b009a656b85062db7d6b6a22d0be61f3c342f43aa43"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Clear",
+    "Delete",
+    "Entry",
+    "Insert",
+    "IsEmpty",
+    "Len",
+    "New",
+    "NewFunc",
+    "Overlaps",
+    "Tree"
+  ],
+  "properties": [
+    "finite ordered geometry and inclusive overlap",
+    "split occupancy and entry preservation",
+    "exact deletion, condensation, and insertion order"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/r_tree.dfy",
+        "verification/gobra/r_tree/r_tree.gobra",
+        "verification/phase49_regression_test.go"
+      ],
+      "differential_test": "TestPhase49"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

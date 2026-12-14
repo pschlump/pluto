@@ -7,3 +7,11 @@ run under the operation lock and must not re-enter the same queue.
 
 See `min_max_pq/README.adoc` and `docs/packages/min_max_pq.md` for the heap
 contract, bounded eviction behavior, complexity, and examples.
+
+== Formal Verification
+
+Phase 37 pins the production sources in `verification/manifests/min_max_pq_ts.json`.
+The TLA model covers mutual exclusion and linearizable operations, snapshot iterator safety, compound lock discipline. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "b_tree_disk_ts",
+  "phase": 41,
+  "status": "verified_phase41",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "b_tree_disk_ts/b_tree_disk_ts.go",
+      "sha256": "8545c3abd4e7053f9cf69df7c7867ce6e0de7c878318224d04b7fc7edbed05ad"
+    },
+    {
+      "path": "b_tree_disk_ts/cache.go",
+      "sha256": "43fa86365e4a858bcd2c0a1c2847e2c3d4a6abcdfac7e08692570549c10f48ea"
+    },
+    {
+      "path": "b_tree_disk_ts/json.go",
+      "sha256": "998f63d716b2af93b9055643688c6234eff78620d50ac8f29c39586f4ec816cb"
+    },
+    {
+      "path": "b_tree_disk_ts/node.go",
+      "sha256": "396a61d4c0f67306a9cc578aebd4ec473cb862f7a83faa72b1a103fe42bf94d6"
+    },
+    {
+      "path": "b_tree_disk_ts/tree.go",
+      "sha256": "ad08e6c771f501bd32ef887b3c448e37794de5ddee7fe9563916cc7c491d3a3c"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Close",
+    "Delete",
+    "Insert",
+    "Length",
+    "MarshalJSON",
+    "NewTree",
+    "OpenStore",
+    "Range",
+    "Search",
+    "Store",
+    "StoreConfig",
+    "Sync",
+    "Tree",
+    "TreeConfig",
+    "Trees",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "crash/recovery protocol safety",
+    "block and directory invariants",
+    "bounded deadlock freedom"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/disk_indexes.tla",
+        "verification/phase41_regression_test.go"
+      ],
+      "differential_test": "TestPhase41"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -91,3 +91,11 @@ no `_ts` twin (the `lzw`/`deflate` precedent).
   the tie-break the reference inverse BWT reconstructs; the corpus
   round-trips 200 KB of `ababab...` through both our decoder and the
   stdlib's.
+
+== Formal verification (Phase 31)
+
+`verification/dafny/lz4_bzip2.dfy` proves bijective RUNA/RUNB expansion,
+move-to-front inversion, bounded inverse-BWT walks, and RLE1's 259-byte chunk
+limit. Differential tests execute the model; real-Go regressions compare with
+the standard library and exercise whole/streaming and malformed inputs.
+`verification/phase31_mutations.py` checks each transformation boundary.

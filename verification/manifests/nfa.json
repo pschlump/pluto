@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "package": "nfa",
+  "phase": 20,
+  "status": "verified_phase20",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path": "nfa/nfa.go", "sha256": "cf6792133fd40539789e445037a736284591fc74941baddb2c6ae08992c3298a"},
+    {"path": "nfa/sim.go", "sha256": "f7adc2b648e7b7dc93d28578a5ca4ae537b33e8d3dca9ca7f723647d09f341b1"}
+  ],
+  "covered_symbols": [
+    "SymSet.Add", "SymSet.AddRange", "SymSet.Contains", "SymSet.IsEmpty", "SymSet.Complement",
+    "Build", "StatePos", "RulePos", "NewSim", "Sim.Longest", "Sim.Contains", "Sim.Find",
+    "sparseSet.has", "sparseSet.add", "sparseSet.clear"
+  ],
+  "properties": [
+    "byte_alphabet_is_0_through_255_and_eof_is_distinct_symbol_256",
+    "dot_excludes_newline_and_negated_classes_never_match_eof",
+    "bol_edges_are_followed_only_in_beginning_of_input_closure",
+    "longest_matching_uses_actual_end_of_input_and_lowest_rule_ties",
+    "sparse_set_membership_and_addition_preserve_dense_sparse_correspondence"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "functional_regex_and_abstract_nfa_move_model_with_nfa_differential_traces",
+      "proof_files": ["verification/dafny/regex_ast.dfy", "verification/dafny/automata.dfy", "verification/dafny/phase20_driver.dfy"],
+      "differential_test": "verification/dafny/phase20_diff_test.go#TestPhase20AutomataDiff",
+      "scope": "Proves regex acceptance/maximality, symbol-class Move equivalence and unique lowest-rule acceptance. Forty trials cover 16 AST shapes and five inputs per shape, comparing 3,200 real NFA runs with derivative-model longest ends and with DFA/minimized-DFA behavior."
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_sparse_set_memory_and_correspondence_proof",
+      "proof_files": ["verification/gobra/nfa/nfa.gobra"],
+      "scope": "Proves bounded dense/sparse slice memory safety, exact membership and Add's new correspondence while preserving previous entries. Full Thompson construction and closure recursion are differentially tested."
+    }
+  ],
+  "assumptions": [
+    "The Dafny model specifies regex and abstract NFA behavior; it is not a translation validation of production pointer-graph construction.",
+    "Source annotations, Text/Dot dumps and convenience methods are pinned by production tests rather than all modeled formally.",
+    "No zero-allocation or worst-case runtime theorem is claimed; production tests exercise the implementation."
+  ],
+  "escape_hatches": []
+}

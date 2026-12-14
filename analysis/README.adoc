@@ -82,3 +82,11 @@ The package does not yet provide language-specific tokenizers, arbitrary-length
 synonym graphs, original-offset correction through character filters, or Lucene
 binary analysis-plugin compatibility. Custom `CharFilter`, `Tokenizer`, and
 `TokenFilter` functions cover application-specific behavior.
+
+== Formal Verification
+
+Phase 52 pins the production sources in `verification/manifests/analysis.json`.
+The DAFNY model covers Unicode token offsets, position gaps, and structured-filter adjacency, Boolean/phrase acceptance, stable top-k, and cursor generation isolation, filtered-vector exactness and committed-only WAL recovery with bounded frames. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

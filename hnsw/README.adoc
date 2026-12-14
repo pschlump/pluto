@@ -61,3 +61,15 @@ heaps avoid `container/heap` boxing, and Float64 search avoids per-distance vect
 copies. Tests include defensive copies, filtered traversal, compact modes,
 quantization, memory limits, deletion/repair, determinism, validation, and seeded
 exact-recall comparisons.
+
+== Formal Verification
+
+Phase 50 pins the production sources in `verification/manifests/hnsw.json`.
+The DAFNY model covers live node/ID mappings, bounded layered links, greedy
+progress, exact/filter ordering, candidate retention, tombstone restart,
+generation wrap, atomic memory rejection, and snapshot link/code validation.
+Real-Go regression and mutation tests additionally cover compact storage,
+concurrent readers, deep snapshot ownership, and floating-point behavior; the
+exact bounds and trusted base are recorded in the manifest. Run
+`make -C verification all` to check the proofs, manifests, and cumulative
+regressions.

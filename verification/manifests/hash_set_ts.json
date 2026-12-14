@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "package": "hash_set_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hash_set_ts/algebra.go",
+      "sha256": "5dc71e55ae5699bbd0d579f73b95596b378dacbded272d980810d56bc232329b"
+    },
+    {
+      "path": "hash_set_ts/hash_set_ts.go",
+      "sha256": "662262529b9da9982a1d3da1ef5a24a905a3e1cd4ba1a61994dc1b939a8aa44f"
+    },
+    {
+      "path": "hash_set_ts/json.go",
+      "sha256": "8402c16aaca03b9b3421547802c9cb5362280b8b9130e989d8c2c697062c4bce"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "DifferenceOf",
+    "Eq",
+    "Equal",
+    "FromSlice",
+    "FromSliceFunc",
+    "Hash",
+    "HashSet",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "Intersect",
+    "IntersectionOf",
+    "IsDisjointWith",
+    "IsEmpty",
+    "IsProperSubsetOf",
+    "IsProperSupersetOf",
+    "IsSubsetOf",
+    "IsSupersetOf",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "Minus",
+    "NewHashSet",
+    "NewHashSetFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "Search",
+    "Slice",
+    "String",
+    "StringFunc",
+    "SymmetricDifference",
+    "SymmetricDifferenceOf",
+    "Truncate",
+    "Union",
+    "UnionOf",
+    "Unlock",
+    "UnmarshalJSON",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

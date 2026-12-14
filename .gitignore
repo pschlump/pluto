@@ -8,3 +8,14 @@ todo.md
 sync-to-victoria.sh
 compare-hasing
 .claude/
+verification/dafny/obj/
+verification/dafny/phase*_driver
+verification/dafny/phase*_driver.cs
+verification/dafny/phase*_driver.csproj
+verification/dafny/phase*_driver.deps.json
+verification/dafny/phase*_driver.dll
+verification/dafny/phase*_driver.pdb
+verification/dafny/phase*_driver.runtimeconfig.json
+verification/specs/states/
+verification/states/
+verification/specs/*_TTrace_*

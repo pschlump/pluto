@@ -161,3 +161,19 @@ tolerated everywhere.  Every other new method is a total function on the
 read side (`Slice` of nil is nil, `String` of nil is `[]`, `Equal` of nil
 is equality with an empty tree, `DeleteFunc` on nil returns false).
 
+
+== Formal verification
+
+Phase 16 adds an unbounded Dafny model of sorted red-black values, including
+contents, black height, the no-red-red rule, root color, pure rotations, and
+standard recolored rotation cases. A separately compiled Dafny driver is
+compared with real Go over 80 seeded 100-operation traces, checking complete
+contents, extrema, and forward/reverse traversal after every operation.
+
+A bounded non-generic Gobra model proves pointer ownership and red-black
+invariants for a root with up to two leaf children, including both one-child
+recolored rotations. The complete CLRS insertion and deletion fixups are
+covered by production invariant tests and differential traces; the proof does
+not claim translation validation of every fixup branch. SHA-256 source pins,
+exact assumptions, and proof commands are in `verification/manifests/rb_tree.json`
+and `verification/results/phase16-report.md`.

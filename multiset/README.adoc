@@ -83,3 +83,10 @@ The plain types are not thread-safe. `multiset_ts.HashMultiset` and
 are snapshots; JSON marshal and user iterator callbacks run without locks.
 Equality, containment, and algebra snapshot each operand under its own lock and
 never hold two multiset locks simultaneously. There is no sorted twin yet.
+
+== Formal verification
+
+Phase 11 verifies positive counts, checked-overflow atomicity, linked order,
+sorted range snapshots, and an AVL rotation invariant with Dafny, Gobra, go2lean,
+and randomized differential tests. See `../verification/results/phase11-report.md`
+and `../verification/manifests/multiset.json` for the exact proof scope.

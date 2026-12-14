@@ -1,0 +1,120 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package patricia_trie_gobra
+
+type Node struct {
+	key          int
+	value        int
+	bit          int
+	leaf         bool
+	left, right  *Node
+}
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+pred (t *Tree) Mem() {
+	acc(&t.root) && acc(&t.size) && 0 <= t.size && t.size <= 2 &&
+	(t.root == nil ==> t.size == 0) &&
+	(t.root != nil ==> acc(&t.root.key) && acc(&t.root.value) && acc(&t.root.bit) && acc(&t.root.leaf) && acc(&t.root.left) && acc(&t.root.right) &&
+		(t.root.leaf ==> t.size == 1 && t.root.bit < 0 && t.root.left == nil && t.root.right == nil) &&
+		(!t.root.leaf ==> t.size == 2 && t.root.bit >= 0 && t.root.left != nil && t.root.right != nil &&
+			acc(&t.root.left.key) && acc(&t.root.left.value) && acc(&t.root.left.bit) && acc(&t.root.left.leaf) && acc(&t.root.left.left) && acc(&t.root.left.right) &&
+			t.root.left.leaf && t.root.left.bit < 0 && t.root.left.left == nil && t.root.left.right == nil &&
+			acc(&t.root.right.key) && acc(&t.root.right.value) && acc(&t.root.right.bit) && acc(&t.root.right.leaf) && acc(&t.root.right.left) && acc(&t.root.right.right) &&
+			t.root.right.leaf && t.root.right.bit < 0 && t.root.right.left == nil && t.root.right.right == nil &&
+			t.root.left.key != t.root.right.key))
+}
+
+requires t != nil && t.Mem()
+ensures t.Mem()
+decreases
+func (t *Tree) Search(key int, goLeft bool) (value int, found bool) {
+	unfold t.Mem()
+	if t.root == nil {
+		fold t.Mem()
+		return 0, false
+	}
+	if t.root.leaf {
+		if t.root.key == key {
+			value = t.root.value
+			fold t.Mem()
+			return value, true
+		}
+		fold t.Mem()
+		return 0, false
+	}
+	var child *Node
+	if goLeft {
+		child = t.root.left
+	} else {
+		child = t.root.right
+	}
+	if child.key == key {
+		value = child.value
+		fold t.Mem()
+		return value, true
+	}
+	fold t.Mem()
+	return 0, false
+}
+
+requires t != nil && t.Mem()
+requires unfolding t.Mem() in t.root == nil
+ensures t.Mem()
+ensures unfolding t.Mem() in t.root != nil && t.root.leaf && t.root.key == key && t.root.value == value && t.size == 1
+decreases
+func (t *Tree) InsertLeaf(key int, value int) {
+	unfold t.Mem()
+	t.root = &Node{key: key, value: value, bit: -1, leaf: true}
+	t.size = 1
+	fold t.Mem()
+}
+
+requires t != nil && t.Mem() && criticalBit >= 0
+requires unfolding t.Mem() in t.root != nil && t.root.leaf && t.root.key != key
+ensures t.Mem()
+ensures unfolding t.Mem() in t.root != nil && !t.root.leaf && t.root.bit == criticalBit && t.size == 2
+decreases
+func (t *Tree) SplitLeaf(key int, value int, criticalBit int, newGoesLeft bool) {
+	unfold t.Mem()
+	oldLeaf := t.root
+	newLeaf := &Node{key: key, value: value, bit: -1, leaf: true}
+	branch := &Node{bit: criticalBit}
+	if newGoesLeft {
+		branch.left = newLeaf
+		branch.right = oldLeaf
+	} else {
+		branch.left = oldLeaf
+		branch.right = newLeaf
+	}
+	t.root = branch
+	t.size = 2
+	fold t.Mem()
+}
+
+requires t != nil && t.Mem()
+requires unfolding t.Mem() in t.root != nil && !t.root.leaf
+ensures t.Mem()
+ensures unfolding t.Mem() in t.size == 1 || t.size == 2
+decreases
+func (t *Tree) DeleteLeaf(key int, deleteLeft bool) {
+	unfold t.Mem()
+	var removed *Node
+	var sibling *Node
+	if deleteLeft {
+		removed = t.root.left
+		sibling = t.root.right
+	} else {
+		removed = t.root.right
+		sibling = t.root.left
+	}
+	if removed.key == key {
+		t.root = sibling
+		t.size = 1
+	}
+	fold t.Mem()
+}

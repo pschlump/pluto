@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "package": "r_tree_ts",
+  "phase": 51,
+  "status": "verified_phase51",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "r_tree_ts/r_tree_ts.go",
+      "sha256": "31f9e650fa36f5624b379ebb21aaace308df5a8a01d9c3940d373dcedc884dd8"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Clear",
+    "Delete",
+    "Insert",
+    "IsEmpty",
+    "Len",
+    "Lock",
+    "New",
+    "NewFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlLen",
+    "Overlaps",
+    "Tree",
+    "Unlock"
+  ],
+  "properties": [
+    "RWMutex exclusion and snapshot isolation",
+    "Lock/Nl compound ownership",
+    "operand-at-a-time algebra without lock cycles"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_new_twins.tla",
+        "verification/gobra/ts_new_twins/ts_new_twins.gobra",
+        "verification/phase51_regression_test.go"
+      ],
+      "differential_test": "TestPhase51"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -92,3 +92,13 @@ point (2302 allocs at n=1024): that is the faithful algs4 shape —
 every level builds its even/odd halves and output — and an iterative
 in-place butterfly FFT would trade it away, at the cost of no longer
 being the reference's algorithm.
+
+== Formal verification (Phase 26)
+
+`verification/dafny/numerical_geometry.dfy` proves exact integer linear-convolution
+length and coefficient identities. `phase26_driver.dfy` and `phase26_diff_test.go`
+compare that model with real `fft.Convolve`; `phase26_regression_test.go` checks
+FFT against direct DFT evaluation and inverse round trips. `phase26_mutations.py`
+mutation-checks parity, twiddle, butterfly, scaling, pointwise multiplication,
+padding, and trimming behavior. Floating-point roundoff is bounded by explicit
+test tolerances rather than treated as exact arithmetic.

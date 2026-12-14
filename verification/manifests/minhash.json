@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "package": "minhash",
+  "phase": 46,
+  "status": "verified_phase46",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "minhash/lsh.go",
+      "sha256": "c8205567e5eef631056bac19d55fa32c6839b02922eabc5717d4a69eff0268ee"
+    },
+    {
+      "path": "minhash/minhash.go",
+      "sha256": "249eb9d2c32cf5062ed90c7d50c1411081706a328fe10616600e5871765752d9"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "AddString",
+    "Builder",
+    "Candidates",
+    "Compatible",
+    "Freeze",
+    "Get",
+    "IsEmpty",
+    "Jaccard",
+    "LSH",
+    "Len",
+    "New",
+    "NewLSH",
+    "Remove",
+    "Seed",
+    "Signature",
+    "Values"
+  ],
+  "properties": [
+    "metric pruning completeness and result order",
+    "deterministic minima and immutable signatures",
+    "band membership and stable candidate order"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/metric_minhash.dfy",
+        "verification/gobra/bk_tree/bk_tree.gobra",
+        "verification/gobra/minhash/minhash.gobra",
+        "verification/phase46_regression_test.go"
+      ],
+      "differential_test": "TestPhase46"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "package": "multimap_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "multimap_ts/linked.go",
+      "sha256": "944efbdb68edcbf6d5715bea31ef3835e8c912cbfde16aa4a1f70790cf2d3ebb"
+    },
+    {
+      "path": "multimap_ts/multimap_ts.go",
+      "sha256": "665dd544c6223fb532819617eb1438b56db3c422aae9a86bbac6534fb86c02e9"
+    },
+    {
+      "path": "multimap_ts/set.go",
+      "sha256": "fec39f175435b5308f444d4acc939f1974d68a70eea15cdf8a639932b0b22b43"
+    },
+    {
+      "path": "multimap_ts/sorted.go",
+      "sha256": "aae44249409e23e210dd0dfe3342296fec4599e18a99c556e369828892217ac6"
+    },
+    {
+      "path": "multimap_ts/util.go",
+      "sha256": "f120262df90f5dd5540231405d473abd9c1354af6c2ba50b827d2759d6fb8616"
+    },
+    {
+      "path": "multimap_ts/views.go",
+      "sha256": "12a5b24316ffd9ac73ba20055cb204da035c7a045835797c2a83299eb72521dc"
+    }
+  ],
+  "covered_symbols": [
+    "AsMap",
+    "AsMapView",
+    "Clear",
+    "ContainsEntry",
+    "ContainsKey",
+    "ContainsValue",
+    "Entries",
+    "EntriesSlice",
+    "ForMap",
+    "Get",
+    "GetView",
+    "Index",
+    "InvertFrom",
+    "IsEmpty",
+    "KeyLen",
+    "KeyMultiset",
+    "KeySet",
+    "Keys",
+    "Len",
+    "LinkedHashMultimap",
+    "LinkedListMultimap",
+    "ListMultimap",
+    "NewLinkedHashMultimap",
+    "NewLinkedHashMultimapFunc",
+    "NewLinkedListMultimap",
+    "NewLinkedListMultimapFunc",
+    "NewListMultimap",
+    "NewListMultimapFunc",
+    "NewSetMultimap",
+    "NewSetMultimapFunc",
+    "NewSortedSetMultimap",
+    "NewSortedSetMultimapFunc",
+    "Put",
+    "PutAll",
+    "Remove",
+    "RemoveAll",
+    "ReplaceValues",
+    "SetMultimap",
+    "SortedSetMultimap",
+    "ValueCount",
+    "Values",
+    "ValuesOf"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

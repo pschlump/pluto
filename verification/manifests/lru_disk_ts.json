@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "package": "lru_disk_ts",
+  "phase": 41,
+  "status": "verified_phase41",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "lru_disk_ts/lru_disk_ts.go",
+      "sha256": "b3bd13b666867dd5f8650fed0292263701c767a3ff773c8c793e2667eb826cfb"
+    }
+  ],
+  "covered_symbols": [
+    "Capacity",
+    "Clear",
+    "Delete",
+    "Get",
+    "Len",
+    "Lock",
+    "LruDisk",
+    "MemCapacity",
+    "MemLen",
+    "NewLruDisk",
+    "NlCapacity",
+    "NlDelete",
+    "NlGet",
+    "NlLen",
+    "NlMemCapacity",
+    "NlMemLen",
+    "NlPeek",
+    "NlPopOldest",
+    "NlPut",
+    "Option",
+    "Peek",
+    "PopOldest",
+    "Put",
+    "Unlock",
+    "WithMemCapacity"
+  ],
+  "properties": [
+    "crash/recovery protocol safety",
+    "block and directory invariants",
+    "bounded deadlock freedom"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/disk_indexes.tla",
+        "verification/phase41_regression_test.go"
+      ],
+      "differential_test": "TestPhase41"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

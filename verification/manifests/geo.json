@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "package": "geo",
+  "phase": 26,
+  "status": "verified_phase26",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"geo/geohash.go","sha256":"eaf8ab8404033057ca098d6b1cbca3a4c56f0edab65462efd54f933debb2c8e7"},
+    {"path":"geo/ranges.go","sha256":"36db9a0af029746b054d0703916e7d07312397ff0fd2d1977a2ca6261dc518d2"}
+  ],
+  "covered_symbols": ["Encode","Decode","Neighbors","RangesForRadius","RangesForBox"],
+  "properties": ["spread_gather_and_interleave_are_inverse","decoded_cells_contain_encoded_coordinates","neighbor_cells_follow_wrapping_coordinate_steps","merged_ranges_remain_complete"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bit_interleave_inverse_and_range_coverage","proof_files":["verification/dafny/numerical_geometry.dfy","verification/dafny/phase26_driver.dfy"],"differential_test":"verification/dafny/phase26_diff_test.go#TestPhase26InterleaveDiff"},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"geohash_cell_neighbor_and_range_regressions","proof_files":["verification/phase26_regression_test.go"]}
+  ],
+  "assumptions": ["Dafny proves bounded bit identities and range coverage; geographic distance and latitude/longitude projection remain executable regressions."],
+  "escape_hatches": []
+}

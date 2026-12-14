@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "package": "hash_tab_dll",
+  "phase": 9,
+  "status": "verified_phase9",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "hash_tab_dll/capabilities.go",
+      "sha256": "0315f2a0e3a31127e947a6b31086bc35909d28be4d37f0ead05caf72ab7e477d"
+    },
+    {
+      "path": "hash_tab_dll/hash_tab_dll.go",
+      "sha256": "9ebda8f138315004f10cd240ea3d631653ee86beff9ee8c8d339e330a9ee41fa"
+    },
+    {
+      "path": "hash_tab_dll/iter.go",
+      "sha256": "0f29ae0698c4a81ad8ba8deb74108a5f7df587ea0a4e378c637c021eb67cb765"
+    },
+    {
+      "path": "hash_tab_dll/json.go",
+      "sha256": "c0d418527d17b07ca7e14407b7a20f2bb36817d9ecadfa27f17b66fba4f8f306"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashTab",
+    "NewHashTabFunc",
+    "Insert",
+    "Search",
+    "Delete",
+    "DeleteFound",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate",
+    "Contains",
+    "Slice",
+    "ContainsSlice",
+    "ContainsAny",
+    "Equal",
+    "Clone",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "Walk",
+    "All",
+    "Values"
+  ],
+  "properties": [
+    "finite_set_and_representative_refinement_under_eq_hash_agreement",
+    "unique_live_handle_identities_across_all_bucket_lists",
+    "Insert_replacement_keeps_handle_live_and_updates_observed_GetData_in_place",
+    "Insert_addition_allocates_fresh_handle_at_bucket_head_leaving_all_other_handles_unchanged",
+    "Search_returns_live_handle_matching_store_Find",
+    "DeleteFound_removes_live_handle_from_bucket_chosen_by_its_own_data_retiring_only_that_handle",
+    "HandleSurvivesReplace_composes_Insert_Search_replace_GetData_and_DeleteFound",
+    "Delete_Truncate_Equal_Clone_batches_and_Walk_All_Values_satisfy_store_laws",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_tab_dll.dfy",
+        "verification/dafny/phase9_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase9_diff_test.go#TestPhase9HashTabDllDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hash_tab_dll_int/hash_tab_dll_int.go"
+      ],
+      "translation_status": "HashTab[int].DeleteFunc and dll.Dll.{InsertBeforeHead,AppendAtTail} are partial (nil comparison on function/node value is havoc); all other reached methods and all wrapper functions translate complete.",
+      "bounds": "9/9 wrapper specs hold (including SearchDeleteFound and HandleSurvivesReplace) with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (37 properties: 21 no_panic, 7 no_hang, 9 postcondition; 22/37 exhausted; 31/40 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied eq must be an equivalence relation and hash must agree with eq; NewHashTab uses == and stdlib hash/maphash, whose hash values are not modelled.",
+    "DeleteFound requires a live handle belonging to this table; calling DeleteFound twice on the same handle or with a foreign handle is explicitly undefined in Go and excluded by precondition.",
+    "Bucket list pointer ownership (prev/next links of pluto/dll) is proved separately in Phase 3's verification/gobra/dll/dll.gobra; hash_tab_dll.dfy models each bucket list as parallel value and node-identity sequences.",
+    "Nil tables, zero-value tables, constructor/Insert panics, and DeleteFound(nil) tolerance are pinned by verification/phase9_regressions_test.go.",
+    "String, StringFunc, Dump, and JSON marshaling/unmarshaling (hash_tab_dll/json.go) are SHA-256 pinned but outside the formal proof models.",
+    "No complexity claims are proved."
+  ],
+  "escape_hatches": []
+}

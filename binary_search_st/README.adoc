@@ -126,3 +126,54 @@ read-mostly tables, or as the classic teaching shape it is.
 
 `Lower`/`Higher` add strict O(log₂ n) neighboring-entry lookup. `RangeOf`
 accepts open/closed/unbounded ranges with O(log₂ n + m) iteration.
+
+== Formal Verification
+
+`binary_search_st` is formally verified in Phase 7
+(link:../verification/manifests/binary_search_st.json[`verification/manifests/binary_search_st.json`],
+link:../verification/results/phase7-report.md[`verification/results/phase7-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/binary_search_st.dfy[`verification/dafny/binary_search_st.dfy`]
+  (168/168 verified; slowest single verification condition 3.0s) models the table as a
+  pair of sequences and proves that `search` is the lower bound; that `Put`, `Delete`,
+  `DeleteAtHead`, `DeleteAtTail`, `DeleteRange`, `DeleteFunc` and `Truncate` keep the
+  keys strictly sorted and paired with their values; that `Get` and `Contains` find a
+  key exactly when it is present; that `FindMin` and `FindMax` are the first and last
+  entries; that `Floor` is the greatest key at or below the probe and `Ceil` the least
+  at or above it; that `Rank` and `AtIndex` are inverse for a present key and report
+  `false` otherwise; that `Lower` and `Higher` are the strict neighbours; that `span`,
+  `CountRange` and `DeleteRange` cover the closed range with both ends included; and
+  that `All`, `Backward` and `Range` visit every entry in order until one refuses the
+  visitor — counting that one.
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase7_diff_test.go[`TestBinarySearchSTDifferentialAgainstDafny`]
+  drives both through the same randomized traces — `Put`, `Get`, `Delete`, `Contains`,
+  `FindMin`, `FindMax`, `DeleteAtHead`, `DeleteAtTail`, `Truncate`, `Lower`, `Higher`,
+  `Floor`, `Ceil`, `Rank`, `AtIndex`, `Span`, `CountRange`, `DeleteRange`, `DeleteFunc`
+  and the three iterators with early stopping: 4 hand-traced and 12 randomized 90-step
+  traces — and compares every answer, including the half-open index range `span`
+  computes and how many entries an iterator visits before and including the one that
+  refuses it.
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/binary_search_st_int/binary_search_st_int.go[`verification/go2lean/binary_search_st_int/`]
+  checks ten properties of a table built from a slice directly on `BinarySearchST[int, int]`
+  — `PutGet`, `DeleteRemoves`, `RankRoundTrip`, `SortedDistinct`, `MinMax`,
+  `DeleteHeadRemovesMin`, `DeleteTailRemovesMax`, `FloorCeil`, `RangeCount` and
+  `DeleteRangeRemoves` — against answers re-derived from the slice: **10/10 hold with no
+  counterexample** — each on 2,000 random trials, 25 of the 31 properties (the specs,
+  and no-panic and no-hang for every function) on every input of a small domain, and 52
+  of 83 mutants of the wrapper functions (go2lean's mutation pass mutates the wrapper,
+  not Pluto's code) failing their spec. This is search evidence, not a proof.
+* *Scope & assumptions:*
+  covers the `int` specialization over any comparator satisfying `IsTotalOrder` — Go's
+  `cmp.Compare` and a caller-supplied three-way comparison alike. 
+  `NewBinarySearchSTFunc(nil)`, and `Put` on a nil or a zero-value table, panic by
+  contract; the nil/zero-value tolerance of the reads is pinned by regression tests, not
+  modelled.  `Keys`, `Clone`, `PutIter`, `RangeOf`, `String`, `StringFunc`,
+  `MarshalJSON` and `UnmarshalJSON` are SHA-256 pinned in the manifest but outside the
+  proof (`Range` and `All` cover the iteration `RangeOf` is built on).  The O(log n)
+  reads and O(n) shifting writes are *not* proved.
+  Rerun via `make -C verification dafny dafny-diff go2lean manifests`.
+

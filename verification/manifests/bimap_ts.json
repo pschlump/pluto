@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "package": "bimap_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "bimap_ts/bimap_ts.go",
+      "sha256": "145c90fa45c003321511a8732484548ae74fad1e4c99905421b4ed7dfd500e46"
+    },
+    {
+      "path": "bimap_ts/json.go",
+      "sha256": "68eea497e38e473fa91a0da711d1d26a39df9d66027c186a0e130156b9ff75e0"
+    }
+  ],
+  "covered_symbols": [
+    "Clear",
+    "Clone",
+    "ContainsKey",
+    "ContainsValue",
+    "DeleteKey",
+    "DeleteValue",
+    "Entries",
+    "EntriesSlice",
+    "Equal",
+    "ForcePut",
+    "GetKey",
+    "GetValue",
+    "HashBiMap",
+    "Inverse",
+    "IsEmpty",
+    "Keys",
+    "Len",
+    "MarshalJSON",
+    "NewHashBiMap",
+    "NewHashBiMapFunc",
+    "Put",
+    "UnmarshalJSON",
+    "Values"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,53 @@
+package hnsw
+
+type Candidate struct {
+	node     int
+	distance int
+	order    int
+}
+
+ghost
+decreases 0
+requires a.distance >= 0 && b.distance >= 0
+ensures result == (a.distance < b.distance || a.distance == b.distance && a.order < b.order)
+pure func Before(a Candidate, b Candidate) (result bool) {
+	return a.distance < b.distance || a.distance == b.distance && a.order < b.order
+}
+
+ghost
+decreases 0
+requires m >= 2 && level >= 0
+ensures result >= m
+ensures level == 0 ==> result == 2*m
+ensures level > 0 ==> result == m
+pure func DegreeCap(m int, level int) (result int) {
+	return level == 0 ? 2*m : m
+}
+
+ghost
+decreases 0
+requires current.distance >= 0 && next.distance >= 0
+requires next.node != current.node
+ensures result ==> next.node != current.node
+pure func GreedyProgress(current Candidate, next Candidate) (result bool) {
+	return next.distance < current.distance || next.distance == current.distance && next.node < current.node
+}
+
+ghost
+decreases 0
+requires liveBefore >= 0 && position >= 0
+ensures liveBefore == 0 ==> result == position
+ensures liveBefore > 0 ==> result == previous
+pure func EntryAfterAdd(liveBefore int, previous int, position int) (result int) {
+	return liveBefore == 0 ? position : previous
+}
+
+ghost
+decreases 0
+requires used >= 0 && cost >= 0 && limit >= 0
+requires limit == 0 || used <= limit
+ensures limit > 0 && cost > limit-used ==> result == used
+ensures limit == 0 || cost <= limit-used ==> result == used+cost
+pure func AddedTotal(used int, cost int, limit int) (result int) {
+	return limit > 0 && cost > limit-used ? used : used+cost
+}

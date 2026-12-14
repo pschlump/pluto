@@ -1,0 +1,82 @@
+package skiplist
+
+type Node struct {
+  next *Node
+  span int
+}
+
+type SkipList struct {
+  head *Node
+  length int
+}
+
+pred NodeInv(n *Node) {
+  acc(&n.next) && acc(&n.span) && n.span > 0
+}
+
+pred Chain(n *Node, remaining int) {
+  remaining >= 0 &&
+  (remaining == 0 ==> n == nil) &&
+  (remaining > 0 ==> n != nil && acc(&n.next) && acc(&n.span) && n.span > 0 && acc(Chain(n.next, remaining - 1)))
+}
+
+pred ListInv(l *SkipList, nodeCount int) {
+  acc(&l.head) && acc(&l.length) &&
+  nodeCount >= 0 && l.length == nodeCount && Chain(l.head, nodeCount)
+}
+
+requires acc(ListInv(l, nodeCount))
+decreases
+pure func StoredLength(l *SkipList, nodeCount int) int {
+  return unfolding ListInv(l, nodeCount) in l.length
+}
+
+requires acc(ListInv(l, nodeCount)) && nodeCount > 0
+decreases
+pure func HeadSpan(l *SkipList, nodeCount int) int {
+  return unfolding ListInv(l, nodeCount) in unfolding Chain(l.head, nodeCount) in l.head.span
+}
+
+requires l != nil && acc(ListInv(l, nodeCount))
+ensures acc(ListInv(l, nodeCount))
+ensures result == nodeCount
+func Size(l *SkipList, nodeCount int) (result int) {
+  unfold ListInv(l, nodeCount)
+  result = l.length
+  fold ListInv(l, nodeCount)
+  return result
+}
+
+requires l != nil && acc(ListInv(l, nodeCount))
+requires nodeCount > 0
+ensures acc(ListInv(l, nodeCount))
+ensures result == HeadSpan(l, nodeCount)
+func FirstSpan(l *SkipList, nodeCount int) (result int) {
+  unfold ListInv(l, nodeCount)
+  unfold Chain(l.head, nodeCount)
+  result = l.head.span
+  fold Chain(l.head, nodeCount)
+  fold ListInv(l, nodeCount)
+  return result
+}
+
+requires l != nil && acc(ListInv(l, nodeCount))
+requires nodeCount > 0 && removed > 0 && removed < HeadSpan(l, nodeCount)
+ensures acc(ListInv(l, nodeCount))
+ensures HeadSpan(l, nodeCount) == old(HeadSpan(l, nodeCount)) - removed
+ensures StoredLength(l, nodeCount) == old(StoredLength(l, nodeCount))
+func AbsorbRemoval(l *SkipList, nodeCount int, removed int) {
+  unfold ListInv(l, nodeCount)
+  unfold Chain(l.head, nodeCount)
+  l.head.span = l.head.span - removed
+  fold Chain(l.head, nodeCount)
+  fold ListInv(l, nodeCount)
+}
+
+requires nodeCount >= 0 && from >= -1 && to <= nodeCount && from < to
+ensures result > 0
+ensures from + result == to
+decreases
+pure func Span(from int, to int, nodeCount int) (result int) {
+  return to - from
+}

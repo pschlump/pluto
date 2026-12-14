@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "package": "sharded_hash_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "sharded_hash_ts/capabilities.go",
+      "sha256": "d733f0055c9c2e6c1acf5566fb7d62300c2fedc4fb01631b6e072ad8b553338c"
+    },
+    {
+      "path": "sharded_hash_ts/iter.go",
+      "sha256": "0b37790e9655c9d956d622fc11e74792edcba6d28a30532260500ff1bff84f4b"
+    },
+    {
+      "path": "sharded_hash_ts/json.go",
+      "sha256": "5f49874dd3421bb76189853e98ce94cb4737b2d591fb5c11921747b65f389a34"
+    },
+    {
+      "path": "sharded_hash_ts/sample.go",
+      "sha256": "96846e29d9070be35e456a5d05e7a21f89844874ed61eb4123118d1402dfd3de"
+    },
+    {
+      "path": "sharded_hash_ts/scan.go",
+      "sha256": "1b6a12c2d7e5a7b82cbe8e5b2ede304c927cb1d7df1d349690e3e7754efd6caa"
+    },
+    {
+      "path": "sharded_hash_ts/sharded_hash.go",
+      "sha256": "fe889ce2def672e91a0b427077047bcea94285b5901dcbfba61e1227742d458b"
+    },
+    {
+      "path": "sharded_hash_ts/stripe_walk.go",
+      "sha256": "ea0024eb74cf06c6a6e47713701f945fe124b17fb24663b851f7dab28151147d"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "ApplyFunction",
+    "Clone",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "Delete",
+    "DeleteFunc",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "KeyMutex",
+    "Len",
+    "Length",
+    "LockKey",
+    "MarshalJSON",
+    "NewShardedHash",
+    "NewShardedHashFunc",
+    "NlDelete",
+    "NlInsert",
+    "NlIsEmpty",
+    "NlLen",
+    "NlSearch",
+    "SampleStripe",
+    "Scan",
+    "Search",
+    "ShardedHash",
+    "Slice",
+    "String",
+    "StringFunc",
+    "StripeCount",
+    "StripeLen",
+    "StripeWalk",
+    "Truncate",
+    "UnmarshalJSON",
+    "Values",
+    "Walk"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

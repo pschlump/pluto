@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"huffman","phase":29,"status":"verified_phase29","updated":"2026-12-13",
+  "source_files":[{"path":"huffman/huffman.go","sha256":"a5f42bf0393a400c1d98f41a06a24c13bd27dc082b13163385158293e9b89368"},{"path":"huffman/expand.go","sha256":"937fbc8ed18432d352025ff40e29c33a4ce3eddfebfd03b81c792ec4e0c39b90"},{"path":"huffman/bits.go","sha256":"ce1161469a3704626cf1cbb659237a44d88ff1784f98bf99310f709836673e63"}],
+  "covered_symbols":["Compress","Expand","buildTrie","buildCode","writeTrie","readTrie"],
+  "properties":["full_tree_511_node_bound","deterministic_tie_order","prefix_code_round_trip","hostile_truncation_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"full_binary_tree_node_bound_and_bit_algebra","proof_files":["verification/dafny/codecs.dfy"]},
+    {"tool":"go2lean","tool_version":"v0.1.3","claim_type":"direct_source_bounded_round_trip_no_panic_no_hang","proof_files":["verification/go2lean/huffman_int/huffman_int.go"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_real_source_round_trips_and_hostile_inputs","proof_files":["verification/phase29_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"39_exact_source_mutations_killed_across_classic_codecs","proof_files":["verification/phase29_mutations.py"]}
+  ],"assumptions":["Huffman optimality is represented by the verified frequency merge model and deterministic differential witnesses; the bounded go2lean route does not prove unbounded allocation limits."],"escape_hatches":[]
+}

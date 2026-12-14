@@ -97,3 +97,13 @@ so they are safe for concurrent use, and there is no `_ts` twin (the
 * *Malformed streams after the first final block are invisible to
   `Expand`* — it stops at the final block and reports the consumed
   length; containers detect trailing damage with their CRCs.
+
+== Formal verification (Phase 30)
+
+`verification/dafny/framing.dfy` proves fixed-tree Kraft completeness,
+canonical-code progression, bit reversal, stored-block complements, and
+LZ77 overlap-copy indexing. `verification/phase30_regression_test.go`
+cross-checks stored, fixed, and dynamic streams with Go's standard
+library, including streaming equivalence and malformed inputs. The
+bounded Gobra model and 24-codec mutation campaign are run by
+`verification/Makefile`.

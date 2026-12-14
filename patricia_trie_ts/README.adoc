@@ -150,3 +150,11 @@ use only the `Nl*` methods — an atomic `NlSearch`-then-`NlDelete`, say.
 Locking or unlocking a nil trie is a no-op.
 
 Run the tests with `-race`.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/patricia_trie_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

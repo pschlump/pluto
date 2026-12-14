@@ -1,0 +1,21 @@
+package bk_tree
+
+requires radius >= 0
+ensures edge >= distance ==> prune == (edge-distance <= radius)
+ensures edge < distance ==> prune == (distance-edge <= radius)
+func Prune(edge int, distance int, radius int) (prune bool) {
+	difference := edge-distance
+	if difference < 0 {
+		difference = -difference
+	}
+	return difference <= radius
+}
+
+ensures minimum <= left && minimum <= right
+ensures minimum == left || minimum == right
+func Minimum(left uint64, right uint64) (minimum uint64) {
+	if left < right {
+		return left
+	}
+	return right
+}

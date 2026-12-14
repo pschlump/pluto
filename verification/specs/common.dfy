@@ -30,6 +30,35 @@ module PlutoSpecs {
     ensures IsTotalOrder(CmpInt)
   {}
 
+  // The same contract as an object: a comparator class whose Compare is a
+  // named function, so it can be called from compiled code and used as a
+  // quantifier trigger inside class contracts (where a field of function
+  // type cannot).
+  trait ThreeWayOrder {
+    function Compare(a: int, b: int): int
+  }
+
+  // Go's cmp.Compare[int]: the ordering the natural-key constructors
+  // install (NewBinarySearchST, ranges.Closed, ...).
+  class NaturalOrder extends ThreeWayOrder {
+    constructor () { }
+
+    function Compare(a: int, b: int): int {
+      if a < b then -1 else if a > b then 1 else 0
+    }
+  }
+
+  lemma NaturalOrderIsTotalOrder(o: NaturalOrder)
+    ensures IsTotalOrder(o.Compare)
+  {
+  }
+
+  // As a function, that ordering is CmpInt, point for point.
+  lemma NaturalOrderIsCmpInt(o: NaturalOrder)
+    ensures forall a, b :: o.Compare(a, b) == CmpInt(a, b)
+  {
+  }
+
   // -------------------------------------------------------------------------
   // 2. Sequences and Sortedness
   // -------------------------------------------------------------------------

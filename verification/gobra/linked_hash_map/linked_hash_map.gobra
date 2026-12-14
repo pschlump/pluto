@@ -1,0 +1,104 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package linked_hash_map_gobra
+
+type OrderedMap struct {
+	key0, value0 int
+	key1, value1 int
+	size         int
+}
+
+pred (m *OrderedMap) Mem() {
+	acc(&m.key0) && acc(&m.value0) && acc(&m.key1) && acc(&m.value1) && acc(&m.size) &&
+	0 <= m.size && m.size <= 2 && (m.size == 2 ==> m.key0 != m.key1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func sizeOf(m *OrderedMap) int { return unfolding m.Mem() in m.size }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func keyAt(m *OrderedMap, index int) int {
+	return unfolding m.Mem() in (index == 0 ? m.key0 : m.key1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func valueAt(m *OrderedMap, index int) int {
+	return unfolding m.Mem() in (index == 0 ? m.value0 : m.value1)
+}
+
+requires m != nil && m.Mem()
+requires sizeOf(m) < 2 || keyAt(m, 0) == key || (sizeOf(m) == 2 && keyAt(m, 1) == key)
+ensures m.Mem()
+ensures old(sizeOf(m)) == 0 ==> sizeOf(m) == 1 && keyAt(m, 0) == key && valueAt(m, 0) == value
+ensures old(sizeOf(m)) > 0 && old(keyAt(m, 0)) == key ==>
+	sizeOf(m) == old(sizeOf(m)) && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == value
+ensures old(sizeOf(m)) == 1 && old(keyAt(m, 0)) != key ==>
+	sizeOf(m) == 2 && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0)) &&
+	keyAt(m, 1) == key && valueAt(m, 1) == value
+ensures old(sizeOf(m)) == 2 && old(keyAt(m, 1)) == key ==>
+	sizeOf(m) == 2 && keyAt(m, 1) == old(keyAt(m, 1)) && valueAt(m, 1) == value
+decreases
+func (m *OrderedMap) Put(key int, value int) {
+	unfold m.Mem()
+	if m.size == 0 {
+		m.key0 = key
+		m.value0 = value
+		m.size = 1
+	} else if m.key0 == key {
+		m.value0 = value
+	} else if m.size == 1 {
+		m.key1 = key
+		m.value1 = value
+		m.size = 2
+	} else {
+		m.value1 = value
+	}
+	fold m.Mem()
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures deleted == ((old(sizeOf(m)) > 0 && old(keyAt(m, 0)) == key) ||
+	(old(sizeOf(m)) == 2 && old(keyAt(m, 1)) == key))
+ensures old(sizeOf(m)) > 0 && old(keyAt(m, 0)) == key && old(sizeOf(m)) == 2 ==>
+	sizeOf(m) == 1 && keyAt(m, 0) == old(keyAt(m, 1)) && valueAt(m, 0) == old(valueAt(m, 1))
+ensures old(sizeOf(m)) > 0 && old(keyAt(m, 0)) == key && old(sizeOf(m)) == 1 ==> sizeOf(m) == 0
+ensures old(sizeOf(m)) == 2 && old(keyAt(m, 0)) != key && old(keyAt(m, 1)) == key ==>
+	sizeOf(m) == 1 && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0))
+ensures !deleted ==> sizeOf(m) == old(sizeOf(m)) && keyAt(m, 0) == old(keyAt(m, 0)) && valueAt(m, 0) == old(valueAt(m, 0))
+decreases
+func (m *OrderedMap) Delete(key int) (deleted bool) {
+	unfold m.Mem()
+	if m.size > 0 && m.key0 == key {
+		if m.size == 2 {
+			m.key0 = m.key1
+			m.value0 = m.value1
+		}
+		m.size = m.size - 1
+		fold m.Mem()
+		return true
+	}
+	if m.size == 2 && m.key1 == key {
+		m.size = 1
+		fold m.Mem()
+		return true
+	}
+	fold m.Mem()
+	return false
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem() && sizeOf(m) == 0
+decreases
+func (m *OrderedMap) Clear() {
+	unfold m.Mem()
+	m.size = 0
+	fold m.Mem()
+}

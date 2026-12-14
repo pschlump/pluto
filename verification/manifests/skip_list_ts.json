@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "package": "skip_list_ts",
+  "phase": 38,
+  "status": "verified_phase38",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "skip_list_ts/capabilities.go",
+      "sha256": "0822a61fbb8ae397080f065d7273352678c273145619b2bb808959e2a35e3941"
+    },
+    {
+      "path": "skip_list_ts/iter.go",
+      "sha256": "dc5a879643c44b5c63304ac5ea7ca04cbd971603edf725d00b6ee24b100dca01"
+    },
+    {
+      "path": "skip_list_ts/json.go",
+      "sha256": "224081ebd7998e5114eaeddba59cd5dcb962a643b59e0d75513390073f052ee0"
+    },
+    {
+      "path": "skip_list_ts/range.go",
+      "sha256": "4485ac0c19f151cb72c5193fa3860fcaeed9e0f85accd1117ed8e27da79e51be"
+    },
+    {
+      "path": "skip_list_ts/range_navigation.go",
+      "sha256": "23197e7ecdeeded786d9b1e5681023591c4c5a4b3ee7bb58adbd391371cb88b2"
+    },
+    {
+      "path": "skip_list_ts/rank.go",
+      "sha256": "8dd24278721ad47a3255c7ae7a55740e481cfd26f1fb291a1b5e66a2a882ef0e"
+    },
+    {
+      "path": "skip_list_ts/skip_list_ts.go",
+      "sha256": "2b4b29897f1d2f0debba5f516be2d6862f1b44dfdd60cd90db3638006d73cec5"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "AtIndex",
+    "Backward",
+    "Ceil",
+    "Clone",
+    "Compare",
+    "Contains",
+    "ContainsAny",
+    "ContainsSlice",
+    "CountRange",
+    "Delete",
+    "DeleteAtHead",
+    "DeleteAtTail",
+    "DeleteByRank",
+    "DeleteFunc",
+    "DeleteRange",
+    "DeleteSlice",
+    "Dump",
+    "Equal",
+    "FindMax",
+    "FindMin",
+    "Floor",
+    "Higher",
+    "Insert",
+    "InsertIter",
+    "InsertSlice",
+    "IsEmpty",
+    "Len",
+    "Length",
+    "Lock",
+    "Lower",
+    "MarshalJSON",
+    "NewSkipList",
+    "NewSkipListFunc",
+    "NlAtIndex",
+    "NlCeil",
+    "NlCountRange",
+    "NlDeleteByRank",
+    "NlDeleteRange",
+    "NlFloor",
+    "NlIsEmpty",
+    "NlLen",
+    "NlRank",
+    "Range",
+    "RangeBackward",
+    "RangeOf",
+    "Rank",
+    "Search",
+    "SkipList",
+    "SkipListNode",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON"
+  ],
+  "properties": [
+    "RWMutex ownership and single-lock operands",
+    "snapshot iterator safety",
+    "ordered model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_trees.tla",
+        "verification/phase38_regression_test.go"
+      ],
+      "differential_test": "TestPhase38"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

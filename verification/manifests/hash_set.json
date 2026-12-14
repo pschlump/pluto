@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "package": "hash_set",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "hash_set/algebra.go",
+      "sha256": "a1104dc0b2f6a02e4181e5f3fcb135a9cee82bd4571d61e526d5035435c88f65"
+    },
+    {
+      "path": "hash_set/hash_set.go",
+      "sha256": "89a8ea0a587fa98305cb28f3cb381beae3272541eb81a4f0b46e1a0098b20bc9"
+    },
+    {
+      "path": "hash_set/json.go",
+      "sha256": "f2b942dbce10431e85787d14f1ff6e71affcfe60aae5ebcb703e8b167312363f"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashSet",
+    "NewHashSetFunc",
+    "FromSlice",
+    "FromSliceFunc",
+    "Insert",
+    "Delete",
+    "Search",
+    "Contains",
+    "Len",
+    "IsEmpty",
+    "Truncate",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "ContainsSlice",
+    "ContainsAny",
+    "Slice",
+    "Equal",
+    "Clone",
+    "Union",
+    "Intersect",
+    "Minus",
+    "SymmetricDifference",
+    "UnionOf",
+    "IntersectionOf",
+    "DifferenceOf",
+    "SymmetricDifferenceOf",
+    "IsSubsetOf",
+    "IsProperSubsetOf",
+    "IsSupersetOf",
+    "IsProperSupersetOf",
+    "IsDisjointWith",
+    "Walk",
+    "All"
+  ],
+  "properties": [
+    "finite_set_refinement_over_backing_hash_grow_table",
+    "Union_Intersect_Minus_and_SymmetricDifference_satisfy_exact_set_algebra_laws",
+    "operand_snapshotting_makes_receiver_aliasing_safe_including_SelfMinusIsEmpty",
+    "zero_value_receiver_adopts_yy_eq_hash_pair_first_then_zz",
+    "functional_constructors_UnionOf_IntersectionOf_DifferenceOf_SymmetricDifferenceOf_preserve_operands",
+    "IsSubsetOf_IsProperSubsetOf_IsSupersetOf_IsProperSupersetOf_IsDisjointWith_and_Equal_match_class_relations",
+    "Clone_produces_fresh_independent_set_and_batch_ops_satisfy_store_laws",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_grow.dfy",
+        "verification/dafny/hash_set.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10HashSetDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hash_set_int/hash_set_int.go"
+      ],
+      "translation_status": "HashSet[int].resetForAlgebra (nil function-field comparison) and backing hash_grow.{Insert,newHashTab} (float64 saturation) are partial; all other methods and all wrapper functions translate complete.",
+      "bounds": "7/7 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (27 properties: 15 no_panic, 5 no_hang, 7 postcondition; 11/27 exhausted; 21/28 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Sets combined by Equal, relations, or algebra must share consistent equality and hash functions (documented Go precondition); NewHashSet's random-seeded hash/maphash values are not modelled.",
+    "Nil *HashSet receivers, constructor/Insert panics, String/StringFunc, and json.go are SHA-256 pinned and boundary-tested in verification/phase10_regressions_test.go but outside the formal models.",
+    "hash_set delegates storage to hash_grow (flat value slices), so no separate Gobra pointer proof is needed."
+  ],
+  "escape_hatches": []
+}

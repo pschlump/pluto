@@ -178,3 +178,15 @@ is equality with an empty tree, `DeleteFunc` on nil returns false).
 `BTree` is not safe for concurrent use.  There is no `_ts` twin (yet);
 guard the tree with your own `sync.RWMutex` if you share it between
 goroutines.
+
+== Formal verification
+
+Phase 17 proves strict interleaved order, node occupancy, uniform leaf depth,
+and local split, median-promotion, and sibling-merge transformations over
+arbitrary finite Dafny B-tree values. A separately compiled Dafny specification
+is differentially checked against the real Go API for 80 seeded 100-operation
+traces at every order from 3 through 8. Gobra proves bounded sorted-node
+sequence operations. Production pointer rebalancing is covered by differential
+and invariant tests rather than full translation validation. See
+`../verification/results/phase17-report.md` and
+`../verification/manifests/b_tree.json` for exact scope and source hashes.

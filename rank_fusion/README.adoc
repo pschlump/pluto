@@ -11,3 +11,11 @@ comparable. Invalid k/weights return errors. Empty input returns an empty slice.
 
 Use for combining BM25, vector, and other candidate rankings. RRF is a ranking
 heuristic, not a calibrated probability or relevance guarantee.
+
+== Formal Verification
+
+Phase 43 pins the production sources in `verification/manifests/rank_fusion.json`.
+The DAFNY model covers exact string matching and ranking arithmetic, stable ordering and bounded top-k, chunk-stream equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

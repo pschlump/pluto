@@ -1,0 +1,140 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package bimap_gobra
+
+type BiMap struct {
+	key   int
+	value int
+	size  int
+}
+
+pred (m *BiMap) Mem() {
+	acc(&m.key) && acc(&m.value) && acc(&m.size) &&
+	(m.size == 0 || m.size == 1)
+}
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func keyOf(m *BiMap) int { return unfolding m.Mem() in m.key }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func valueOf(m *BiMap) int { return unfolding m.Mem() in m.value }
+
+ghost
+requires m != nil && m.Mem()
+decreases
+pure func sizeOf(m *BiMap) int { return unfolding m.Mem() in m.size }
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures found ==> value == old(valueOf(m))
+ensures !found ==> value == 0
+ensures found == (old(sizeOf(m)) == 1 && old(keyOf(m)) == key)
+ensures keyOf(m) == old(keyOf(m)) && valueOf(m) == old(valueOf(m)) && sizeOf(m) == old(sizeOf(m))
+decreases
+func (m *BiMap) GetValue(key int) (value int, found bool) {
+	unfold m.Mem()
+	found = m.size == 1 && m.key == key
+	if found {
+		value = m.value
+	}
+	fold m.Mem()
+	return value, found
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures found ==> key == old(keyOf(m))
+ensures !found ==> key == 0
+ensures found == (old(sizeOf(m)) == 1 && old(valueOf(m)) == value)
+ensures keyOf(m) == old(keyOf(m)) && valueOf(m) == old(valueOf(m)) && sizeOf(m) == old(sizeOf(m))
+decreases
+func (m *BiMap) GetKey(value int) (key int, found bool) {
+	unfold m.Mem()
+	found = m.size == 1 && m.value == value
+	if found {
+		key = m.key
+	}
+	fold m.Mem()
+	return key, found
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures conflict == (old(sizeOf(m)) == 1 && old(valueOf(m)) == value && old(keyOf(m)) != key)
+ensures conflict ==> keyOf(m) == old(keyOf(m)) && valueOf(m) == old(valueOf(m)) && sizeOf(m) == old(sizeOf(m))
+ensures !conflict ==> keyOf(m) == key && valueOf(m) == value && sizeOf(m) == 1
+ensures added == (!conflict && (old(sizeOf(m)) == 0 || old(keyOf(m)) != key || old(valueOf(m)) != value))
+decreases
+func (m *BiMap) Put(key int, value int) (added bool, conflict bool) {
+	unfold m.Mem()
+	if m.size == 1 && m.value == value && m.key != key {
+		conflict = true
+		fold m.Mem()
+		return false, true
+	}
+	added = m.size == 0 || m.key != key || m.value != value
+	m.key = key
+	m.value = value
+	m.size = 1
+	fold m.Mem()
+	return added, false
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem() && keyOf(m) == key && valueOf(m) == value && sizeOf(m) == 1
+decreases
+func (m *BiMap) ForcePut(key int, value int) {
+	unfold m.Mem()
+	m.key = key
+	m.value = value
+	m.size = 1
+	fold m.Mem()
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures deleted == (old(sizeOf(m)) == 1 && old(keyOf(m)) == key)
+ensures deleted ==> sizeOf(m) == 0
+ensures !deleted ==> keyOf(m) == old(keyOf(m)) && valueOf(m) == old(valueOf(m)) && sizeOf(m) == old(sizeOf(m))
+decreases
+func (m *BiMap) DeleteKey(key int) (deleted bool) {
+	unfold m.Mem()
+	if m.size == 1 && m.key == key {
+		m.size = 0
+		fold m.Mem()
+		return true
+	}
+	fold m.Mem()
+	return false
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem()
+ensures deleted == (old(sizeOf(m)) == 1 && old(valueOf(m)) == value)
+ensures deleted ==> sizeOf(m) == 0
+ensures !deleted ==> keyOf(m) == old(keyOf(m)) && valueOf(m) == old(valueOf(m)) && sizeOf(m) == old(sizeOf(m))
+decreases
+func (m *BiMap) DeleteValue(value int) (deleted bool) {
+	unfold m.Mem()
+	if m.size == 1 && m.value == value {
+		m.size = 0
+		fold m.Mem()
+		return true
+	}
+	fold m.Mem()
+	return false
+}
+
+requires m != nil && m.Mem()
+ensures m.Mem() && sizeOf(m) == 0
+decreases
+func (m *BiMap) Clear() {
+	unfold m.Mem()
+	m.size = 0
+	fold m.Mem()
+}

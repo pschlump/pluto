@@ -201,3 +201,11 @@ The thread-safe twin adds concurrent cache, weighted-eviction, compound
 operation, and sketch tests. Run `go test ./tiny_lfu` here and
 `go test -race ./tiny_lfu_ts` for the twin from the repository root, or use the
 package Makefiles.
+
+== Formal Verification
+
+Phase 35 pins the production sources in `verification/manifests/tiny_lfu.json`.
+The DAFNY model covers map contents and eviction policy, counter arithmetic and aging, capacity and weighted-size conservation. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

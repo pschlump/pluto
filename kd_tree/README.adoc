@@ -152,3 +152,12 @@ no twin: a locked linear scan is just a worse hash set.
 * `PointSET`'s backing `SET` (red-black) is a Go hash map here — the
   brute-force costs are the point, not the container.
 * No `draw` (the booksite's StdDraw visualization).
+
+== Formal verification (Phase 26)
+
+`verification/dafny/numerical_geometry.dfy` proves split-rectangle containment and
+coverage. `verification/phase26_regression_test.go` compares insertion, nearest,
+nearest-k distances, and closed-rectangle range results with the brute-force
+`PointSet`. The nearest-k test honors the documented unspecified membership among
+points tied at the cutoff while checking deterministic ordering of returned points.
+`phase26_mutations.py` exercises insertion direction and pruning decisions.

@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "package": "hash_grow",
+  "phase": 9,
+  "status": "verified_phase9",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "hash_grow/capabilities.go",
+      "sha256": "a2b3668ebfa2c2e8b830b5998b2c2553647e3b5214162d7391bdb7c8cb03e9df"
+    },
+    {
+      "path": "hash_grow/hash_tab.go",
+      "sha256": "1c9c7461ce6074a9e49f76b53fa9316bbd96aad5de3b106971590b242883877c"
+    },
+    {
+      "path": "hash_grow/iter.go",
+      "sha256": "17cd7b273c077e06233f705997f8fa631da35d2058917be2dc8dd12facbef29f"
+    },
+    {
+      "path": "hash_grow/json.go",
+      "sha256": "1a5437e6e38421ef29d5ebf5694644eb1894f774abb49659fad79ab576a05286"
+    },
+    {
+      "path": "hash_grow/scan.go",
+      "sha256": "ef3d119dc69986beb25eb4fade150fa25d5f6800dc35d5749225235f42353414"
+    },
+    {
+      "path": "hash_grow/upsert.go",
+      "sha256": "21f03d410903c3a9af65b04319af75365315fb4af666a2f06c1d589fd53d70e6"
+    }
+  ],
+  "covered_symbols": [
+    "NewHashTab",
+    "NewHashTabFunc",
+    "home",
+    "nextIndex",
+    "hashOf",
+    "Insert",
+    "insertNewItem",
+    "grow",
+    "Search",
+    "Delete",
+    "deleteAt",
+    "inProbeRange",
+    "probe",
+    "placeNew",
+    "Upsert",
+    "GetOrInsert",
+    "Remove",
+    "UpsertFunc",
+    "Scan",
+    "encodeScanCursor",
+    "decodeScanCursor",
+    "Len",
+    "Length",
+    "IsEmpty",
+    "Truncate",
+    "Contains",
+    "Slice",
+    "ContainsSlice",
+    "ContainsAny",
+    "Equal",
+    "Clone",
+    "InsertSlice",
+    "InsertIter",
+    "DeleteSlice",
+    "DeleteFunc",
+    "Walk",
+    "All",
+    "Values"
+  ],
+  "properties": [
+    "finite_set_and_representative_refinement_under_eq_hash_agreement",
+    "hash_0_remap_to_1_preserves_key_agreement_and_separates_empty_sentinel_0",
+    "power_of_two_home_mask_equals_remainder_modulo_size",
+    "NoHole_contiguous_linear_probe_invariant_ensures_Search_and_Probe_completeness",
+    "backward_shift_deleteAt_terminates_even_on_100_percent_full_table_and_restores_NoHole",
+    "grow_doubles_capacity_preserves_every_class_bumps_generation_and_leaves_free_slots",
+    "full_table_forced_growth_terminates_Insert_and_placeNew_even_when_saturation_ge_1",
+    "Upsert_GetOrInsert_Remove_and_UpsertFunc_satisfy_single_probe_contracts",
+    "UpsertFunc_panic_atomicity_callback_abort_leaves_slots_hashes_size_length_generation_unchanged",
+    "Scan_cursor_round_trip_default_count_10_stale_generation_restart_and_quiescent_full_coverage",
+    "Truncate_clears_slots_and_bumps_generation",
+    "Equal_Clone_batches_and_Walk_All_Values_satisfy_store_laws",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_grow.dfy",
+        "verification/dafny/phase9_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase9_diff_test.go#TestPhase9HashGrowDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/hash_grow_int/hash_grow_int.go"
+      ],
+      "translation_status": "HashTab.Insert, HashTab.placeNew, and newHashTab are partial because float64 division and comparison on saturationThreshold are modelled as havoc in go2lean v0.1.3; probe, insertNewItem, grow, deleteAt, Search, Delete, Upsert, GetOrInsert, Remove, UpsertFunc, Scan, Truncate, Equal, Clone, and DeleteFunc translate complete.",
+      "bounds": "11/11 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (44 properties: 24 no_panic, 9 no_hang, 11 postcondition; 24/44 exhausted; 46/66 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Caller-supplied eq must be an equivalence relation and hash must agree with eq; UpsertFunc additionally requires fn's result to belong to item's equivalence class and not re-enter the table (documented Go contract).",
+    "IEEE-754 float64 rounding and NaN/Inf saturation thresholds are modelled in Dafny as positive rationals satNum/satDen (with satNum == 0 defaulting to 1/2); NaN, -Inf, +Inf, and <= 0 saturation defaults are pinned by verification/phase9_regressions_test.go.",
+    "Scan cursor generation encoding models generation mod 2^32 (matching uint32 wraparound) and assumes table size < 2^32; signed int overflow in Go's pos + count when pos > 0 and count is near math.MaxInt is not prevented by Go and is outside the Scan model (documented in phase9-report.md).",
+    "hash_grow uses flat value slices with no linked heap pointers, so no Gobra pointer-ownership proof is needed.",
+    "Nil tables, zero-value tables, and documented writer/nil-fn panics are pinned by verification/phase9_regressions_test.go.",
+    "String, StringFunc, Dump, and JSON marshaling/unmarshaling (hash_grow/json.go) are SHA-256 pinned but outside the formal proof models.",
+    "No amortized complexity claims are proved."
+  ],
+  "escape_hatches": []
+}

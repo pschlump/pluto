@@ -125,3 +125,16 @@ total functions — none of them panics: `Keys`/`Values` of nil are nil,
 Not safe for concurrent use.  The twin
 link:../tst_ts/[pluto/tst_ts] guards the identical API with a
 `sync.RWMutex`.
+
+
+== Formal verification (Phase 18)
+
+The Phase 18 Dafny model proves nonempty-byte-key lookup, inserted-key presence,
+and deleted-key absence over unbounded finite ternary search tries.  A bounded
+Gobra model proves ownership, exact value count, byte ordering, short-key
+navigation, vacant-child insertion, replacement, and pruning.  Eighty seeded
+80-operation differential traces additionally compare complete snapshots and
+prefix, wildcard, and longest-prefix queries with the executable specification.
+Proof scope and source hashes are recorded in
+`verification/manifests/tst.json`; measured results are in
+`verification/results/phase18-report.md`.

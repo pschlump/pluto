@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"zlib","phase":30,"status":"verified_phase30","updated":"2026-12-13",
+  "source_files":[{"path":"zlib/zlib.go","sha256":"99dc9146875b7a10ad412d50f263d882612e3bfa0e79f52daf72e07686bd0a27"},{"path":"zlib/stream.go","sha256":"fcc0a3dcb523bfaccbf432e9f3bada083d56bccc9437bd89e6d740b83e21be59"}],
+  "covered_symbols":["Compress","Expand","NewReader","NewWriter","adler32"],
+  "properties":["fcheck_header_selection","fdict_rejection","adler32_checksum_and_endianness","hostile_truncation_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"fcheck_and_adler32_concatenation_model","proof_files":["verification/dafny/framing.dfy"]},
+    {"tool":"gobra","tool_version":"v26.09","solver":"z3 4.16.0","claim_type":"bounded_header_and_adler_state_safety","proof_files":["verification/gobra/zlib/zlib.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"stdlib_differential_round_trips_streaming_and_hostile_inputs","proof_files":["verification/phase30_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_across_deflate_gzip_zlib","proof_files":["verification/phase30_mutations.py"]}
+  ],"assumptions":["The Adler model uses mathematical naturals and proved modular recurrence; the direct Go regressions pin 32-bit serialization and streaming behavior."],"escape_hatches":[]
+}

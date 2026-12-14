@@ -35,3 +35,11 @@ then construct or build a snapshot.
 
 See `docs/packages/immutable.md` for the complete API and complexity contract,
 and `docs/benchmarks/immutable/` for matched Guava measurements.
+
+== Formal verification
+
+Phase 13 verifies defensive-copy isolation, subview bounds, map/bimap uniqueness,
+and independent snapshots with Dafny, Gobra slice ownership, go2lean, and
+differential tests across the collection families. See
+`../verification/results/phase13-report.md` and
+`../verification/manifests/immutable.json` for the exact proof scope.

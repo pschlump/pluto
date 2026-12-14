@@ -99,3 +99,19 @@ the text reference, the `suffixes`, `lcp` and `rank` tables, and no
 method ever writes to them.  It is therefore *safe for concurrent use*
 by any number of readers, and there is no mutex-guarded `_ts` twin —
 there is nothing for a lock to protect.
+
+== Formal verification
+
+Phase 19 adds an unbounded Dafny specification for byte-lexicographic sorted
+suffix permutations, exact adjacent LCP and inverse-rank tables, longest
+repeated substrings with first-sorted tie-breaking, separator selection, and
+cross-half longest common substrings. A finite Gobra model proves slice
+ownership, suffix bounds, duplicate-free order, and bounded navigation. The
+compiled specification is compared with 400 mixed binary texts and 1,600 LCS
+input pairs; exhaustive small-string tests independently check prefix-doubling,
+Kasai LCP, ties, nil receivers, and out-of-range behavior. These are functional
+and bounded-memory proofs, not line-by-line verification of the production
+prefix-doubling and Kasai loops. Nineteen targeted production mutations are
+killed by the combined Phase 19 campaign. See
+`verification/manifests/suffix_array.json` and
+`verification/results/phase19-report.md` for exact scope.

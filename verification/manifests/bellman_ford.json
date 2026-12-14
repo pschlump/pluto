@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "package": "bellman_ford",
+  "phase": 23,
+  "status": "verified_phase23",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"bellman_ford/bellman_ford.go","sha256":"fe711ec3ec92861122ee3254d72d021f4c50ec35d022487a958611bb299a4774"},
+    {"path":"bellman_ford/acyclic.go","sha256":"f5dc9ac578dc0a601c00bb0dfd37edae64ad9323ac57cf222b704afeb80c6ff0"}
+  ],
+  "covered_symbols": ["NewBellmanFordSP","BellmanFordSP.NegativeCycle","NewAcyclicSP","NewAcyclicLP"],
+  "properties": ["signed_relaxation_matches_bounded_least_distances_on_DAGs","negative_cycle_certificates_are_continuous_with_negative_weight","DAG_longest_paths_match_negated_shortest_paths","unreachable_negative_cycles_are_not_source_rooted_results"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"signed_DAG_shortest_and_negated_longest_distance_differential","proof_files":["verification/dafny/weighted_graphs.dfy","verification/dafny/phase23_driver.dfy"],"differential_test":"verification/dafny/phase23_diff_test.go#TestPhase23SignedDAGAndLongestPathDiff"},
+    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_signed_relaxation_and_cycle_certificate_proof","proof_files":["verification/gobra/bellman_ford/bellman_ford.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"negative_cycle_and_DAG_certificate_regressions","proof_files":["verification/phase23_regression_test.go"]}
+  ],
+  "assumptions": ["Bounded shortest-distance differential cases exclude negative cycles; negative-cycle behavior is checked with explicit certificates."],
+  "escape_hatches": []
+}

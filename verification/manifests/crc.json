@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "package": "crc",
+  "phase": 8,
+  "status": "verified_phase8",
+  "updated": "2026-12-11",
+  "source_files": [
+    {
+      "path": "crc/crc.go",
+      "sha256": "1c0f885d3157f9694c4e2dddc01fcec230c3d4b7b70045b95a48062c37337bfc"
+    }
+  ],
+  "covered_symbols": [
+    "MakeTable32",
+    "MakeTable64",
+    "update32",
+    "update64",
+    "Update32",
+    "Update64",
+    "Checksum32",
+    "Checksum64"
+  ],
+  "properties": [
+    "a_table_entry_is_the_byte_run_through_eight_steps_of_the_crc_shift_register",
+    "the_table_driven_update_equals_the_bit_by_bit_crc_for_every_message",
+    "updating_with_a_then_b_is_updating_with_a_followed_by_b",
+    "a_checksum_is_the_update_of_zero",
+    "make_table_builds_the_table_entry_by_entry_and_update_fold_and_checksum_terminate_on_every_input"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/crc.dfy",
+        "verification/dafny/phase8_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase8_diff_test.go#TestCRC32DifferentialAgainstDafny"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/crc_int/crc_int.go"
+      ],
+      "translation_status": "The wrapper's eight functions translate complete, with the table and update loops of crc.crc inlined into the search.",
+      "bounds": "8/8 wrapper functions satisfy their spec-in-Go oracle with no counterexample: UpdateKeepsOnEmpty, ChecksumEmptyIsZero, ChecksumIsUpdateFromZero and UpdateAppends, each for 32 and 64 bits - 16 properties (8 postconditions and 8 no-panic), each on 2,000 random trials, 8 of the 16 (the ones without a message) on every input of a small domain; the message-dependent exhaustive searches were stopped by the 10s budget. The mutation pass generated no mutants for this wrapper."
+    }
+  ],
+  "assumptions": [
+    "The model is the algorithm as written: a table entry is proved to be the byte run through eight steps of the shift register, and the table-driven update to equal the bit-by-bit loop. The algebraic definition of a CRC (a polynomial remainder) is not modelled, so nothing here says which polynomial is which; the published check values of the five named polynomials are pinned by the differential test, not proved.",
+    "Update32, Update64, Checksum32 and Checksum64 with a nil table panic by contract; the model takes a 256-entry table and the panic is pinned by the regression tests.",
+    "The go2lean route is search evidence on eight wrapper properties, not a proof.",
+    "Performance (O(n) in the message, table reuse, allocation) is not proved."
+  ],
+  "escape_hatches": []
+}

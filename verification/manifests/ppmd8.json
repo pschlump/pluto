@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "package": "ppmd8",
+  "phase": 34,
+  "status": "verified_phase34",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "ppmd8/decode.go",
+      "sha256": "4e908a97818f86e7dee9df5e3c4b07f3aa7a6c1fc2c7e894e3b48e5444fdcc43"
+    },
+    {
+      "path": "ppmd8/encode.go",
+      "sha256": "2f7ccb0c4e14830e82d14d5db4a144f81eb147adf1cb7337e6ee6c5e56b2b479"
+    },
+    {
+      "path": "ppmd8/model.go",
+      "sha256": "1fab29b55b9039cd1ac0d0f655b6d731fc59d01a58b928da26ef920a6d7f7c49"
+    },
+    {
+      "path": "ppmd8/ppmd8.go",
+      "sha256": "1aa006f6915f3ffafcf7d41aeb4871765f9988f724c3007d5925e80aadb7dcb1"
+    }
+  ],
+  "covered_symbols": [
+    "Bytes",
+    "Decode",
+    "Encode",
+    "ParseProps",
+    "Props"
+  ],
+  "properties": [
+    "carryless range coder bounds",
+    "arena and context safety",
+    "SEE escape and model restart/rebuild validity",
+    "hostile-input bounds"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/ppmd.dfy",
+        "verification/phase34_regression_test.go"
+      ],
+      "differential_test": "TestPhase34"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

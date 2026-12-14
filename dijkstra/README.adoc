@@ -87,3 +87,12 @@ link:../dijkstra_ts/[`dijkstra_ts`] has the identical API behind a
 constructors snapshot the adjacency lists under the read lock and then
 run lock-free on the snapshot.  `Lock`/`Unlock` here are no-ops kept for
 API compatibility with the twin.
+
+== Formal verification
+
+Phase 23 pins `dijkstra/dijkstra.go` by SHA-256 in `verification/manifests/dijkstra.json`.
+The Dafny bounded-relaxation model is compared with directed and all-pairs Dijkstra
+on deterministic integer-weight graphs. Real-Go tests validate source-first path
+certificates, undirected paths, snapshots, and negative-weight rejection; Gobra
+covers bounded relaxation and endpoint selection. See
+`verification/results/phase23-report.md`.

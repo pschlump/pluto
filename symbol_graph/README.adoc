@@ -79,3 +79,12 @@ Construction is two linear passes plus one map insert per distinct name:
 a 1000-line × 4-field input builds in well under a millisecond; the
 reader form adds the line scan.  `Index` and `Contains` are single map
 operations and dwarf everything else in any client that uses them.
+
+== Phase 21 verification
+
+Phase 21 real-Go regressions pin first-appearance identifiers, the frozen
+name/index bijection, blank-line handling, and directed/undirected edge
+construction. `verification/gobra/symbol_graph/symbol_graph.gobra` verifies a
+bounded three-name bijective lookup model with explicit ownership. Source hashes
+and the bounded-model assumptions are recorded in
+`verification/manifests/symbol_graph.json`.

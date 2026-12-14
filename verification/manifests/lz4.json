@@ -1,0 +1,11 @@
+{
+  "schema_version":1,"package":"lz4","phase":31,"status":"verified_phase31","updated":"2026-12-13",
+  "source_files":[{"path":"lz4/lz4.go","sha256":"9318e58d80cdc486e03b9db5c3de4ffccd155da0d6522f6c5a36b2a3b30ad126"},{"path":"lz4/expand.go","sha256":"8bdf8fd0f5f0d8b7afc7d86c13a0ed6d2e2513478f2f3b2a3838a15849180d5f"},{"path":"lz4/stream.go","sha256":"e1a5716d76552ef147cd51003e47a6b9d0adceb25dc6c7e0f266143479ff2ed7"},{"path":"lz4/xxh32.go","sha256":"8d29a6208a1ebfe9b052d60ba19d9963b7c4897058fd904f6a530086c06afd41"}],
+  "covered_symbols":["Compress","Expand","NewReader","NewWriter","expandBlock","xxh32"],
+  "properties":["frame_checksums_and_end_mark","literal_and_match_length_extensions","offset_bounds_1_through_65535","overlap_copy_safety","hostile_truncation_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_offset_and_overlap_copy_model","proof_files":["verification/dafny/lz4_bzip2.dfy","verification/dafny/phase31_driver.dfy"],"differential_test":"verification/dafny/phase31_diff_test.go"},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"whole_stream_round_trips_and_hostile_inputs","proof_files":["verification/phase31_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"31_exact_source_mutations_across_lz4_and_bzip2","proof_files":["verification/phase31_mutations.py"]}
+  ],"assumptions":["The Dafny offset model is bounded; real-Go tests pin complete framing, checksums, streaming, and the 65535-byte boundary."],"escape_hatches":[]
+}

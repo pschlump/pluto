@@ -1,0 +1,12 @@
+{
+  "schema_version":1,"package":"run_length","phase":29,"status":"verified_phase29","updated":"2026-12-13",
+  "source_files":[{"path":"run_length/run_length.go","sha256":"56ccf9c3d74f878e4d596e7f04a6f8dea2b46f1c749ae6d640bfe6d81bfd707f"}],
+  "covered_symbols":["Compress","Expand"],
+  "properties":["alternating_run_round_trip","whole_byte_grammar","long_run_canonical_split","hostile_count_rejection"],
+  "routes":[
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"run_expansion_length_and_whole_byte_model","proof_files":["verification/dafny/codecs.dfy","verification/dafny/phase29_driver.dfy"],"differential_test":"verification/dafny/phase29_diff_test.go#TestPhase29RunLengthDifferential"},
+    {"tool":"go2lean","tool_version":"v0.1.3","claim_type":"direct_source_bounded_round_trip_no_panic_no_hang","proof_files":["verification/go2lean/run_length_int/run_length_int.go"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_real_source_round_trips_and_hostile_inputs","proof_files":["verification/phase29_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"39_exact_source_mutations_killed_across_classic_codecs","proof_files":["verification/phase29_mutations.py"]}
+  ],"assumptions":["Dafny run expansion is a semantic model; real Go round trips and exact-source mutations cover encoder implementation details."],"escape_hatches":[]
+}

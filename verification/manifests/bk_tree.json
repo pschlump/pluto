@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "package": "bk_tree",
+  "phase": 46,
+  "status": "verified_phase46",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "bk_tree/bk_tree.go",
+      "sha256": "7b4674f29f9989ca7ccf70c372e134d6f604b2e9a7027c58a0969a00b002b410"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "All",
+    "IsEmpty",
+    "Len",
+    "Match",
+    "Metric",
+    "New",
+    "Search",
+    "Tree"
+  ],
+  "properties": [
+    "metric pruning completeness and result order",
+    "deterministic minima and immutable signatures",
+    "band membership and stable candidate order"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/metric_minhash.dfy",
+        "verification/gobra/bk_tree/bk_tree.gobra",
+        "verification/gobra/minhash/minhash.gobra",
+        "verification/phase46_regression_test.go"
+      ],
+      "differential_test": "TestPhase46"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

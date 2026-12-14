@@ -225,3 +225,13 @@ is equality with an empty tree, `DeleteFunc` on nil returns false).
 
 `Lower`/`Higher` provide strict O(log₂ n) navigation. `RangeOf` accepts general
 `ranges.Range` values and iterates in O(log₂ n + m), where m is the result count.
+
+
+== Formal verification
+
+Phase 15 proves sorted membership, cached heights, AVL balance, rotations,
+insert/delete, navigation, set algebra, and balanced midpoint construction over
+an unbounded Dafny model. A bounded Gobra model verifies node ownership and
+cached heights, while randomized differential traces compare the compiled Dafny
+model with real Go. See `../verification/results/phase15-report.md` and
+`../verification/manifests/avl_tree.json` for the exact proof scope.

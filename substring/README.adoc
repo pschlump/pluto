@@ -116,3 +116,17 @@ builds the DFA / skip table / pattern hash and no method ever writes
 to them.  They are therefore *safe for concurrent use* by any number
 of readers, and there are no mutex-guarded `_ts` twins — there is
 nothing for a lock to protect (the same situation as `suffix_array`).
+
+== Formal verification
+
+Phase 19 adds an unbounded Dafny raw-byte model of KMP borders and DFA
+transitions, Boyer–Moore rightmost-byte skips, and Rabin–Karp rolling hashes
+with exact candidate verification. A bounded Gobra model proves DFA and
+skip-table ownership and local transition/arithmetic contracts. Eighty seeded
+100-operation differential traces compare all three production searchers with
+the compiled model; exhaustive small-input tests cover nil, empty, binary, and
+boundary behavior. The production constructor and search loops are checked
+against the specification rather than translation-validated line by line.
+Nineteen targeted production mutations are killed by the campaign. See
+`verification/manifests/substring.json` and
+`verification/results/phase19-report.md` for exact scope.

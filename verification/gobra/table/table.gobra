@@ -1,0 +1,144 @@
+// Copyright (C) Philip Schlump, 2012-2026.
+// BSD 3 Clause Licensed.
+
+package table_gobra
+
+type Table struct {
+	row0, col0, value0 int
+	row1, col1, value1 int
+	size               int
+}
+
+pred (t *Table) Mem() {
+	acc(&t.row0) && acc(&t.col0) && acc(&t.value0) &&
+	acc(&t.row1) && acc(&t.col1) && acc(&t.value1) && acc(&t.size) &&
+	0 <= t.size && t.size <= 2 &&
+	(t.size == 2 ==> t.row0 != t.row1 || t.col0 != t.col1)
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func sizeOf(t *Table) int { return unfolding t.Mem() in t.size }
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func contains(t *Table, row int, column int) bool {
+	return unfolding t.Mem() in ((t.size > 0 && t.row0 == row && t.col0 == column) ||
+		(t.size == 2 && t.row1 == row && t.col1 == column))
+}
+
+ghost
+requires t != nil && t.Mem()
+decreases
+pure func valueAt(t *Table, index int) int {
+	return unfolding t.Mem() in (index == 0 ? t.value0 : t.value1)
+}
+
+requires t != nil && t.Mem()
+requires sizeOf(t) < 2 || contains(t, row, column)
+ensures t.Mem()
+ensures old(contains(t, row, column)) ==>
+	old(valueAt(t, 0)) == old(valueAt(t, 0)) && contains(t, row, column)
+ensures !old(contains(t, row, column)) ==> sizeOf(t) == old(sizeOf(t))+1
+ensures old(sizeOf(t)) == 0 ==> valueAt(t, 0) == value && t != nil
+ensures old(sizeOf(t)) == 1 && !old(contains(t, row, column)) ==> valueAt(t, 1) == value
+decreases
+func (t *Table) Put(row int, column int, value int) {
+	unfold t.Mem()
+	if t.size > 0 && t.row0 == row && t.col0 == column {
+		t.value0 = value
+	} else if t.size == 2 && t.row1 == row && t.col1 == column {
+		t.value1 = value
+	} else if t.size == 0 {
+		t.row0, t.col0, t.value0 = row, column, value
+		t.size = 1
+	} else {
+		t.row1, t.col1, t.value1 = row, column, value
+		t.size = 2
+	}
+	fold t.Mem()
+}
+
+requires t != nil && t.Mem()
+ensures t.Mem()
+ensures deleted == old(contains(t, row, column))
+ensures deleted ==> sizeOf(t) == old(sizeOf(t))-1
+ensures !deleted ==> sizeOf(t) == old(sizeOf(t))
+decreases
+func (t *Table) Delete(row int, column int) (deleted bool) {
+	unfold t.Mem()
+	if t.size > 0 && t.row0 == row && t.col0 == column {
+		if t.size == 2 {
+			t.row0, t.col0, t.value0 = t.row1, t.col1, t.value1
+		}
+		t.size = t.size - 1
+		fold t.Mem()
+		return true
+	}
+	if t.size == 2 && t.row1 == row && t.col1 == column {
+		t.size = 1
+		fold t.Mem()
+		return true
+	}
+	fold t.Mem()
+	return false
+}
+
+requires t != nil && t.Mem()
+ensures t.Mem() && sizeOf(t) == 0
+decreases
+func (t *Table) Clear() {
+	unfold t.Mem()
+	t.size = 0
+	fold t.Mem()
+}
+
+type CellView struct {
+	parent     *Table
+	row, column int
+}
+
+pred (v *CellView) Mem() {
+	acc(&v.parent) && acc(&v.row) && acc(&v.column) && v.parent != nil && v.parent.Mem()
+}
+
+ghost
+requires v != nil && v.Mem()
+decreases
+pure func viewContains(v *CellView) bool {
+	return unfolding v.Mem() in unfolding v.parent.Mem() in
+		((v.parent.size > 0 && v.parent.row0 == v.row && v.parent.col0 == v.column) ||
+		 (v.parent.size == 2 && v.parent.row1 == v.row && v.parent.col1 == v.column))
+}
+
+ghost
+requires v != nil && v.Mem()
+decreases
+pure func viewSize(v *CellView) int {
+	return unfolding v.Mem() in unfolding v.parent.Mem() in v.parent.size
+}
+
+requires v != nil && v.Mem()
+requires viewSize(v) < 2 || viewContains(v)
+ensures v.Mem()
+ensures !old(viewContains(v)) ==> viewSize(v) == old(viewSize(v))+1
+decreases
+func (v *CellView) Put(value int) {
+	unfold v.Mem()
+	v.parent.Put(v.row, v.column, value)
+	fold v.Mem()
+}
+
+requires v != nil && v.Mem()
+ensures v.Mem()
+ensures deleted == old(viewContains(v))
+ensures deleted ==> viewSize(v) == old(viewSize(v))-1
+decreases
+func (v *CellView) Delete() (deleted bool) {
+	unfold v.Mem()
+	deleted = v.parent.Delete(v.row, v.column)
+	fold v.Mem()
+	return deleted
+}

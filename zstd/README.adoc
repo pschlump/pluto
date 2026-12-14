@@ -79,3 +79,11 @@ interop.
 
 Interop reality (Nov 2026, zstd 1.5.7): every direction byte-exact;
 see docs/packages/zstd.md for the wire facts that bit.
+
+== Formal Verification
+
+Phase 33 pins the production sources in `verification/manifests/zstd.json`.
+The DAFNY model covers RFC 8878 frame and block decoding, FSE/Huffman table validity, sequence and optimal-parse validity, hostile-input bounds. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

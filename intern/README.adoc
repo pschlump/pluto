@@ -6,3 +6,11 @@ Values remain strongly reachable until `Clear` or until the interner is collecte
 
 Natural and custom equality/hash constructors are provided. See
 `docs/packages/intern.md` for semantics, complexity, and lock discipline.
+
+== Formal Verification
+
+Phase 36 pins the production sources in `verification/manifests/intern.json`.
+The TLA model covers bounded concurrent protocol safety, single-flight and representative uniqueness, snapshot and expiration invariants. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

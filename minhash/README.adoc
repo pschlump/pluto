@@ -18,3 +18,11 @@ No threshold is presented as exact similarity. The index has no internal locks.
 Tests compare estimates with exact seeded set families at several sizes and
 measure high-similarity candidate recall, replacement, removal, empty sets,
 compatibility, and defensive copies.
+
+== Formal Verification
+
+Phase 46 pins the production sources in `verification/manifests/minhash.json`.
+The DAFNY model covers metric pruning completeness and result order, deterministic minima and immutable signatures, band membership and stable candidate order. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

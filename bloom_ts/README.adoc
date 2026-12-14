@@ -67,3 +67,11 @@ write count and every element reports present), `TestConcurrentMerge`
 (opposite-direction merges racing writers — the no-nested-locks
 proof), and `TestConcurrentCompound` (`Lock`+`Nl*` batches racing
 plain writers, exact total afterwards). Run with `-race`.
+
+== Formal Verification
+
+Phase 40 pins the production sources in `verification/manifests/bloom_ts.json`.
+The TLA model covers cache policy under mutual exclusion, bounded event rings and stale-event suppression, merge snapshots and atomic count caches. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

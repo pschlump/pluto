@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "package": "gauss",
+  "phase": 26,
+  "status": "verified_phase26",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"gauss/gauss.go","sha256":"bbbcc32b2cb6dbef80d2d965bacd208fb84b1965ac1d5d74763cbaa5c2d6175b"},
+    {"path":"gauss/gauss_jordan.go","sha256":"55f15b801200c641dc99bd692f7f69674627c3ca1be6ce587777d7fd2e3eb231"}
+  ],
+  "covered_symbols": ["Gauss","GaussJordan","Dual"],
+  "properties": ["returned_primal_solutions_satisfy_integer_linear_systems","jordan_solves_multiple_right_hand_sides","dual_certifies_primal_optimum_on_tested_feasible_systems"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"matrix_solution_certificate","proof_files":["verification/dafny/numerical_geometry.dfy"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"primal_jordan_and_dual_regressions","proof_files":["verification/phase26_regression_test.go"]}
+  ],
+  "assumptions": ["Pivoting and elimination are tested with floating-point arithmetic; the Dafny model certifies solutions with exact integer dot products."],
+  "escape_hatches": []
+}

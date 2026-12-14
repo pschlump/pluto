@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "package": "graph_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "graph_ts/bfs.go",
+      "sha256": "744eff77ae66f4bc1ac5f2e8be62e1bf606e63718a9009da10b98d6a3a226179"
+    },
+    {
+      "path": "graph_ts/cc.go",
+      "sha256": "e77b75e6fb87ce35f1ae2e00886edc38acd9dce0ad1514f662ba400d7d0d8a26"
+    },
+    {
+      "path": "graph_ts/cycle.go",
+      "sha256": "f88d22b8cfe5244f866701844b07c4cf9d3d7505bf27a17a9889a79a16c871f4"
+    },
+    {
+      "path": "graph_ts/dfs.go",
+      "sha256": "7b071b63519a5b4577112567471a1dde8c741266e4e62fb31ce461219c3c0cf8"
+    },
+    {
+      "path": "graph_ts/eulerian.go",
+      "sha256": "54fe171776fe1c7438c085d178854c0ca9c5c6453520ea00c2c6d95e8072bd9c"
+    },
+    {
+      "path": "graph_ts/graph.go",
+      "sha256": "b908cfb0b1747b025fe6eabcd4fe3d08278a4a42ab694f8be0510933d429f53a"
+    },
+    {
+      "path": "graph_ts/json.go",
+      "sha256": "b71579a7a01baa01946c34749c199db3cb3e2f816dbdfb85449288e2ec15e3ef"
+    },
+    {
+      "path": "graph_ts/twocolor.go",
+      "sha256": "d37b1eefdf9ad6cdeff2e98f048c0c7b17ff721e59cff848a8bc5259732bad2b"
+    }
+  ],
+  "covered_symbols": [
+    "AddEdge",
+    "Adj",
+    "BFSPaths",
+    "CC",
+    "Color",
+    "Connected",
+    "Count",
+    "Cycle",
+    "DFSPaths",
+    "Degree",
+    "DistTo",
+    "E",
+    "EulerianCycle",
+    "EulerianPath",
+    "Graph",
+    "HasCycle",
+    "HasEdge",
+    "HasEulerianCycle",
+    "HasEulerianPath",
+    "HasPathTo",
+    "ID",
+    "IsBipartite",
+    "Len",
+    "MarshalJSON",
+    "NewBFSPaths",
+    "NewCC",
+    "NewCycle",
+    "NewDFSPaths",
+    "NewEulerianCycle",
+    "NewEulerianPath",
+    "NewGraph",
+    "NewTwoColor",
+    "Path",
+    "PathTo",
+    "TwoColor",
+    "UnmarshalJSON",
+    "V"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

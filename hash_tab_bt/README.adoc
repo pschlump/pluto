@@ -203,3 +203,47 @@ link:../hash_tab_bt_ts[`hash_tab_bt_ts`] package, which guards every
 operation with a `sync.RWMutex` and adds `Lock`/`Unlock` plus the `Nl*`
 methods for compound operations, when the table is shared between
 goroutines.
+
+== Formal Verification
+
+`hash_tab_bt` is formally verified in Phase 9
+(link:../verification/manifests/hash_tab_bt.json[`verification/manifests/hash_tab_bt.json`],
+link:../verification/results/phase9-report.md[`verification/results/phase9-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded total-correctness model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  link:../verification/dafny/hash_tab_bt.dfy[`verification/dafny/hash_tab_bt.dfy`] (478/478
+  verified; slowest single verification condition 0.3s), built on shared
+  link:../verification/dafny/hash_specs.dfy[`verification/dafny/hash_specs.dfy`] (394/394
+  verified), models every bucket as an algebraic binary search tree under a caller strict weak
+  ordering `cmp` whose equality `cmp == 0` agrees with `hash`: proves every bucket stays
+  strictly sorted in-order under `cmp`, `TreeInsert` (in-place replacement preserving shape on
+  `cmp == 0`), `TreeSearch`, `TreeDelete` (leaf, one-child, and two-children in-order
+  successor promotion via `TreeDeleteMin`), `Clone` rebuilding identical ascending in-order
+  sequences, bucket-order ascending-within-bucket `Walk`/`All`/`Values`, and full store laws
+  for `Len`/`Length`/`IsEmpty`/`Truncate`/`Contains`/`ContainsSlice`/`ContainsAny`/`Slice`/
+  `Equal`/`InsertSlice`/`InsertIter`/`DeleteSlice`/`DeleteFunc`.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase9_diff_test.go[`TestPhase9HashTabBtDiff`] compares Go against
+  the compiled Dafny driver across deterministic single-bucket BST deletion traces (all four
+  child shapes, including deep in-order successor promotion), multi-bucket ascending order
+  traces, and 16 randomized traces across four hash modes and multiple table sizes, checking
+  every return value and full ascending per-bucket layout snapshot.
+
+* *Direct-source bounded and exhaustive search (`go2lean v0.1.3` + Lean `4.35.0`):*
+  link:../verification/go2lean/hash_tab_bt_int/hash_tab_bt_int.go[`verification/go2lean/hash_tab_bt_int/`]
+  checks 9 properties directly on `pluto/hash_tab_bt` (including `SingleBucketSortedWalk` and
+  `DeleteSingleBucketSorted`): **9/9 hold with 0 counterexamples** (38 properties in all;
+  22/38 exhausted; 63/71 wrapper mutants killed; `DeleteFunc` and `binary_tree.Insert`
+  translate partially on nil comparisons). Search evidence, not a proof.
+
+* *Scope & assumptions:*
+  caller `cmp` must be a strict weak ordering agreeing with `hash` (`NewHashTab` uses
+  `cmp.Ordered` and `hash/maphash`). Bucket trees are modelled as algebraic values here;
+  heap pointer ownership of `pluto/binary_tree` nodes belongs to Phase 14
+  (`verify/phase-14-bst-and-splay`), so no Gobra proof was written for `hash_tab_bt` in
+  Phase 9. Nil/zero-value read tolerance and documented constructor/`Insert` panics are pinned
+  by link:../verification/phase9_regressions_test.go[`verification/phase9_regressions_test.go`].
+  `String`/`StringFunc`, `Dump`, JSON (`json.go`), tree balance, and performance bounds are
+  not modelled. Rerun via `make -C verification dafny dafny-diff go2lean manifests`.

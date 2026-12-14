@@ -44,3 +44,11 @@ Roaring file-format interoperability.
 
 `roaring` is not safe for concurrent mutation. Use `roaring_ts` for a
 mutex-guarded identical mutable API with snapshot iterators and algebra.
+
+== Formal Verification
+
+Phase 45 pins the production sources in `verification/manifests/roaring.json`.
+The DAFNY model covers ordered unique set representation, container conversion and cardinality, rank/select and set algebra, clone/freeze/thaw ownership. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

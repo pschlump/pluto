@@ -45,3 +45,10 @@ The plain bimap is not thread-safe. `bimap_ts.HashBiMap` provides the same API.
 Its forward and inverse wrappers share one `sync.RWMutex` as well as the tables;
 there is no lock-order inversion between directions. Twin iterators and equality
 use snapshots, and JSON callbacks run outside the lock.
+
+== Formal verification
+
+Phase 11 pins the forward/inverse bijection, conflict rollback, and JSON
+replacement behavior with Dafny, Gobra, go2lean, and randomized differential
+tests. See `../verification/results/phase11-report.md` and
+`../verification/manifests/bimap.json` for the exact proof scope.

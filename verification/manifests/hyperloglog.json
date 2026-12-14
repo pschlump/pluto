@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "package": "hyperloglog",
+  "phase": 28,
+  "status": "verified_phase28",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"hyperloglog/hyperloglog.go","sha256":"a61d3f7f054e8f7b4275bdbcba9e9559ef10430620230d57d8e806a7cc50e961"},
+    {"path":"hyperloglog/hash.go","sha256":"dce68f16441ebbbe426ca038a5b9c77be9f795045bc0f3d34dbb7afa998e288f"},
+    {"path":"hyperloglog/estimate.go","sha256":"6b89d84d3bc4e4e7eaf34c44e68a4170c48828b4c234c1300e34271985a5c0ab"}
+  ],
+  "covered_symbols": ["Hll.Add","Hll.Count","Hll.Merge","Hll.MergeMax","Hll.Bytes","HllFromBytes","getRegister","setRegister","estimate"],
+  "properties": ["index_and_rank_bounds","register_max_monotonicity_idempotence","partition_bit_identity","linear_counting_selection","standard_error_below_one_percent"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_hash_register_merge_and_error_formula_model","proof_files":["verification/dafny/probabilistic.dfy","verification/dafny/phase28_driver.dfy"],"differential_test":"verification/dafny/phase28_diff_test.go#TestPhase28RankDifferential"},
+    {"tool":"gobra","tool_version":"v26.09","claim_type":"bounded_index_and_register_max_transitions","proof_files":["verification/gobra/hyperloglog/hyperloglog.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"independent_packed_register_partition_cache_and_estimator_regressions","proof_files":["verification/phase28_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_killed_across_probabilistic_packages","proof_files":["verification/phase28_mutations.py"]}
+  ],
+  "assumptions": ["Frozen xxHash64 distributes inputs suitably for empirical accuracy.","Ertl convergence and probabilistic error are supported by formula and empirical evidence, not a complete stochastic proof."],
+  "escape_hatches": []
+}

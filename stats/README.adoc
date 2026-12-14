@@ -19,3 +19,23 @@ Empty means/extrema and insufficient sample/correlation results are NaN; empty
 sum is zero. Non-finite observations propagate NaN as documented by the API.
 Accumulators are mutable and not internally synchronized; immutable snapshots
 support concurrent reads. No `_ts` twin is provided.
+
+== Formal verification (Phase 25)
+
+`verification/dafny/stats.dfy` proves bounded partition progress and median-of-
+medians descent, exact rational Type-7 interpolation, online and paired merge
+laws, and extrema parity. `phase25_driver.dfy` and `phase25_diff_test.go` compare
+rational model results with real `stats.Quantiles`; `phase25_regression_test.go`
+covers NaN pre-scan behavior, signed zeros, infinities, adversarial selection,
+and split accumulation. The `go2lean/stats_int` wrapper supplies bounded direct-
+source search, with floating-point operations explicitly reported as partial by
+go2lean. `phase25_mutations.py` mutation-checks the executable harness.
+
+Phase 25 also corrected `PairedAccumulator.Merge`: the cross-product correction
+now uses the post-merge X mean, supplying the required `nA/(nA+nB)` weighting.
+The 17/33 split collinear regression detects the former slope error.
+
+Phase 27 adds the verified `ieee754.dfy` special-value and Welford rounding-step
+model. Real-Go tests cover same/opposite infinities, NaN propagation through
+merge, and bitwise `math.Min`/`math.Max` parity; the Phase 27 mutation campaign
+kills the corresponding source changes.

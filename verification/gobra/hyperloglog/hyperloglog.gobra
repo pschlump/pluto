@@ -1,0 +1,25 @@
+package hyperloglog
+
+requires left <= 51 && right <= 51
+ensures merged == left || merged == right
+ensures left <= merged && right <= merged
+ensures merged <= 51
+func MergeRegister(left uint8, right uint8) (merged uint8) {
+	if left > right {
+		return left
+	}
+	return right
+}
+
+requires 0 <= hash && hash <= 0xffffffffffffffff
+ensures index < 16384
+ensures index == hash%16384
+func RegisterIndex(hash uint64) (index uint64) {
+	return hash%16384
+}
+
+requires 1 <= rank && rank <= 51
+ensures packed == rank
+func PackRegister(rank int) (packed int) {
+	return rank
+}

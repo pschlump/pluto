@@ -257,3 +257,11 @@ floor its 0.5 saturation threshold implies.  The auto-growing open
 addressing also makes it insensitive to the initial size hint, unlike the
 fixed-size chaining tables.  Full methodology, numbers, and heap
 profiles: link:../note/compare-hasing/README.adoc[note/compare-hasing].
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/hash_grow_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "package": "set_view",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "set_view/set_view.go",
+      "sha256": "8267fdc31ab9ad0db1e3a0c0a961f8402cc2695c6e38fd1d11fc7304abd79ab6"
+    },
+    {
+      "path": "set_view/writable.go",
+      "sha256": "8589a26f6e602091cb3d8aa063851cd7e8c69c017660d50ca5a27fea592721e8"
+    }
+  ],
+  "covered_symbols": [
+    "Union",
+    "Intersection",
+    "Difference",
+    "SymmetricDifference",
+    "SetView.Contains",
+    "SetView.Len",
+    "SetView.IsEmpty",
+    "SetView.All",
+    "Wrap",
+    "Filter",
+    "MutableView.Contains",
+    "MutableView.Insert",
+    "MutableView.Delete",
+    "MutableView.Truncate",
+    "MutableView.Clear",
+    "MutableView.All",
+    "MutableView.Len",
+    "MutableView.IsEmpty"
+  ],
+  "properties": [
+    "SetView_Contains_and_All_compute_exact_Union_Intersection_Difference_SymmetricDifference_lazily",
+    "SetView_All_deduplicates_without_auxiliary_set_and_propagates_early_termination",
+    "SetView_is_live_reflecting_subsequent_operand_mutations",
+    "MutableView_Insert_writes_through_when_accepted_and_returns_ErrOutsideView_without_mutation_when_rejected",
+    "MutableView_Delete_never_removes_hidden_elements_outside_filter_predicate",
+    "MutableView_Truncate_clears_all_when_unfiltered_and_removes_only_accepted_elements_when_filtered",
+    "separation_logic_ownership_of_live_MutableView_and_backing_set_Gobra",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/hash_specs.dfy",
+        "verification/dafny/hash_grow.dfy",
+        "verification/dafny/hash_set.dfy",
+        "verification/dafny/set_view.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10SetViewDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "separation_logic_live_write_through_view_ownership_non_generic_int_specialization_plus_differential_test",
+      "proof_files": [
+        "verification/gobra/set_view/set_view.gobra"
+      ],
+      "differential_test": "verification/gobra/set_view/diff_test.go#TestGobraSetViewDifferential",
+      "scope": "Proves separation-logic heap ownership View(v) over MutableView and its backing IntSet chain, and live write-through domain enforcement for Wrap, FilterRange, Contains, Insert (ErrOutsideView leaves backing heap unchanged), Delete (hidden elements untouched), and Truncate (unfiltered clears all; filtered deletes only accepted nodes)."
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/set_view_int/set_view_int.go"
+      ],
+      "translation_status": "MutableView[int].Truncate and All$1 (nil interface/set check) and backing hash_grow float64 threshold checks are partial; algebraic Contains/Len and filtered Insert/Delete translate complete.",
+      "bounds": "5/5 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (24 properties: 14 no_panic, 5 no_hang, 5 postcondition; 14/24 exhausted; 20/25 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Filter predicate accept must be congruent with the backing set's equality relation (eq(a, b) ==> accept(a) == accept(b)) and pure/non-reentrant.",
+    "Non-generic Gobra specialization models the filter predicate as an interval domain [lo, hi] (Gobra v26.09 does not support generic Go interfaces or first-class predicate closures inside specifications).",
+    "Nil *SetView, nil *MutableView, nil backing set, and Filter(set, nil) panic are pinned by verification/phase10_regressions_test.go."
+  ],
+  "escape_hatches": []
+}

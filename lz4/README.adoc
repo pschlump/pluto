@@ -92,3 +92,11 @@ no `_ts` twin (the `lzw`/`deflate` precedent).
 * Linked-block frames (`-BD`-style) and dictID frames are rejected
   on decode and never written; this build of lz4(1) itself always
   writes independent blocks, so nothing in practice is lost.
+
+== Formal verification (Phase 31)
+
+`verification/dafny/lz4_bzip2.dfy` proves bounded overlap-copy and offset
+safety. `verification/phase31_regression_test.go` exercises whole-buffer and
+streaming round trips, malformed offsets, truncation, and framing checks.
+`verification/phase31_mutations.py` pins length extensions, checksums, the end
+mark, offset bounds, and overlapping history copies with exact-source mutations.

@@ -285,3 +285,11 @@ grows).  Its reason to exist is the `DeleteFound` handle API, not
 throughput; for pure speed/memory prefer hash_tab_ts or an auto-growing
 table.  Full methodology, numbers, and heap profiles:
 link:../note/compare-hasing/README.adoc[note/compare-hasing].
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/hash_tab_dll_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

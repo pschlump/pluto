@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "package": "iter_util",
+  "phase": 10,
+  "status": "verified_phase10",
+  "updated": "2026-12-12",
+  "source_files": [
+    {
+      "path": "iter_util/iter_util.go",
+      "sha256": "8c3435f265d9eadb8c844eb88da8dab5fbf84817547b569466567c1e661c9cd7"
+    }
+  ],
+  "covered_symbols": [
+    "Concat",
+    "Filter",
+    "Map",
+    "Take",
+    "Skip",
+    "Partition",
+    "Frequency",
+    "ElementsEqual",
+    "ElementsEqualFunc",
+    "First",
+    "Last",
+    "Only",
+    "At",
+    "IsEmpty",
+    "Len",
+    "FromSlice",
+    "ToSlice",
+    "Pairs",
+    "Seq2",
+    "Keys",
+    "Values",
+    "NewPeeking",
+    "Peeking.Peek",
+    "Peeking.Next",
+    "Peeking.Close"
+  ],
+  "properties": [
+    "Concat_Filter_Map_Take_Skip_and_Partition_satisfy_exact_sequence_and_chunk_laws",
+    "Take_zero_and_At_negative_pull_zero_elements",
+    "Only_succeeds_iff_length_is_1_pulling_at_most_2_elements",
+    "Frequency_counts_exact_element_multiplicities_and_ElementsEqualFunc_stops_at_first_mismatch",
+    "Pairs_and_Seq2_are_exact_inverses_and_Keys_Values_extract_components",
+    "Peeking_state_machine_lazy_pull_idempotent_Peek_single_stop_idempotent_Close_and_exact_DrainWithPeeks",
+    "total_termination"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_total_correctness_model_plus_differential_test",
+      "proof_files": [
+        "verification/dafny/iter_util.dfy",
+        "verification/dafny/phase10_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase10_diff_test.go#TestPhase10IterUtilDiff"
+    },
+    {
+      "tool": "go2lean",
+      "tool_version": "v0.1.3",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "claim_type": "direct_source_bounded_and_exhaustive_search",
+      "proof_files": [
+        "verification/go2lean/iter_util_int/iter_util_int.go"
+      ],
+      "translation_status": "Covers push-iterator combinators and consumers (Filter/Map nil-predicate guards and Frequency map updates are partial). Pull-based ElementsEqual and NewPeeking use stdlib iter.Pull coroutines and are verified via Dafny + differential tests.",
+      "bounds": "7/7 wrapper specs hold with 0 counterexamples, 0 out-of-fuel, 0 moot/stuck (21 properties: 11 no_panic, 3 no_hang, 7 postcondition; 11/21 exhausted; 19/20 wrapper mutants killed). Search evidence, not a proof."
+    }
+  ],
+  "assumptions": [
+    "Finite input sequences; infinite iterators are outside the total-correctness model.",
+    "Go's stdlib iter.Pull coroutine runtime internals are abstracted as a stateful cursor in iter_util.dfy (verifying stopCalls <= 1 and idempotent Close).",
+    "Documented programmer-error panics (nil keep/transform/equal, negative Take/Skip, non-positive Partition size) are pinned in verification/phase10_regressions_test.go."
+  ],
+  "escape_hatches": []
+}

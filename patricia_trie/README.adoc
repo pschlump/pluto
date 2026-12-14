@@ -218,3 +218,17 @@ share one across goroutines, or use the thread-safe twin
 link:../patricia_trie_ts/[patricia_trie_ts] (same API behind a
 `sync.RWMutex`, snapshot iterators, `Lock`/`Unlock` + `Nl*` compound
 operations).
+
+
+== Formal verification (Phase 18)
+
+The Phase 18 Dafny model proves the marker/MSB-first encoding's prefix behavior,
+critical-bit existence and bounded first-difference search, exact-leaf descent,
+and a fueled Redis glob model including the intentional empty-key C quirk.  A
+bounded Gobra model proves leaf/branch ownership, exact size, search, first-leaf
+insertion, critical-bit splitting, and sibling-collapse deletion.  Eighty seeded
+80-operation differential traces compare snapshots, lookups, prefix queries,
+globs, and critical-bit positions with the real Go implementation.  Proof scope
+and source hashes are recorded in
+`verification/manifests/patricia_trie.json`; measured results are in
+`verification/results/phase18-report.md`.

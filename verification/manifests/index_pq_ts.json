@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "package": "index_pq_ts",
+  "phase": 37,
+  "status": "verified_phase37",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "index_pq_ts/capabilities.go",
+      "sha256": "f0b361cc3abae49797e7a943274df2c22e131b82d9cc0d3e9b34b3946d46a424"
+    },
+    {
+      "path": "index_pq_ts/index_pq.go",
+      "sha256": "d4a195a2cf0fee2c2da0a650532ac50421c2adee9a48e6b2de2e0223494ef52d"
+    },
+    {
+      "path": "index_pq_ts/json.go",
+      "sha256": "0e4fe1f5e2b2566e6f251972f6cf5083a00717c80abd3d9b97236f04af2a4f69"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Change",
+    "Clone",
+    "Compare",
+    "Contains",
+    "Delete",
+    "Equal",
+    "IndexPQ",
+    "Insert",
+    "IsEmpty",
+    "Len",
+    "Lock",
+    "MarshalJSON",
+    "NewIndexPQ",
+    "NewIndexPQFunc",
+    "NlChange",
+    "NlContains",
+    "NlDelete",
+    "NlInsert",
+    "NlLen",
+    "NlPop",
+    "NlValue",
+    "Peek",
+    "Pop",
+    "Slice",
+    "String",
+    "StringFunc",
+    "Truncate",
+    "Unlock",
+    "UnmarshalJSON",
+    "Value"
+  ],
+  "properties": [
+    "mutual exclusion and linearizable operations",
+    "snapshot iterator safety",
+    "compound lock discipline"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_linear.tla",
+        "verification/phase37_regression_test.go"
+      ],
+      "differential_test": "TestPhase37"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

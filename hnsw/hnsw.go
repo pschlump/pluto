@@ -254,6 +254,9 @@ func (i *Index[ID]) encodeNode(newNode *node[ID], vector []float64) error {
 		newNode.float32s = make([]float32, len(vector))
 		for index, value := range vector {
 			newNode.float32s[index] = float32(value)
+			if math.IsInf(float64(newNode.float32s[index]), 0) || math.IsNaN(float64(newNode.float32s[index])) {
+				return fmt.Errorf("%w: float32 vector value %g", ErrInvalidVector, value)
+			}
 		}
 	case Int8Storage:
 		newNode.signed = make([]int8, len(vector))
@@ -357,8 +360,8 @@ func (i *Index[ID]) Add(id ID, vector []float64) error {
 	i.nodes = append(i.nodes, newNode)
 	i.ids[id] = position
 	i.live++
-	if position == 0 {
-		i.entry, i.maxLevel = 0, newNode.level
+	if i.live == 1 {
+		i.entry, i.maxLevel = position, newNode.level
 		return nil
 	}
 

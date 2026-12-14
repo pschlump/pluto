@@ -112,3 +112,11 @@ roughly 6× apart and both tracking n³ (28× for 3× n).  Jordan pays
 for the above-and-below elimination over 2n+1 columns instead of n+1;
 it earns it back only through `Dual`, so Gaussian is the default
 solver unless the infeasibility certificate is needed.
+
+== Formal verification (Phase 26)
+
+`verification/dafny/numerical_geometry.dfy` models exact integer matrix solution
+certificates. Real-Go regressions in `verification/phase26_regression_test.go`
+check Gaussian and Jordan elimination, multiple right-hand sides, and primal/dual
+objective agreement. `phase26_mutations.py` covers pivot selection, elimination,
+back-substitution, identity-block construction, and dual-column extraction.

@@ -80,3 +80,11 @@ These are short Apple M4 Max measurements, not general performance claims. They
 are not measurements of `bm25.Index.Search`; this package remains the small,
 immutable, single-field API. See `benchmarks/lucene/README.md` for the original
 Go numbers, allocations, environment, vector caveat, and reproduction command.
+
+== Formal Verification
+
+Phase 43 pins the production sources in `verification/manifests/bm25.json`.
+The DAFNY model covers exact string matching and ranking arithmetic, stable ordering and bounded top-k, chunk-stream equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

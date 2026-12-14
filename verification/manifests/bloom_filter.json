@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "package": "bloom_filter",
+  "phase": 28,
+  "status": "verified_phase28",
+  "updated": "2026-12-13",
+  "source_files": [
+    {"path":"bloom_filter/bloom_filter.go","sha256":"95aec6b5b1bcb129ef4d109c2d6841464242fb12b1d16ac0614e33ae967fc34f"},
+    {"path":"bloom_filter/guava_codec.go","sha256":"7d3081ee18580756a24edf26cbcc771c5cc09098093571d7f3f4e9c06c58d778"},
+    {"path":"bloom_filter/probe_sink.go","sha256":"19b22f2a668593b5b96338a0a48198032dd1fdab8127e6e680c78ae2d22949fb"}
+  ],
+  "covered_symbols": ["BloomFilter.Put","BloomFilter.MightContain","BloomFilter.Merge","BloomFilter.Bytes","FromBytes","WriteGuavaTo","FromGuavaBytes","probeSink"],
+  "properties": ["bounded_guava_double_hash_probes","bit_set_and_or_merge_preservation","probe_sink_hash_object_equivalence","pbf1_and_guava_codec_safety"],
+  "routes": [
+    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"bounded_guava_probe_and_bit_model","proof_files":["verification/dafny/probabilistic.dfy","verification/dafny/phase28_driver.dfy"],"differential_test":"verification/dafny/phase28_diff_test.go#TestPhase28ProbeDifferential"},
+    {"tool":"gobra","tool_version":"v26.09","claim_type":"bounded_probe_and_merge_byte_arithmetic","proof_files":["verification/gobra/bloom_filter/bloom_filter.gobra"]},
+    {"tool":"go","tool_version":"1.27.4","claim_type":"hash_object_wire_codec_merge_and_empirical_fpp","proof_files":["verification/phase28_regression_test.go"]},
+    {"tool":"mutation","tool_version":"python3 + go1.27.4","claim_type":"24_exact_source_mutations_killed_across_probabilistic_packages","proof_files":["verification/phase28_mutations.py"]}
+  ],
+  "assumptions": ["Funnel semantic equality across Merge operands is a caller obligation.","FPP accuracy is empirical and formula evidence, not a stochastic formal proof."],
+  "escape_hatches": []
+}

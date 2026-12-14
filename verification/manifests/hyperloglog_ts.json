@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "package": "hyperloglog_ts",
+  "phase": 40,
+  "status": "verified_phase40",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "hyperloglog_ts/hyperloglog.go",
+      "sha256": "4e24f44e047771c2525b020a3710dd6f14d551db890538746cf6b0441b3fc049"
+    }
+  ],
+  "covered_symbols": [
+    "Add",
+    "Bytes",
+    "Count",
+    "Hll",
+    "HllFromBytes",
+    "IsEmpty",
+    "Lock",
+    "Merge",
+    "NewHll",
+    "NlAdd",
+    "NlBytes",
+    "NlCount",
+    "NlIsEmpty",
+    "NlMerge",
+    "NlReset",
+    "Reset",
+    "Unlock"
+  ],
+  "properties": [
+    "cache policy under mutual exclusion",
+    "bounded event rings and stale-event suppression",
+    "merge snapshots and atomic count caches"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_caches_probabilistic.tla",
+        "verification/phase40_regression_test.go"
+      ],
+      "differential_test": "TestPhase40"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

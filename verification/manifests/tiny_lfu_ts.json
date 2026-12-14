@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "package": "tiny_lfu_ts",
+  "phase": 40,
+  "status": "verified_phase40",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "tiny_lfu_ts/buffer.go",
+      "sha256": "d43a3416ef1c44b75c703f70fec0c83698cf5a72d7ff4b1abcc5efc3d7154b95"
+    },
+    {
+      "path": "tiny_lfu_ts/sketch.go",
+      "sha256": "0090a4376ca456538b2eb3cf761fc8f903a593ceff8b8c009ce03695421048e9"
+    },
+    {
+      "path": "tiny_lfu_ts/tiny_lfu.go",
+      "sha256": "a173e9ae2a83755c72efbf7116fd03ce1442626a3eae3b1181281f205c05a4d4"
+    }
+  ],
+  "covered_symbols": [
+    "All",
+    "Capacity",
+    "Clear",
+    "Delete",
+    "EnsureCapacity",
+    "Frequency",
+    "FrequencySketch",
+    "Get",
+    "Increment",
+    "Len",
+    "Lock",
+    "NewFrequencySketch",
+    "NewFrequencySketchWithHash",
+    "NewTinyLfu",
+    "NewTinyLfuFunc",
+    "NewTinyLfuWeighted",
+    "NewTinyLfuWithSegments",
+    "NlCapacity",
+    "NlClear",
+    "NlDelete",
+    "NlEnsureCapacity",
+    "NlFrequency",
+    "NlGet",
+    "NlIncrement",
+    "NlLen",
+    "NlPeek",
+    "NlPut",
+    "NlSize",
+    "NlStats",
+    "Peek",
+    "Put",
+    "Size",
+    "Stats",
+    "TinyLfu",
+    "Unlock"
+  ],
+  "properties": [
+    "cache policy under mutual exclusion",
+    "bounded event rings and stale-event suppression",
+    "merge snapshots and atomic count caches"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_caches_probabilistic.tla",
+        "verification/phase40_regression_test.go"
+      ],
+      "differential_test": "TestPhase40"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "package": "mst_ts",
+  "phase": 39,
+  "status": "verified_phase39",
+  "updated": "2026-12-13",
+  "source_files": [
+    {
+      "path": "mst_ts/boruvka.go",
+      "sha256": "cf28f5abc7f575bfd432d65735aa058772183f4db8eca7bd3f91f00a62f4b866"
+    },
+    {
+      "path": "mst_ts/kruskal.go",
+      "sha256": "f53aa5bf270311b7bffccb42a17b58a6292c02b6185334cd528f74e5a0df709c"
+    },
+    {
+      "path": "mst_ts/lazy_prim.go",
+      "sha256": "0539bdbec7c7193882dda3090506987a4ab30afccaef07c666d05da1cfce3298"
+    },
+    {
+      "path": "mst_ts/mst_ts.go",
+      "sha256": "c09577c33d5fea6044b4fabeadd6e8917ae2159a966d6052f8b27c93898ae5d0"
+    },
+    {
+      "path": "mst_ts/prim.go",
+      "sha256": "78e6f30a15de541c8a020632c849d0cd64c7849bd6cf80855b6fc550991a75ef"
+    }
+  ],
+  "covered_symbols": [
+    "BoruvkaMST",
+    "Edges",
+    "KruskalMST",
+    "LazyPrimMST",
+    "Len",
+    "NewBoruvkaMST",
+    "NewKruskalMST",
+    "NewLazyPrimMST",
+    "NewPrimMST",
+    "PrimMST",
+    "Weight"
+  ],
+  "properties": [
+    "mutual exclusion and snapshot traversal",
+    "resizer and multi-key lock safety",
+    "map/graph model refinement"
+  ],
+  "routes": [
+    {
+      "tool": "tla",
+      "tool_version": "TLC 2.20 bounded model",
+      "claim_type": "bounded model plus real-Go differential regression",
+      "proof_files": [
+        "verification/specs/ts_hashes_graphs.tla",
+        "verification/phase39_regression_test.go"
+      ],
+      "differential_test": "TestPhase39"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

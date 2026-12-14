@@ -45,3 +45,11 @@ predecessor, heuristic, and queue storage (duplicate queue entries can total
 
 Search has no shared state and needs no `_ts` twin. Caller-provided graphs and
 callbacks retain their own concurrency requirements.
+
+== Formal Verification
+
+Phase 44 pins the production sources in `verification/manifests/astar.json`.
+The DAFNY model covers frontier ordering and path validity, admissible-heuristic optimality, exact distance and stable top-k. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

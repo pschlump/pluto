@@ -63,3 +63,11 @@ calling a regular method while the lock is held will deadlock.
 that lock.  `Axpy`/`DotSparse`/`Plus` have no `Nl` forms: a second
 vector's lock cannot safely nest inside a held write lock, and their
 regular forms are already atomic.  Run the tests with `-race`.
+
+== Formal Verification
+
+Phase 38 pins the production sources in `verification/manifests/sparse_vector_ts.json`.
+The TLA model covers RWMutex ownership and single-lock operands, snapshot iterator safety, ordered model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

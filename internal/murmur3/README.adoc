@@ -1,0 +1,35 @@
+= murmur3 (internal)
+
+The single allocation-free MurmurHash3 x64 128-bit core shared by
+`hashing.Murmur3_128` and `bloom_filter`. It is internal so the module can
+reuse it without adding public API; its output is pinned by the Guava vector
+tests in package `hashing`.
+
+MurmurHash3 was written by Austin Appleby and placed in the public domain.
+This behavioral port follows the reference algorithm and Guava's conventions.
+
+== Formal Verification
+
+`murmur3` is formally verified in Phase 8
+(link:../../verification/manifests/internal_murmur3.json[`verification/manifests/internal_murmur3.json`],
+link:../../verification/results/phase8-report.md[`verification/results/phase8-report.md`])
+with zero escape hatches (`assume`, `trust`, `decreases _`, `sorry`, `axiom`):
+
+* *Unbounded termination and bounds model (`Dafny 4.11.0` + pinned `Z3 4.16.0`):*
+  `Sum128` is modelled statement for statement in
+  link:../verification/dafny/hashing.dfy[`verification/dafny/hashing.dfy`] (1,165/1,165
+  verified; slowest single verification condition 0.8s), which proves that it terminates and
+  reads only bytes that are there, for every message and seed. There is no simpler statement
+  of its value than the algorithm itself, so that it computes MurmurHash3 x64 128-bit is not
+  proved.
+
+* *Go-vs-Dafny differential testing:*
+  link:../verification/dafny/phase8_diff_test.go[`TestHashPrimitivesDifferentialAgainstDafny`]
+  compares `Sum128` with the model on every length from 0 to 300 and longer ones at random,
+  for three seeds, and checks that the code `hashing.Murmur3_128` builds is its two halves in
+  little-endian order; the Guava vectors in package `hashing` pin the values.
+
+* *Scope & assumptions:*
+  termination and bounds are proved, the values are tested. There is no go2lean wrapper for
+  the package on its own; `hashing`'s wrapper reaches `Sum128` through `hashing.Murmur3_128`.
+  Rerun via `make -C verification dafny dafny-diff`.

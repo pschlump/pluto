@@ -139,3 +139,11 @@ Built for the glasm engine's on-disk script-artifact cache
 (`wazero-performance-001`), standing next to wazero's own machine-code
 compilation cache; the memory tier exists for exactly that shape —
 hundreds of KB of artifacts, a hot handful, RAM for only some of them.
+
+== Formal Verification
+
+Phase 41 pins the production sources in `verification/manifests/lru_disk_ts.json`.
+The TLA model covers crash/recovery protocol safety, block and directory invariants, bounded deadlock freedom. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -15,3 +15,11 @@ fresh snapshots for iteration.
 See `table/README.adoc` for sparse versus fixed-universe semantics, ordering,
 complexity, immutable snapshots, and the deliberate ArrayTable deletion
 difference from Guava.
+
+== Formal Verification
+
+Phase 39 pins the production sources in `verification/manifests/table_ts.json`.
+The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-key lock safety, map/graph model refinement. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
