@@ -1,4 +1,4 @@
----------------------------- MODULE disk_structures ----------------------------
+---------------------------- MODULE disk_indexes ----------------------------
 EXTENDS Integers
 
 CONSTANTS Workers, Pages, Values, NoWorker

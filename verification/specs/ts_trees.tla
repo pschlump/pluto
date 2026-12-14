@@ -1,4 +1,4 @@
------------------------------ MODULE ts_ordered -----------------------------
+----------------------------- MODULE ts_trees -----------------------------
 EXTENDS Integers, FiniteSets
 
 CONSTANTS Workers, Keys, NoWorker
