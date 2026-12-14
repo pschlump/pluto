@@ -1291,13 +1291,15 @@ full phase gate before any box below is checked.
 - [x] **Phase 50 (`verify/phase-50-hnsw`)** — 1 package: `hnsw`.
   - *Routes:* Dafny for layered graph/search models; Gobra for mutable graph
     ownership; IEEE-754 and probability/recall evaluation as separate layers.
-  - *Properties:* node/ID bijection, vector copying, level/link slice bounds,
+  - *Properties:* live node/ID bijection, vector copying, level/link slice bounds,
     M/2M degree caps, deterministic seeded level assignment, greedy-descent
-    progress, visited-set membership, bounded best-first candidate retention,
-    diversified neighbor selection, stable result order, and query-side freedom
-    from graph mutation. No exact-nearest-neighbor theorem is claimed: recall@k
-    remains an empirical distribution/parameter property. Custom distances must
-    be deterministic, total, nonnegative, and finite for valid vectors.
+    progress, visited-set membership and generation wrap, bounded best-first
+    candidate retention, diversified neighbor selection, exact/filter result
+    semantics, stable result order, compact-vector finiteness, atomic memory
+    rejection, tombstone deletion/restart, and deep validated snapshot ownership.
+    No exact approximate-search theorem is claimed: recall@k remains an empirical
+    distribution/parameter property. Custom distances must be deterministic,
+    total, nonnegative, and finite for valid vectors.
 
 - [x] **Phase 51 (`verify/phase-51-new-ts-twins`)** — 3 `_ts` packages:
   `roaring_ts`, `cuckoo_filter_ts`, `r_tree_ts`.

@@ -65,7 +65,11 @@ exact-recall comparisons.
 == Formal Verification
 
 Phase 50 pins the production sources in `verification/manifests/hnsw.json`.
-The DAFNY model covers node/ID bijection and bounded layered links, greedy progress and bounded best-first retention, diversified neighbors and stable query order. Real-Go regression and
-mutation tests connect the model to this package; the exact bounds and trusted
-base are recorded in the manifest. Run `make -C verification all` to check the
-proofs, manifests, and cumulative regressions.
+The DAFNY model covers live node/ID mappings, bounded layered links, greedy
+progress, exact/filter ordering, candidate retention, tombstone restart,
+generation wrap, atomic memory rejection, and snapshot link/code validation.
+Real-Go regression and mutation tests additionally cover compact storage,
+concurrent readers, deep snapshot ownership, and floating-point behavior; the
+exact bounds and trusted base are recorded in the manifest. Run
+`make -C verification all` to check the proofs, manifests, and cumulative
+regressions.

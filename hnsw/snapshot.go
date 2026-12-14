@@ -68,27 +68,41 @@ func Restore[ID comparable](config Config, snapshot Snapshot[ID]) (*Index[ID], e
 		}
 		return index, nil
 	}
-	if snapshot.Entry < 0 || snapshot.Entry >= len(snapshot.Nodes) || snapshot.Live <= 0 {
+	if snapshot.Live < 0 || snapshot.Live > len(snapshot.Nodes) ||
+		(snapshot.Live == 0 && (snapshot.Entry != -1 || snapshot.MaxLevel != -1)) ||
+		(snapshot.Live > 0 && (snapshot.Entry < 0 || snapshot.Entry >= len(snapshot.Nodes))) {
 		return nil, fmt.Errorf("%w: invalid graph entry or live count", ErrInvalidConfig)
 	}
 	index.nodes = make([]*node[ID], len(snapshot.Nodes))
 	live := 0
 	maxLevel := -1
 	for position, saved := range snapshot.Nodes {
-		if saved.Level < 0 || len(saved.Links) != saved.Level+1 {
+		if saved.Level < 0 || saved.Deleted && len(saved.Links) != 0 || !saved.Deleted && len(saved.Links) != saved.Level+1 {
 			return nil, fmt.Errorf("%w: invalid node levels", ErrInvalidConfig)
 		}
-		if _, exists := index.ids[saved.ID]; exists {
-			return nil, fmt.Errorf("%w: duplicate snapshot ID", ErrDuplicateID)
+		if !saved.Deleted {
+			if _, exists := index.ids[saved.ID]; exists {
+				return nil, fmt.Errorf("%w: duplicate snapshot ID", ErrDuplicateID)
+			}
 		}
 		if err := validateSnapshotVector(config, saved); err != nil {
 			return nil, err
 		}
-		for _, links := range saved.Links {
+		for level, links := range saved.Links {
+			maximum := config.M
+			if level == 0 {
+				maximum *= 2
+			}
+			if len(links) > maximum {
+				return nil, fmt.Errorf("%w: snapshot degree exceeds graph cap", ErrInvalidConfig)
+			}
+			seen := make(map[int]bool, len(links))
 			for _, linked := range links {
-				if linked < 0 || linked >= len(snapshot.Nodes) {
+				if linked < 0 || linked >= len(snapshot.Nodes) || linked == position || seen[linked] ||
+					snapshot.Nodes[linked].Deleted || snapshot.Nodes[linked].Level < level {
 					return nil, fmt.Errorf("%w: invalid graph link", ErrInvalidConfig)
 				}
+				seen[linked] = true
 			}
 		}
 		current := &node[ID]{
@@ -100,14 +114,14 @@ func Restore[ID comparable](config Config, snapshot Snapshot[ID]) (*Index[ID], e
 			current.links[level] = slices.Clone(links)
 		}
 		index.nodes[position] = current
-		index.ids[saved.ID] = position
 		index.memoryBytes += snapshotNodeBytes(current, config.M)
-		maxLevel = max(maxLevel, saved.Level)
 		if !saved.Deleted {
+			index.ids[saved.ID] = position
 			live++
+			maxLevel = max(maxLevel, saved.Level)
 		}
 	}
-	if live != snapshot.Live || maxLevel != snapshot.MaxLevel || index.nodes[snapshot.Entry].deleted {
+	if live != snapshot.Live || maxLevel != snapshot.MaxLevel || snapshot.Live > 0 && index.nodes[snapshot.Entry].deleted {
 		return nil, fmt.Errorf("%w: inconsistent graph snapshot", ErrInvalidConfig)
 	}
 	index.entry, index.maxLevel, index.live = snapshot.Entry, snapshot.MaxLevel, snapshot.Live
@@ -124,12 +138,16 @@ func validateSnapshotVector[ID comparable](config Config, node SnapshotNode[ID])
 		}
 	case Float32Storage:
 		valid = len(node.Float32s) == config.Dim
+		for _, value := range node.Float32s {
+			valid = valid && !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
+		}
 	case Int8Storage:
 		valid = len(node.Signed) == config.Dim && node.Scale > 0 && !math.IsInf(node.Scale, 0) && !math.IsNaN(node.Scale)
 	case Uint8Storage:
 		valid = len(node.Unsigned) == config.Dim
 	case ProductQuantizedStorage:
-		valid = len(node.PQCode) != 0
+		decoded, err := config.Quantizer.Decode(node.PQCode)
+		valid = err == nil && len(decoded) == config.Dim
 	}
 	if !valid {
 		return fmt.Errorf("%w: invalid encoded vector in snapshot", ErrInvalidConfig)

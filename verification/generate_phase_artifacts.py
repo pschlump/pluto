@@ -29,7 +29,7 @@ PHASES = {
     47: (["cuckoo_filter"], ["alternate-bucket involution and nonzero fingerprints", "duplicate limit and count conservation", "bounded relocation and exact rollback"], ["verification/dafny/cuckoo_filter.dfy", "verification/gobra/cuckoo_filter/cuckoo_filter.gobra"]),
     48: (["count_min", "ddsketch"], ["minimum counters and overflow-safe updates", "merge totality and equivalence", "nearest-rank bucket selection"], ["verification/dafny/countmin_ddsketch.dfy", "verification/gobra/count_min/count_min.gobra", "verification/gobra/ddsketch/ddsketch.gobra"]),
     49: (["r_tree"], ["finite ordered geometry and inclusive overlap", "split occupancy and entry preservation", "exact deletion, condensation, and insertion order"], ["verification/dafny/r_tree.dfy", "verification/gobra/r_tree/r_tree.gobra"]),
-    50: (["hnsw"], ["node/ID bijection and bounded layered links", "greedy progress and bounded best-first retention", "diversified neighbors and stable query order"], ["verification/dafny/hnsw.dfy", "verification/gobra/hnsw/hnsw.gobra"]),
+    50: (["hnsw"], ["live node/ID bijection, tombstones, and bounded layered links", "greedy progress, exact/filter order, and bounded best-first retention", "compact storage, memory rejection, generation wrap, and snapshot restore validation"], ["verification/dafny/hnsw.dfy", "verification/gobra/hnsw/hnsw.gobra"]),
     51: (["roaring_ts", "cuckoo_filter_ts", "r_tree_ts"], ["RWMutex exclusion and snapshot isolation", "Lock/Nl compound ownership", "operand-at-a-time algebra without lock cycles"], ["verification/specs/ts_new_twins.tla", "verification/gobra/ts_new_twins/ts_new_twins.gobra"]),
 }
 

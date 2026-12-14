@@ -12,4 +12,7 @@ method Main() {
     index := index + 1;
   }
   print "\n";
+  var nodes := [HNSW.GraphNode(0, false, 0, [[]]), HNSW.GraphNode(1, false, 0, [[]]), HNSW.GraphNode(2, false, 0, [[]])];
+  print "live ", HNSW.LiveCount(HNSW.DeleteNode(nodes, 2)), "\n";
+  print "memory ", if HNSW.AddedTotal(10, 5, 10) == 10 then "same" else "changed", "\n";
 }

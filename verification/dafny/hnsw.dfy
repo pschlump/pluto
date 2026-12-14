@@ -82,6 +82,92 @@ module HNSW {
     ensures forall previous :: previous in visited ==> previous in visited + [node]
   {}
 
+  datatype GraphNode = GraphNode(id: nat, deleted: bool, level: nat, links: seq<seq<nat>>)
+
+  function LiveCount(nodes: seq<GraphNode>): nat {
+    if |nodes| == 0 then 0 else (if nodes[0].deleted then 0 else 1) + LiveCount(nodes[1..])
+  }
+
+  function DeleteNode(nodes: seq<GraphNode>, position: nat): seq<GraphNode>
+    requires position < |nodes|
+  {
+    nodes[position := nodes[position].(deleted := true)]
+  }
+
+  lemma DeletePreservesOtherLiveness(nodes: seq<GraphNode>, position: nat)
+    requires position < |nodes|
+    ensures !nodes[position].deleted ==> LiveCount(DeleteNode(nodes, position)) + 1 == LiveCount(nodes)
+    ensures nodes[position].deleted ==> LiveCount(DeleteNode(nodes, position)) == LiveCount(nodes)
+  {
+    if position == 0 {
+      assert DeleteNode(nodes, position)[1..] == nodes[1..];
+    } else {
+      DeletePreservesOtherLiveness(nodes[1..], position - 1);
+      assert DeleteNode(nodes, position)[1..] == DeleteNode(nodes[1..], position - 1);
+    }
+  }
+
+  predicate ValidLiveLinks(nodes: seq<GraphNode>, position: nat, m: nat)
+    requires position < |nodes|
+  {
+    !nodes[position].deleted && |nodes[position].links| == nodes[position].level + 1 &&
+    forall level, target :: 0 <= level < |nodes[position].links| && target in nodes[position].links[level] ==>
+      target < |nodes| && target != position && !nodes[target].deleted &&
+      nodes[target].level >= level && |nodes[position].links[level]| <= DegreeCap(m, level)
+  }
+
+  predicate WellFormedLevels(nodes: seq<GraphNode>) {
+    forall position :: 0 <= position < |nodes| && !nodes[position].deleted ==>
+      |nodes[position].links| == nodes[position].level + 1
+  }
+
+  lemma RestoredLinkIsSearchable(nodes: seq<GraphNode>, position: nat, level: nat, target: nat, m: nat)
+    requires position < |nodes|
+    requires ValidLiveLinks(nodes, position, m)
+    requires WellFormedLevels(nodes)
+    requires level < |nodes[position].links| && target in nodes[position].links[level]
+    ensures target < |nodes| && !nodes[target].deleted && level < |nodes[target].links|
+  {}
+
+  function EntryAfterAdd(liveBefore: nat, previous: int, position: nat): int {
+    if liveBefore == 0 then position else previous
+  }
+
+  lemma RestartUsesNewEntry(liveBefore: nat, previous: int, position: nat)
+    ensures liveBefore == 0 ==> EntryAfterAdd(liveBefore, previous, position) == position
+    ensures liveBefore > 0 ==> EntryAfterAdd(liveBefore, previous, position) == previous
+  {}
+
+  function NextGeneration(generation: bv32): bv32 {
+    if generation == 0xffff_ffff then 1 else generation + 1
+  }
+
+  lemma GenerationIsNonzero(generation: bv32)
+    ensures NextGeneration(generation) != 0
+  {}
+
+  function AddedTotal(used: nat, cost: nat, limit: nat): nat
+    requires limit == 0 || used <= limit
+  {
+    if limit > 0 && cost > limit - used then used else used + cost
+  }
+
+  lemma MemoryRejectionIsAtomic(used: nat, cost: nat, limit: nat)
+    requires limit == 0 || used <= limit
+    ensures limit > 0 && cost > limit - used ==> AddedTotal(used, cost, limit) == used
+    ensures limit == 0 || cost <= limit - used ==> AddedTotal(used, cost, limit) == used + cost
+  {}
+
+  predicate ValidProductCode(code: seq<nat>, clusters: seq<nat>) {
+    |code| == |clusters| && forall part :: 0 <= part < |code| ==> code[part] < clusters[part]
+  }
+
+  lemma ProductCodeDecodes(code: seq<nat>, clusters: seq<nat>, part: nat)
+    requires ValidProductCode(code, clusters)
+    requires part < |code|
+    ensures code[part] < clusters[part]
+  {}
+
   method CheckModel() {
     var a := Candidate(2, 1, 2);
     var b := Candidate(1, 1, 1);

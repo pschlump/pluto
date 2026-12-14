@@ -7,30 +7,42 @@
   "source_files": [
     {
       "path": "hnsw/hnsw.go",
-      "sha256": "caf5f8d6034c1d8adc95e35b7a0120b1d3ce276a34700036d3a19725af65db14"
+      "sha256": "bd384ff3d6da22f82a6a33e166c51f4bb33d59042de30bfe6de9da31a3749bf3"
+    },
+    {
+      "path": "hnsw/snapshot.go",
+      "sha256": "8e529d2cbdeae05c1a2259e4181451e5515d83eeed4d6c15266c22a8c05f01f1"
     }
   ],
   "covered_symbols": [
     "Add",
+    "All",
     "Config",
     "CosineDistance",
+    "Delete",
     "Dim",
+    "DistanceTo",
     "EuclideanDistance",
+    "ExactSearch",
     "Hit",
     "Index",
     "Len",
     "Less",
+    "MemoryBytes",
     "New",
-    "Pop",
-    "Push",
+    "Restore",
     "Search",
+    "SearchFiltered",
+    "Snapshot",
+    "SnapshotNode",
+    "Storage",
     "Swap",
     "Vector"
   ],
   "properties": [
-    "node/ID bijection and bounded layered links",
-    "greedy progress and bounded best-first retention",
-    "diversified neighbors and stable query order"
+    "live node/ID bijection, tombstones, and bounded layered links",
+    "greedy progress, exact/filter order, and bounded best-first retention",
+    "compact storage, memory rejection, generation wrap, and snapshot restore validation"
   ],
   "routes": [
     {
