@@ -56,6 +56,19 @@ Implement the 14 items sequentially, one phase at a time. A phase includes the p
 
 Each phase starts with focused package tests and finishes with `git diff --check`, `make build test vet`, and relevant benchmarks. Phases touching thread-safe packages also run `make race`. A later optimization listed inside a phase may be deferred only when the baseline capability is useful on its own, the deferral is documented, and the public API will not need a breaking change.
 
+## Continuation checkpoint — 2026-12-18
+
+Phases 1–3 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`. Hunt–Szymanski remains explicitly deferred until the ordered-set work in Phase 8.
+
+Resume with **Phase 4: bounded-memory external merge sort** in a new `external_sort` package. Read item 4 below before designing the API. Its required exit gate covers multi-level merges, failure cleanup, stability, cancellation, and measured bounded-memory behavior. Relevant existing components are `merge_sort`, `multiway_merge`, and `index_pq`; the implementation also needs `os` and `bufio` for temporary run files.
+
+The Phase 3 checkpoint passed `go test -race ./lcs_subsequence`, its benchmark matrix, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+
+```sh
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence
+make build test vet
+```
+
 ## P0: broadly useful missing capabilities
 
 ### 1. Articulation points and biconnected components
@@ -136,6 +149,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 **Target:** a new `sequence` or `lcs_subsequence` package. Keep the contiguous `suffix_array.LCS` API separate.
 
+**Status:** complete (2026-12-18).
+
+**Implementation decisions:** The `lcs_subsequence` package exposes `Length`/`LengthFunc` and `Subsequence`/`SubsequenceFunc`. Length uses two rows and O(min(m,n)) memory. Reconstruction uses Hirschberg's algorithm with three reusable row buffers, O(len(b)) working space, deterministic smallest-split/earliest-match ties, and result values drawn from the first input. Hunt-Szymanski is explicitly deferred until the ordered-set work in item 8; the generic O(mn) implementation handles dense inputs and arbitrary symmetric equality callbacks without requiring ordered keys.
+
 **Why early:** LCS supports diff-like comparisons, sequence alignment, and reconciliation of ordered data. The book presents both dynamic programming and a sparse, set-based formulation. Modern implementations commonly pair the O(mn) DP with Hirschberg's linear-space reconstruction or use Hunt–Szymanski when matching positions are sparse ([Hunt–Szymanski](https://doi.org/10.1145/359581.359603); [Hirschberg](https://doi.org/10.1145/360796.360861)).
 
 **Work:**
@@ -143,10 +160,12 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Expose generic length-only and reconstructing operations for `[]T`, with equality callbacks where `comparable` is insufficient.
 - Implement the O(mn)-time dynamic program, with O(min(m,n)) space for length-only queries.
 - Add linear-space reconstruction using Hirschberg's divide-and-conquer method; define which valid LCS is returned when ties exist.
-- Add Hunt–Szymanski as a second-stage optimization for sparse match sets. Its ordered-set operations can reuse item 8 when available.
+- Defer Hunt–Szymanski as a second-stage optimization for sparse match sets. Its ordered-set operations can reuse item 8 when available.
 - Document the distinction between subsequences and contiguous substrings prominently.
 
 **Verification:** Empty and disjoint inputs, repeated symbols, ties, Unicode strings converted to runes, generic non-string values, and randomized length/reconstruction checks against a full DP table.
+
+**Completion record:** Both APIs, examples, package documentation, benchmarks, exhaustive binary-sequence checks through length five, 600 randomized cases, and concurrent independent-call tests are implemented. `go test -race ./lcs_subsequence`, `go vet ./lcs_subsequence`, `git diff --check`, the package benchmark matrix, and `make build test vet` passed on 2026-12-18. Benchmarks are recorded in `lcs_subsequence/README.adoc`.
 
 ### 4. Bounded-memory external merge sort
 

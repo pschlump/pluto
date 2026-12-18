@@ -1,0 +1,80 @@
+= Longest Common Subsequence
+:toc:
+
+The `lcs_subsequence` package computes a longest common subsequence (LCS) of
+two slices. A subsequence preserves relative order but may skip elements. This
+is different from `suffix_array.LCS`, which finds a longest common *substring*
+whose elements must be contiguous.
+
+== API
+
+[source,go]
+----
+func Length[T comparable](a, b []T) int
+func LengthFunc[T any](a, b []T, equal func(a, b T) bool) int
+func Subsequence[T comparable](a, b []T) []T
+func SubsequenceFunc[T any](a, b []T, equal func(a, b T) bool) []T
+----
+
+The `Func` variants support non-comparable element types and key-based equality.
+The equality function must be symmetric and is required to be non-nil, including
+for empty inputs. Inputs are never modified. Reconstructed results contain
+values from `a`, which preserves satellite data associated with its elements.
+Empty or disjoint inputs produce an empty result.
+
+[source,go]
+----
+a := []rune("AGGTAB")
+b := []rune("GXTXAYB")
+
+n := lcs_subsequence.Length(a, b)          // 4
+s := lcs_subsequence.Subsequence(a, b)     // []rune("GTAB")
+----
+
+== Algorithms and complexity
+
+`Length` uses the classic O(mn) dynamic program with two rows. It puts the
+shorter input on the columns, so working memory is O(min(m,n)).
+
+`Subsequence` uses Hirschberg's divide-and-conquer reconstruction. It computes
+forward and reverse length rows, chooses a partition, and recursively builds the
+answer without storing an O(mn) table. Three row buffers are reused by all
+recursive calls. Time is O(mn), reconstruction working space is O(n), result
+space is O(L), and recursion depth is O(log m).
+
+When several partitions have the same optimal score, the smallest split in `b`
+wins. Base cases select the earliest match. These rules return a deterministic
+valid LCS; they do not define a general lexicographic ordering among all LCSs.
+
+The functions have no shared mutable state and are safe for concurrent calls on
+independent inputs. No `_ts` twin is needed.
+
+Hunt-Szymanski is deferred as a sparse-match optimization. The current API
+supports arbitrary equality callbacks and dense inputs without requiring
+ordered keys; the roadmap's ordered-set work in Phase 8 can support a later
+specialized implementation.
+
+== Benchmarks
+
+`go test -run '^$' -bench . -benchmem ./lcs_subsequence` on darwin/arm64,
+Apple M4 Max, using deterministic random inputs with a 32-value alphabet:
+
+[cols="1,1,1,1,1",options="header"]
+|===
+| Operation | Input sizes | ns/op | B/op | allocs/op
+| Length | 100 x 100 | 20,172 | 1,792 | 2
+| Subsequence | 100 x 100 | 43,145 | 3,192 | 7
+| Length | 1,000 x 1,000 | 2,596,367 | 16,384 | 2
+| Subsequence | 1,000 x 1,000 | 5,051,932 | 32,760 | 11
+| Length | 4,000 x 4,000 | 41,386,978 | 65,536 | 2
+| Subsequence | 4,000 x 4,000 | 80,625,229 | 123,512 | 13
+|===
+
+== Verification
+
+The test suite covers empty, disjoint, identical, repeated, tied, Unicode-rune,
+and generic non-comparable values. Exhaustive binary sequences through length
+five and 600 randomized cases compare both APIs with a full-table oracle.
+Reconstruction is checked for both optimal length and subsequence validity.
+Additional tests cover input preservation, deterministic ties, nil equality
+panics, a 600-by-500 reconstruction, and concurrent independent calls.

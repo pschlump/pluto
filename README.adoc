@@ -164,6 +164,7 @@ with an identical public API.
 | link:search/[search]                       | Multi-field lexical/vector/hybrid search, parsed queries, live writers, refreshable snapshots, and WAL/snapshot durability, application/vector/geographic search, and hardening tools (M0–M4 + M5 core).
 | link:rank_fusion/[rank_fusion]             | Generic weighted reciprocal rank fusion with best-rank duplicate handling and stable ties.
 | link:edit_distance/[edit_distance]         | Explicit rune/byte Levenshtein distance (two-row DP, O(min(m,n)) memory).
+| link:lcs_subsequence/[lcs_subsequence]     | Generic longest common subsequence length and Hirschberg linear-space reconstruction (Aho §5.6).
 | link:bk_tree/[bk_tree]                     | Generic BK metric tree for typo-tolerant radius queries (snapshot results, brute-force differential tests).
 | link:huffman/[huffman]                     | Huffman compression/expansion over byte slices: frequency-built trie serialized in the header, prefix-free codewords, on pluto/heap (Sedgwick §5.5; pure functions, concurrent-use safe).
 | link:deflate/[deflate]                     | DEFLATE compression/expansion over byte slices (RFC 1951: LZ77 hash-chain + lazy matching, canonical Huffman, all three block types; the codec of gzip/zlib/zip and `.tar.gz`; interop-tested against stdlib flate both directions).
@@ -1698,6 +1699,26 @@ duplicate-heavy, sorted, reverse-sorted, and organ-pipe inputs.
   a linear-time fallback.
 * Bad: mutates the input; plain quickselect retains an O(n²) worst case, and
   BFPRT's guarantee carries larger constants.
+
+== Longest Common Subsequence — `lcs_subsequence/`
+
+Aho §5.6 sequence comparison as generic `Length` / `LengthFunc` and
+`Subsequence` / `SubsequenceFunc` operations. A subsequence may skip elements,
+unlike the contiguous common substring returned by `suffix_array.LCS`. Length
+uses two dynamic-programming rows and O(min(m,n)) memory; reconstruction uses
+Hirschberg's divide-and-conquer algorithm with three reusable row buffers,
+O(mn) time, and O(n) working space. Results contain values from the first
+input, preserve its satellite data, and use deterministic smallest-split and
+earliest-match tie rules. Inputs are not modified. Equality callbacks must be
+symmetric and non-nil, including for empty inputs. Stateless functions are safe
+for concurrent use on independent inputs; no `_ts` twin.
+
+* Good: returns both optimal length and a reconstructed sequence without an
+  O(mn) reconstruction table; supports arbitrary generic values and Unicode
+  runes.
+* Bad: quadratic time remains unsuitable for very large sequences; the sparse
+  Hunt-Szymanski optimization is deferred until ordered-set support is
+  available.
 
 == Shellsort — `shell_sort/`
 
