@@ -94,6 +94,7 @@ with an identical public API.
 | link:heap_sort/[heap_sort]                 | Generic heap sort on pluto/heap (ascending Sort, descending SortDown).
 | link:heap_sort_ts/[heap_sort_ts]           | Thread-safe heap sort on pluto/heap_ts (atomic drain, Lock+Nl* compound ops).
 | link:quick_sort/[quick_sort]               | In-place 3-way quicksort on slices (median-of-3, insertion cutoff; Sedgwick §2.3).
+| link:selection/[selection]                 | Generic kth-element selection (quickselect, worst-case-linear BFPRT, and introselect).
 | link:shell_sort/[shell_sort]               | In-place shellsort on slices (3x+1 gap sequence 1,4,13,40,…; Sedgwick §2.1).
 | link:merge_sort/[merge_sort]               | Stable mergesort on slices (top-down with insertion cutoff, bottom-up, Inversions count; Sedgwick §2.2).
 | link:multiway_merge/[multiway_merge]       | Stable k-way merge of sorted slices on pluto/index_pq (O(n log k); Sedgwick §2.4 Multiway).
@@ -1679,6 +1680,24 @@ safe for concurrent use on disjoint slices; no `_ts` twin.
 * Good: O(n log₂ n) average with small constants; excels on
 duplicate-heavy keys where two-way quicksort goes quadratic.
 * Bad: not stable; O(n²) worst case remains possible in principle.
+
+== Order-statistic selection — `selection/`
+
+Generic in-place kth-element selection with zero-based indexes:
+`selection.Select` / `SelectFunc` provide median-of-three quickselect,
+`SelectBFPRT` / `SelectBFPRTFunc` provide worst-case-O(n) median-of-medians
+selection, and `SelectIntro` / `SelectIntroFunc` switch from cheap pivots to
+BFPRT after a partition budget. All variants return the selected value, leave
+it at `data[k]`, preserve the input multiset, and return `ErrIndex` without
+mutation for an invalid k. Equal elements are not stable. Functions are
+stateless and safe on disjoint slices; no `_ts` twin is needed. Package
+benchmarks compare all three strategies with full sorting on small, large,
+duplicate-heavy, sorted, reverse-sorted, and organ-pipe inputs.
+
+* Good: avoids a full sort; introselect combines fast common-case pivots with
+  a linear-time fallback.
+* Bad: mutates the input; plain quickselect retains an O(n²) worst case, and
+  BFPRT's guarantee carries larger constants.
 
 == Shellsort — `shell_sort/`
 

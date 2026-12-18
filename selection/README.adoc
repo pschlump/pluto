@@ -1,0 +1,113 @@
+= selection
+
+Generic in-place order-statistic selection on slices. The package finds the
+zero-based kth element without fully sorting the input, using quickselect,
+worst-case-linear BFPRT (median of medians), or introselect. Naturally ordered
+values use `cmp.Ordered`; arbitrary values use a typed comparison function.
+
+== Operations
+
+[options="header"]
+|===
+| Ordered values | Custom comparison | Strategy
+
+| `Select(data, k)` | `SelectFunc(data, k, cmpFn)` | Quickselect with median-of-three pivots
+| `SelectBFPRT(data, k)` | `SelectBFPRTFunc(data, k, cmpFn)` | Median-of-five BFPRT from the first partition
+| `SelectIntro(data, k)` | `SelectIntroFunc(data, k, cmpFn)` | Quickselect with a partition budget, then BFPRT
+|===
+
+The comparison function returns a negative value for `a < b`, zero for equality,
+and a positive value for `a > b`. Reversing it selects in descending order.
+
+All operations rearrange `data` in place and return the selected value. On
+success, `data[k]` is that value, no element before `k` compares greater than
+it, and no element after `k` compares less than it. The whole slice remains a
+permutation of the input, but equal elements need not retain their original
+order. An invalid `k` returns the zero value and `ErrIndex` without modifying
+the slice. A nil comparison function panics as a programmer error.
+
+[options="header"]
+|===
+| Strategy | Expected time | Worst-case time | Auxiliary space
+
+| Quickselect | O(n) | O(n²) | O(1)
+| BFPRT | O(n) | O(n) | O(log n) stack
+| Introselect | O(n) | O(n) | O(log n) stack
+|===
+
+Quickselect uses three-way partitioning and insertion-sorts ranges of at most
+16 elements. Three-way partitioning handles all-equal input in one partition,
+but adversarial distinct inputs can still force quadratic behavior. BFPRT
+recursively finds the median of medians of five-element groups before each
+partition, guaranteeing linear total work. Introselect uses median-of-three
+pivots below 128 elements and Tukey ninther pivots above that threshold; after
+at most eight cheap-pivot partitions it switches to BFPRT. The constant budget
+keeps the quickselect phase O(n) even when every partition removes only one
+element.
+
+Use `SelectIntro` as the robust general-purpose default. `Select` has small
+constants when adversarial input is not a concern. `SelectBFPRT` provides the
+worst-case guarantee from the first partition, at a higher constant cost.
+Full sorting can be faster for small inputs or inputs already easy to sort.
+
+== Usage
+
+[source,go]
+----
+data := []int{42, 7, 13, 7, 1}
+median, err := selection.SelectIntro(data, len(data)/2)
+if err != nil {
+    // k was outside 0..len(data)-1.
+}
+fmt.Println(median) // 7
+
+items := []Item{{"anchor", 7}, {"oar", 2}, {"plank", 5}}
+second, err := selection.SelectFunc(items, 1, func(a, b Item) int {
+    return cmp.Compare(a.Weight, b.Weight)
+})
+----
+
+== Benchmarks
+
+Measured on 2026-12-18 with Go on darwin/arm64, Apple M4 Max, using:
+
+[source,shell]
+----
+go test -run '^$' -bench BenchmarkSelection -benchmem -benchtime=200ms ./selection
+----
+
+Each operation selects the median from a fresh copy of the input. Copying is
+included in every timing; all variants performed zero heap allocations.
+
+[options="header"]
+|===
+| Input | Quickselect | BFPRT | Introselect | Full sort
+
+| n=128, random | 645 ns | 1,990 ns | 651 ns | 694 ns
+| n=100,000, random | 0.999 ms | 2.263 ms | 0.954 ms | 4.864 ms
+| n=100,000, duplicates | 0.500 ms | 0.694 ms | 0.399 ms | 0.211 ms
+| n=100,000, all equal | 0.211 ms | 0.459 ms | 0.202 ms | 0.050 ms
+| n=100,000, sorted | 0.281 ms | 5.407 ms | 0.334 ms | 0.048 ms
+| n=100,000, reverse | 0.176 ms | 1.598 ms | 0.157 ms | 0.065 ms
+| n=100,000, organ-pipe | 264.723 ms | 1.315 ms | 0.488 ms | 1.021 ms
+|===
+
+The organ-pipe row demonstrates why the introselect fallback matters: the
+median-of-three quickselect path degrades badly on this shape, while the
+budgeted strategy retains the linear-time fallback. Benchmark results are measurements of this
+revision and environment, not guaranteed timings for other inputs or machines.
+
+== Thread safety
+
+All functions are stateless and safe for concurrent use on disjoint slices.
+They mutate their arguments, so callers must synchronize concurrent access to
+the same slice. No `_ts` twin is needed.
+
+== Tests
+
+The test suite checks every k on small arrays, exhaustive permutations through
+seven elements, randomized comparisons with a sorted oracle, duplicates,
+all-equal values, custom comparators and satellite data, descending order,
+NaNs, invalid indices, nil comparators, forced introselect fallback, and large
+sorted, reverse-sorted, sawtooth, and organ-pipe inputs. Concurrent calls on
+disjoint slices are covered by the race-enabled tests.

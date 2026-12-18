@@ -114,6 +114,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 **Target:** a new `selection` package; optionally reuse it later inside `stats` without changing the existing Type 7 quantile semantics.
 
+**Status:** complete (2026-12-18).
+
+**Implementation decisions:** Ordered and comparator-based APIs are `Select`/`SelectFunc`, `SelectBFPRT`/`SelectBFPRTFunc`, and `SelectIntro`/`SelectIntroFunc`. All use zero-based k, mutate in place, and return `ErrIndex` without mutation for invalid k. Introselect uses eight cheap-pivot partitions before BFPRT; a logarithmic partition budget could already perform O(n log n) work before fallback, so the constant budget is necessary for the advertised worst-case O(n) bound. Benchmarks are in `selection/bench_test.go` and recorded in `selection/README.adoc`.
+
 **Why early:** Selecting the kth value without fully sorting is a standard building block for medians, percentiles, and partition-based analysis. C++ exposes this operation as [`std::nth_element`](https://en.cppreference.com/w/cpp/algorithm/nth_element.html), typically using introselect with average O(n) behavior. The book also gives the median-of-medians algorithm, which supplies worst-case O(n) selection ([Blum et al.](https://doi.org/10.1145/321850.321861)).
 
 **Work:**
@@ -125,6 +129,8 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Benchmark selection against full sorting for small, large, duplicate-heavy, sorted, reverse-sorted, and adversarial inputs.
 
 **Verification:** Every k on small arrays, duplicates, all-equal inputs, invalid indices, comparator variants, and randomized comparison with a sorted oracle. Include BFPRT cases designed to defeat naive pivots.
+
+**Completion record:** All three strategies, examples, package documentation, exhaustive and randomized tests, adversarial tests, and comparison benchmarks are implemented. `go test -race ./selection`, the selection benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. The existing `stats` quantile implementation remains independent, preserving its tested Type 7 behavior.
 
 ### 3. Longest common subsequence
 
