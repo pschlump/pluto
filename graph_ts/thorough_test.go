@@ -301,6 +301,10 @@ func TestGraphConcurrent(t *testing.T) {
 				tc := NewTwoColor(g)
 				_ = tc.IsBipartite()
 				_, _ = tc.Color(r)
+				bc := NewBiconnected(g)
+				_ = bc.ArticulationPoints()
+				_ = bc.Bridges()
+				_ = bc.BiconnectedComponents()
 				for range g.Adj(r) {
 				}
 				_, _ = g.Degree(r)

@@ -1,0 +1,325 @@
+# Aho, Hopcroft, and Ullman: missing algorithms and data structures
+
+Date: 2026-12-18  
+Source: `note/Data-Structures-and-Algorithms-Book-By-Alfred-Aho.pdf`  
+Book: Alfred V. Aho, John E. Hopcroft, and Jeffrey D. Ullman, *Data Structures and Algorithms*
+
+## Goal and method
+
+Identify useful public capabilities described by the book that Pluto does not currently provide, then schedule them by practical value rather than by chapter order.
+
+The audit compared the book's contents with the repository's package directories and public APIs. Related code counted as coverage when it exposed the same capability; a different algorithm with a similar name did not. For example, `suffix_array.LCS` finds a longest common **substring**, while the book's longest common **subsequence** remains a gap.
+
+Priority considers breadth of use, how much new capability the item adds, fit with a generic zero-dependency Go library, implementation and verification cost, and reuse by other packages. The order within each tier is the recommended implementation order. Effort estimates are S = 1–3 days, M = 4–8 days, L = 2–4 weeks.
+
+## Recommended order
+
+| #  | Capability                                     | Book section | Tier | Effort | Main practical use                               |
+|---:|------------------------------------------------|--------------|------|--------|--------------------------------------------------|
+| 1  | Articulation points and biconnected components | 7.4          | P0   | M      | Connectivity and single-point-failure analysis   |
+| 2  | Quickselect and worst-case-linear selection    | 8.7          | P0   | M      | Medians, percentiles, top-k partitioning         |
+| 3  | Longest common subsequence                     | 5.6, 10.2    | P0   | M      | Diff tools and sequence comparison               |
+| 4  | Bounded-memory external merge sort             | 11.2         | P0   | L      | Sorting data larger than RAM                     |
+| 5  | Stable bin/counting sort                       | 8.5          | P1   | S      | Fast sorting of bounded integer keys             |
+| 6  | General ordered trees                          | 3.1–3.3      | P1   | M      | ASTs, document trees, hierarchies                |
+| 7  | Greedy graph coloring                          | 1.1, 10.5    | P1   | M      | Scheduling and resource allocation               |
+| 8  | Ordered-set split and join                     | 5.6          | P1   | L      | Range partitioning and persistent data pipelines |
+| 9  | Minimax with alpha-beta pruning                | 10.5         | P2   | M      | Two-player game search                           |
+| 10 | TSP construction and local search              | 10.4–10.6    | P2   | L      | Routing and tour optimization                    |
+| 11 | Optimal static binary search trees             | 10.2         | P2   | M      | Skewed, known-frequency lookup workloads         |
+| 12 | Minimum-cost convex-polygon triangulation      | 10.2         | P2   | M      | Geometry and mesh preprocessing                  |
+| 13 | Round-robin tournament schedules               | 10.1         | P3   | S      | Sports and fixture scheduling                    |
+| 14 | Explicit buddy/free-list allocation            | 12.2         | P3   | M      | Arenas, binary stores, predictable buffer pools  |
+
+P0 fills broadly useful gaps in existing families. P1 adds useful new abstractions or operations. P2 is valuable but more domain-specific. P3 contains small educational or specialized systems items.
+
+## Delivery model
+
+Implement the 14 items sequentially, one phase at a time. A phase includes the public API, implementation, package documentation, examples, focused tests, and regression verification. Do not start the next phase until the current phase's exit gate passes and any design decisions discovered during implementation are recorded here.
+
+| Phase | Deliverable | Primary package(s) | Exit gate |
+|---:|---|---|---|
+| 1 | Articulation points, bridges, and biconnected components | `graph`, `graph_ts` | Deterministic multigraph results, naive-oracle tests, concurrent snapshot test, and race-enabled package tests pass |
+| 2 | Quickselect, BFPRT, and introselect | `selection` | Every-k and adversarial tests pass; selection benchmarks are recorded |
+| 3 | Generic LCS length and linear-space reconstruction | `sequence` or `lcs_subsequence` | DP oracle tests pass; sparse Hunt–Szymanski integration is either complete or explicitly deferred |
+| 4 | Bounded-memory external merge sort | `external_sort` | Multi-level merges, failure cleanup, stability, and measured bounded-memory tests pass |
+| 5 | Stable bounded-key counting sort | `bin_sort` or `counting_sort` | Stability, invalid-range, and randomized oracle tests pass |
+| 6 | General ordered trees and traversals | `ordered_tree` | Navigation/mutation invariants and traversal-order tests pass |
+| 7 | Greedy largest-first and DSATUR coloring | `graph_coloring` | Result validation and small-graph reference tests pass |
+| 8 | Logarithmic ordered-set split and join | `b_tree` | Boundary cases and randomized full-invariant tests pass |
+| 9 | Minimax/negamax with alpha-beta pruning | `game_search` | Pruning equivalence and complete small-game tests pass |
+| 10 | TSP construction, 2-opt, and small exact search | `tsp` | Tour validity, monotonic improvement, and exact small-instance tests pass |
+| 11 | Optimal static binary search trees | `optimal_bst` | Expected-cost and exhaustive-reconstruction tests pass |
+| 12 | Minimum-cost convex-polygon triangulation | `geometry` | Non-crossing reconstruction and exhaustive small-polygon tests pass |
+| 13 | Round-robin schedules with byes | `round_robin` | Pair-count and one-match-per-round invariant tests pass |
+| 14 | Offset-based buddy allocator | `arena` or `buddy_allocator` | Fragmentation, invalid-free, and randomized model tests pass |
+
+Each phase starts with focused package tests and finishes with `git diff --check`, `make build test vet`, and relevant benchmarks. Phases touching thread-safe packages also run `make race`. A later optimization listed inside a phase may be deferred only when the baseline capability is useful on its own, the deferral is documented, and the public API will not need a breaking change.
+
+## P0: broadly useful missing capabilities
+
+### 1. Articulation points and biconnected components
+
+**Target:** `graph/graph.go`, then the corresponding `graph_ts` API.
+
+**Why first:** These complete a basic graph-analysis operation alongside the existing connected components, cycle detection, topological sort, and strongly connected components. Articulation points identify vertices whose removal disconnects part of an undirected graph; biconnected components identify the maximal subgraphs without such a cut vertex. They apply to networks, dependency graphs, and single-point-failure analysis. [NetworkX exposes both operations](https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.components.articulation_points.html), and the underlying linear-time approach is the Hopcroft–Tarjan DFS method described by the book ([paper](https://doi.org/10.1145/362248.362272)).
+
+**Status:** complete (2026-12-18).
+
+**Public design:**
+
+```go
+type Edge struct {
+    V, W int // canonical undirected endpoints: V <= W
+}
+
+type Biconnected struct { /* immutable snapshot results */ }
+
+func NewBiconnected(g *Graph) *Biconnected
+func (b *Biconnected) ArticulationPoints() []int
+func (b *Biconnected) Bridges() []Edge
+func (b *Biconnected) BiconnectedComponents() [][]Edge
+```
+
+The `graph_ts` package exposes the identical API. Constructors accept nil and zero-value graphs as empty graphs. Nil result receivers return nil slices. Accessors return fresh slices, including a deep copy of the component slices, so result objects remain immutable.
+
+**Result semantics:**
+
+- An articulation point is a vertex whose removal increases the number of connected components. DFS roots use the child-count rule; non-roots use the low-link rule.
+- A bridge is a non-loop edge whose removal increases the number of connected components. Parallel edges are distinct: neither edge in a parallel pair is a bridge.
+- Biconnected components are edge sets. Every edge between two distinct vertices occurs in exactly one component, and every bridge forms a one-edge component. Self-loops are excluded because they cannot affect vertex connectivity; isolated vertices have no edge-set representation.
+- Articulation points are sorted by vertex. Edges are canonicalized as `V <= W` and sorted lexicographically. Components are sorted by their edge lists, making results independent of insertion and DFS adjacency order.
+
+**Implementation design:**
+
+- Add `graph/biconnected.go` and `graph_ts/biconnected.go`; existing verified graph sources remain untouched.
+- Assign each physical edge an identity while converting adjacency entries to `(neighbor, edgeID)` arcs. Skip only the actual parent edge during DFS, not every edge leading to the parent, so parallel edges are handled correctly.
+- Run one iterative DFS with discovery numbers, low links, parent edge IDs, and an edge stack. On completion of tree edge `p-v`, pop a component when `low[v] >= disc[p]`, report a bridge when `low[v] > disc[p]`, and apply the appropriate root/non-root articulation rule.
+- The `graph_ts` constructor calls `snapshotAdj()` while holding the read lock, releases the lock, and runs the same lock-free traversal on the snapshot.
+- Traversal uses O(V+E) auxiliary space and expected O(V+E) time for edge-identity construction and DFS. Canonical result sorting adds O(R log R), where R is the returned result size.
+
+**Files and documentation:** Add focused `biconnected_test.go` files and executable examples; update both graph READMEs, the thread-safe snapshot/concurrency lists, and the thread-safe concurrent-reader regression.
+
+**Verification and exit gate:**
+
+1. Test known trees, cycles, complete graphs, disconnected graphs, DFS roots, isolated vertices, self-loops, and parallel edges.
+2. Compare small deterministic pseudo-random multigraphs with a naive vertex/edge-removal oracle for articulation points and bridges; validate that components partition all non-loop edges and have the expected vertex-connectivity properties.
+3. Test deep chains to exercise the iterative traversal, accessor copy isolation, nil behavior, deterministic ordering, and insertion-order independence.
+4. Exercise `NewBiconnected` concurrently with `graph_ts.AddEdge` writers under the race detector.
+5. Pass `go test -race ./graph ./graph_ts`, executable examples, `git diff --check`, and the repository-wide `make build test vet` gate.
+
+**Completion record:** The API and semantics above are implemented in both graph packages. Hand-computed, randomized-oracle, insertion-order, deep-chain, nil, copy-isolation, and concurrent snapshot tests pass. `go test -race ./graph ./graph_ts`, `make build test vet`, and the full `make race` suite all passed on 2026-12-18.
+
+### 2. Quickselect and worst-case-linear selection
+
+**Target:** a new `selection` package; optionally reuse it later inside `stats` without changing the existing Type 7 quantile semantics.
+
+**Why early:** Selecting the kth value without fully sorting is a standard building block for medians, percentiles, and partition-based analysis. C++ exposes this operation as [`std::nth_element`](https://en.cppreference.com/w/cpp/algorithm/nth_element.html), typically using introselect with average O(n) behavior. The book also gives the median-of-medians algorithm, which supplies worst-case O(n) selection ([Blum et al.](https://doi.org/10.1145/321850.321861)).
+
+**Work:**
+
+- Provide generic `Select` and `SelectFunc` operations with documented zero-based k, mutation, ordering, and invalid-k behavior.
+- Implement quickselect first, reusing the partitioning conventions already established in `quick_sort`.
+- Add median-of-medians/BFPRT as the guaranteed O(n) option, with small-array insertion-sort cutoffs.
+- Consider an introselect entry point that begins with quickselect and switches strategy after a recursion/partition budget.
+- Benchmark selection against full sorting for small, large, duplicate-heavy, sorted, reverse-sorted, and adversarial inputs.
+
+**Verification:** Every k on small arrays, duplicates, all-equal inputs, invalid indices, comparator variants, and randomized comparison with a sorted oracle. Include BFPRT cases designed to defeat naive pivots.
+
+### 3. Longest common subsequence
+
+**Target:** a new `sequence` or `lcs_subsequence` package. Keep the contiguous `suffix_array.LCS` API separate.
+
+**Why early:** LCS supports diff-like comparisons, sequence alignment, and reconciliation of ordered data. The book presents both dynamic programming and a sparse, set-based formulation. Modern implementations commonly pair the O(mn) DP with Hirschberg's linear-space reconstruction or use Hunt–Szymanski when matching positions are sparse ([Hunt–Szymanski](https://doi.org/10.1145/359581.359603); [Hirschberg](https://doi.org/10.1145/360796.360861)).
+
+**Work:**
+
+- Expose generic length-only and reconstructing operations for `[]T`, with equality callbacks where `comparable` is insufficient.
+- Implement the O(mn)-time dynamic program, with O(min(m,n)) space for length-only queries.
+- Add linear-space reconstruction using Hirschberg's divide-and-conquer method; define which valid LCS is returned when ties exist.
+- Add Hunt–Szymanski as a second-stage optimization for sparse match sets. Its ordered-set operations can reuse item 8 when available.
+- Document the distinction between subsequences and contiguous substrings prominently.
+
+**Verification:** Empty and disjoint inputs, repeated symbols, ties, Unicode strings converted to runes, generic non-string values, and randomized length/reconstruction checks against a full DP table.
+
+### 4. Bounded-memory external merge sort
+
+**Target:** a new `external_sort` package built on `os`, `bufio`, temporary files, and the existing `multiway_merge` concept.
+
+**Why early:** This is the major missing storage algorithm in the book. It remains production infrastructure: SQLite's sorter explicitly performs an external merge sort when records exceed a memory threshold ([`vdbesort.c`](https://www.sqlite.org/src/doc/tip/src/vdbesort.c)).
+
+**Work:**
+
+- Define a record iterator plus encoder/decoder interface so callers control on-disk representation. Include temporary-directory, memory/record limit, merge fan-in, and cleanup options.
+- Read bounded chunks, sort each run in memory, write runs to temporary files, then merge them with a min-heap while bounding open-file count and memory.
+- Preserve stability with a run-sequence tiebreaker and propagate read, write, comparator, and cleanup errors.
+- Ensure bounded memory for arbitrary input sizes and cleanup on success, error, and cancellation.
+- Start with ordinary k-way file merging. Add replacement selection and historical polyphase merging only after benchmarks justify them; PostgreSQL's discussion notes that cheap temporary files make polyphase tape-oriented optimization much less attractive ([discussion](https://www.postgresql.org/message-id/420a0ec7-602c-d406-1e75-1ef7ddc58d83%40iki.fi)).
+
+**Verification:** Inputs below and far above the run limit, multiple merge levels, low fan-in, duplicate stability, malformed records, injected I/O failures, temp-file cleanup, and tests large enough to demonstrate that peak memory does not grow with total input size.
+
+## P1: useful structures and extensions
+
+### 5. Stable bin/counting sort
+
+**Target:** a new `bin_sort` or `counting_sort` package.
+
+**Why now:** Bounded integer keys permit O(n+k) sorting, where k is the key-range size. This is broadly useful for buckets, small integer codes, ages, bytes, and preprocessing for other algorithms. `string_sort` already implements byte-radix counting internally for strings, but Pluto has no generic stable key/value bin sort.
+
+**Work:**
+
+- Provide generic stable sorting with a caller-supplied integer key function and explicit key range.
+- Offer either an allocating result or a clearly documented scratch-buffer API; stability requires preserving original order within each key.
+- Return an error for invalid ranges and guard against an impractically large k rather than silently exhausting memory.
+- Reuse the implementation for byte, rune, enumeration, and bounded integer examples.
+
+**Verification:** Negative keys, empty ranges, all keys equal, unstable-input traps, invalid or huge ranges, and randomized comparison with `sort.SliceStable`.
+
+### 6. General ordered trees
+
+**Target:** a new `ordered_tree` package, separate from the search-oriented `binary_tree`.
+
+**Why now:** The book's tree ADT supports arbitrary ordered children and operations such as parent, leftmost child, and right sibling. Pluto's `binary_tree` is specifically a binary search tree. A general ordered tree is the natural representation for ASTs, file/document hierarchies, organization charts, and UI trees; the [DOM node model](https://dom.spec.whatwg.org/#interface-node) is a prominent example.
+
+**Work:**
+
+- Use a generic value type and stable node handles or a carefully documented node-pointer API.
+- Support root/parent/label queries, leftmost-child and right-sibling navigation, child insertion/removal, and explicit empty-tree semantics.
+- Add preorder, postorder, and level-order iterators. Go 1.23+ iterator conventions fit the module's existing `iter.Seq` usage.
+- Define whether detaching a node detaches its whole subtree, and prevent cycles or multiple parents.
+- Keep search-tree ordering and balancing out of this abstraction.
+
+**Verification:** Navigation invariants, root and leaf edge cases, deep and wide trees, subtree moves, invalid parent operations, and traversal order against a simple reference representation.
+
+### 7. Greedy graph coloring
+
+**Target:** a `graph_coloring` package operating on `graph.Graph`, with a thread-safe counterpart only after the base API is proven.
+
+**Why now:** Coloring models scheduling, timetabling, frequency assignment, and register allocation. The book's introductory traffic-conflict example is a direct use case. Surveys document these application areas ([survey](https://arxiv.org/html/1903.07056v1)), and Chaitin's work established coloring as a register-allocation technique ([paper](https://doi.org/10.1016/0096-0551(81)90048-5)).
+
+**Work:**
+
+- Return a color per vertex, the number of colors, and an operation to validate an assignment.
+- Implement deterministic greedy coloring with largest-degree-first ordering and the book's simple greedy strategy.
+- Add DSATUR as a stronger heuristic after the basic API; it chooses the uncolored vertex adjacent to the most distinct colors.
+- Make heuristic versus exact results explicit. Existing bipartite `TwoColor` already handles exact two-colorability.
+- Consider exact backtracking only for small graphs and as a separate operation with strict input expectations.
+
+**Verification:** Empty graphs, isolated vertices, paths, cycles, cliques, bipartite graphs, disconnected inputs, self-loop policy, and a validity check on every result. Compare small exact cases with brute force if exact coloring is added.
+
+### 8. Ordered-set split and join
+
+**Target:** extend `b_tree`, whose order-3 form already supplies the book's 2–3-tree behavior; consider `avl_tree` afterward.
+
+**Why now:** Split and join enable efficient range partitioning and recombination without rebuilding a set. They also supply the ordered-set operations used by the book's sparse LCS formulation. This is a new operation, whereas a literal standalone 2–3 tree would duplicate existing B-tree functionality.
+
+**Work:**
+
+- Define exact boundary semantics for split, including whether the pivot is retained, returned separately, or discarded.
+- Define join preconditions: disjoint ordered key ranges, compatible comparator, and any median/pivot requirement.
+- Rebalance using node height and occupancy invariants, targeting O(log n) structural work rather than remove/reinsert loops.
+- Preserve all existing search, range, and JSON behavior after each operation.
+- Expose a concatenating join for ordered sets and a separate three-way split if that simplifies LCS and range workloads.
+
+**Verification:** Empty and singleton trees, every possible split key, joins at unequal heights, duplicate and missing pivots, randomized model-based sequences, and full B-tree invariant checks after every mutation.
+
+## P2: valuable domain-specific algorithms
+
+### 9. Minimax with alpha-beta pruning
+
+**Target:** a new `game_search` package.
+
+**Usefulness:** This is the standard decision procedure for deterministic two-player zero-sum games and a useful example of adversarial backtracking. Alpha-beta pruning preserves the minimax result while avoiding branches that cannot affect the decision ([Knuth–Moore analysis](https://doi.org/10.1016/0004-3702(75)90003-3); [historical survey](https://arxiv.org/html/1902.04522v5)).
+
+**Work:** Define a small game-state interface for legal moves, applying/undoing moves, terminal tests, and evaluation. Add negamax-style minimax, alpha-beta, depth limits, move-ordering hooks, and cancellation. Leave transposition tables and iterative deepening for a second stage.
+
+**Verification:** Small hand-computed game trees, pruning-equivalence tests against plain minimax, move-ordering invariance, depth cutoffs, and complete games such as tic-tac-toe.
+
+### 10. TSP construction and local search
+
+**Target:** a new `tsp` package, with `geometry.Point` adapters where appropriate.
+
+**Usefulness:** The traveling salesman problem is a canonical routing model. The book covers construction, local improvement, and branch-and-bound. In practice, tour improvement is especially useful: 2-opt removes crossings and shortens tours, while Lin–Kernighan generalizes the exchange idea ([Lin–Kernighan](https://doi.org/10.1287/opre.21.2.498); [LKH implementation research](https://doi.org/10.1016/S0377-2217(99)00284-2)).
+
+**Work:** Start with symmetric distances, nearest-neighbor insertion, repeatable 2-opt, and a best-tour result. Add don't-look bits or neighbor lists only after profiling. Add branch-and-bound for small exact instances as a separate operation; treat full Lin–Kernighan as a later project.
+
+**Verification:** Empty/single/two-node inputs, known square and line tours, symmetric-distance validation, monotonic improvement, deterministic tie handling, and exact small-instance comparison for branch-and-bound. Heuristic tests must check validity and improvement, not an unsupported optimum guarantee.
+
+### 11. Optimal static binary search trees
+
+**Target:** a new `optimal_bst` package with an adapter that can materialize a `binary_tree` shape.
+
+**Usefulness:** When keys and access frequencies are known and the tree is static, dynamic programming minimizes expected search cost. It is useful for immutable dictionaries, compressed representations, and teaching optimal substructure, but less general than self-adjusting or balanced trees.
+
+**Work:** Accept ordered keys plus successful and optionally unsuccessful search weights. Return expected cost, root choices, and reconstruct the tree. Begin with O(n³) time and O(n²) space; add the Knuth monotonicity optimization to reach O(n²) only with tests proving its preconditions.
+
+**Verification:** Empty and singleton inputs, equal and highly skewed weights, unsuccessful-search probabilities, reconstruction validity, and randomized comparison with exhaustive tree enumeration for small n.
+
+### 12. Minimum-cost convex-polygon triangulation
+
+**Target:** a `geometry` operation or a focused `polygon_triangulation` package.
+
+**Usefulness:** Triangulation is a basic geometry preprocessing step, and the weighted version demonstrates interval dynamic programming. A generic cost callback also supports minimum perimeter, maximum-edge, or application-specific triangle costs.
+
+**Work:** Accept vertices in convex cyclic order and a triangle-cost function. Compute the optimum in O(n³) time and O(n²) space, then reconstruct non-crossing diagonals. Document orientation and index conventions.
+
+**Verification:** Triangles and quads, collinear consecutive vertices, clockwise/counterclockwise input, deterministic ties, reconstruction without crossings, and exhaustive comparison for small polygons.
+
+## P3: specialized or educational additions
+
+### 13. Round-robin tournament schedules
+
+**Target:** a small `round_robin` package.
+
+**Usefulness:** Produces each-pair-once fixtures with at most one match per participant per round. It is directly useful for leagues and small scheduling tools but has less algorithmic reuse than the items above.
+
+**Work:** Implement the circle method for any participant count, inserting a bye for odd counts rather than limiting input to powers of two. Return rounds of pairs with deterministic ordering and optional generic participant labels.
+
+**Verification:** Counts from zero through moderate sizes, odd byes, every unordered pair exactly once, and no participant twice in one round.
+
+### 14. Explicit buddy/free-list allocation
+
+**Target:** a new `arena` or `buddy_allocator` package managing offsets into caller-owned byte storage.
+
+**Usefulness:** Explicit allocation remains relevant to binary file formats, fixed arenas, simulators, and predictable buffer pools. Buddy allocation is still used for contiguous page allocation in operating-system memory management ([Linux memory-management notes](https://github.com/fspv/linux-memory-book/blob/master/06-buddy-allocator.md)). Its narrower audience and Go's managed runtime place it last.
+
+**Work:** Manage offsets rather than Go pointers; support power-of-two block splitting/coalescing, allocation alignment, free, and full double-free/out-of-range checks. A first-fit/best-fit free list can be a comparison backend. Keep this separate from garbage collection.
+
+**Verification:** Split/coalesce sequences, fragmentation, exhaustion, alignment, invalid frees, randomized model-based allocation, and benchmarks against simple slice-backed pools.
+
+## Coverage audit by chapter
+
+| Chapter                | Already represented in Pluto                                                 | Missing material and disposition                                                          |
+|------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| 1. Design and analysis | Complexity conventions throughout; graph ADTs                                | Traffic-conflict graph coloring: item 7                                                   |
+| 2. Basic ADTs          | Lists, stacks, queues, maps, recursion examples                              | Cursor/shared-cell implementations are representation exercises, not new public packages  |
+| 3. Trees               | Binary search, AVL, red-black, splay, B-trees, traversals                    | General ordered n-ary trees: item 6                                                       |
+| 4. Sets                | Bit vectors, hash tables, dictionaries, priority queues, maps                | Multilists and dual structures are covered by existing container combinations             |
+| 5. Advanced sets       | Tries, union-find, configurable B-trees                                      | Split/join: item 8; LCS: item 3                                                           |
+| 6. Directed graphs     | Adjacency structures, DFS/BFS, Dijkstra, Floyd–Warshall, DAG algorithms, SCC | No material core gap found                                                                |
+| 7. Undirected graphs   | MSTs, traversals, connected components, bipartite matching                   | Articulation points/biconnectivity: item 1                                                |
+| 8. Sorting             | Quick, heap, merge, shell, string/radix helpers                              | Selection: item 2; generic bin sort: item 5; elementary sorts listed below                |
+| 9. Recurrences         | Recurrence-based implementations and benchmarks                              | A general recurrence solver is a computer-algebra project, not a core container algorithm |
+| 10. Design techniques  | Closest pair, Huffman coding, greedy algorithms, dynamic programming         | Items 3 and 9–13; Karatsuba and small teaching examples listed below                      |
+| 11. External storage   | B-trees, disk B+ tree, hashing/indexing, buffered I/O                        | External sorting: item 4                                                                  |
+| 12. Memory management  | Go runtime supplies managed memory                                           | Explicit allocator: item 14; garbage collectors listed below                              |
+
+## Material deliberately left out of the implementation roadmap
+
+These topics are absent as standalone Pluto APIs, but adding them would provide little reusable capability or would conflict with the platform:
+
+- **Bubble sort and standalone selection/insertion sort:** educationally useful, but existing general-purpose sorts are better defaults and insertion sort already appears as an internal small-partition optimization. Add examples only if a teaching package is desired.
+- **A literal 2–3-tree package:** `b_tree.NewBTree` accepts order 3 and provides the same balanced search-tree model. Item 8 adds the actually missing operations.
+- **Karatsuba multiplication:** Go's [`math/big`](https://pkg.go.dev/math/big) already supplies arbitrary-precision integers with optimized multiplication. A small example is reasonable; a new numeric stack is not.
+- **Towers of Hanoi, change making, best-of-series probability, and minimum linear arrangement:** retain as focused examples or exercises unless a concrete library use case appears.
+- **Generic backtracking, dynamic-programming, greedy, or divide-and-conquer frameworks:** their callbacks and state transitions differ too much for one useful abstraction. Implement concrete algorithms such as coloring, LCS, TSP, and optimal BSTs instead.
+- **Polyphase tape merging:** benchmark-driven optional work within item 4, after practical file-based external sorting.
+- **Reference counting, mark-and-sweep, copying collection, and compaction:** these belong to language runtimes and require object-graph/root access that a normal Go data-structure library does not own.
+
+## Cross-cutting implementation and verification
+
+- Follow each package's existing generic, comparator, iterator, error, and documentation conventions; add no external dependencies.
+- Add thread-safe twins only where this repository already has a corresponding family and the base implementation is stable.
+- Include examples, complexity documentation, randomized model tests, edge cases, and meaningful benchmarks for every new package.
+- Run `go test ./...`, the package race tests where twins are added, and `make build test vet` before considering an item complete.
+- Revisit the ranking after P0: measured user demand or a concrete dependent package can justify promoting a P1/P2 item.
