@@ -236,6 +236,8 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 7. Greedy graph coloring
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a `graph_coloring` package operating on `graph.Graph`, with a thread-safe counterpart only after the base API is proven.
 
 **Why now:** Coloring models scheduling, timetabling, frequency assignment, and register allocation. The book's introductory traffic-conflict example is a direct use case. Surveys document these application areas ([survey](https://arxiv.org/html/1903.07056v1)), and Chaitin's work established coloring as a register-allocation technique ([paper](https://doi.org/10.1016/0096-0551(81)90048-5)).
@@ -249,6 +251,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Consider exact backtracking only for small graphs and as a separate operation with strict input expectations.
 
 **Verification:** Empty graphs, isolated vertices, paths, cycles, cliques, bipartite graphs, disconnected inputs, self-loop policy, and a validity check on every result. Compare small exact cases with brute force if exact coloring is added.
+
+**Completion record:** `Greedy`, `LargestDegreeFirst`, and `DSATUR` return immutable assignment snapshots with defensive color-slice copies and per-vertex queries. Self-loops return `ErrSelfLoop`; parallel edges are supported. `Validate` checks assignment length, nonnegative labels, self-loops, and edge conflicts. Tests cover empty and isolated graphs, paths, even and odd cycles, cliques, complete bipartite and disconnected graphs, deterministic output, defensive copies, invalid assignments, and 250 randomized graphs across all three algorithms. `go test -race -count=1 ./graph_coloring`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. API semantics, complexity, heuristic limitations, and benchmarks are recorded in `graph_coloring/README.adoc`.
+
+**Next checkpoint:** Begin Phase 8, ordered-set split and join for `b_tree`, with explicit pivot and ordering preconditions and structural rebalancing.
 
 ### 8. Ordered-set split and join
 

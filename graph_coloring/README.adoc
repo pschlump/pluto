@@ -1,0 +1,66 @@
+= Graph Coloring
+
+The `graph_coloring` package computes proper colorings for the undirected
+`graph.Graph` type. Every algorithm is deterministic and returns an independent
+snapshot. Vertices with no edges can share color zero.
+
+== API
+
+[source,go]
+----
+func Greedy(g *graph.Graph) (*Assignment, error)
+func LargestDegreeFirst(g *graph.Graph) (*Assignment, error)
+func DSATUR(g *graph.Graph) (*Assignment, error)
+func Validate(g *graph.Graph, colors []int) error
+
+func (a *Assignment) Colors() []int
+func (a *Assignment) Color(v int) (int, bool)
+func (a *Assignment) NumColors() int
+func (a *Assignment) Validate(g *graph.Graph) error
+----
+
+`Colors` returns a fresh copy. Produced colors are consecutive, zero-based
+integers; `NumColors` is one greater than the largest color, or zero for an
+empty graph. `Color` reports false for an out-of-range vertex.
+
+== Algorithms
+
+* *Greedy* visits vertices in increasing vertex order.
+* *LargestDegreeFirst* visits vertices by decreasing total degree, then by
+  increasing vertex number.
+* *DSATUR* selects an uncolored vertex with the most distinct neighbor colors.
+  Ties use decreasing total degree and then increasing vertex number.
+
+Each selected vertex receives the smallest color unused by its already-colored
+neighbors. These algorithms are heuristics: they return valid colorings but do
+not promise a minimum number of colors.
+
+Simple greedy coloring takes O(V+E) time after its O(V) initialization.
+Largest-degree-first adds O(V log V) sorting. This DSATUR implementation takes
+O(V^2+E) time and O(V+E) space for adjacency and neighbor-color sets. All
+algorithms first snapshot adjacency, so later graph mutation does not change an
+existing assignment.
+
+== Validation and Errors
+
+A self-loop makes a proper coloring impossible, so every algorithm returns
+`ErrSelfLoop`. Parallel edges are allowed and do not change color availability.
+Nil and zero-value graphs are empty.
+
+`Validate` accepts arbitrary nonnegative integer color labels, including sparse
+labels. It checks the slice length, negative colors, self-loops, and every edge.
+Its sentinel errors are `ErrWrongLength`, `ErrNegativeColor`, `ErrConflict`, and
+`ErrSelfLoop`; use `errors.Is` to classify wrapped errors.
+
+== Benchmarks
+
+Measured on darwin/arm64, Apple M4 Max, Go 1.26.2, with 512 vertices and about
+2,048 randomly generated edges. Values are medians of three 300 ms runs.
+
+[options="header"]
+|===
+| Algorithm | Time | Bytes/operation | Allocations/operation
+| Greedy | 51.852 us | 159,065 | 3,228
+| Largest degree first | 64.085 us | 159,120 | 3,230
+| DSATUR | 412.301 us | 253,849 | 4,249
+|===
