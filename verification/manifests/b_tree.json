@@ -3,10 +3,10 @@
   "package": "b_tree",
   "phase": 17,
   "status": "verified_phase17",
-  "updated": "2026-12-13",
+  "updated": "2026-12-19",
   "source_files": [
-    {"path": "b_tree/b_tree.go", "sha256": "0e43f0faa0125a89ed9a7604a840e95384e87f28fdefc1789ada0b2b79af8931"},
-    {"path": "b_tree/capabilities.go", "sha256": "c41b113a961d49e75ff6c4c5e7b8cbd5784cee37624bf2bbf1dd51ce7203df98"},
+    {"path": "b_tree/b_tree.go", "sha256": "880e3b940439b7aeee4c9361a8131057f696d5e56a009f7ea4bfb86107615184"},
+    {"path": "b_tree/capabilities.go", "sha256": "5608a079813fe8385587ff4af304b817896e366d78eb748dbecc9d9de9e4b64c"},
     {"path": "b_tree/iter.go", "sha256": "85e8fa2b3121e0835eab3ecca5befd3fbd6eef20ee7b3bb0a418e51f58a6ecc3"},
     {"path": "b_tree/json.go", "sha256": "d19275d932aff03a065ceb94666ad490f1ff0d171d1dc0f21e4ef16857917069"}
   ],

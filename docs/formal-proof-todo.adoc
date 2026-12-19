@@ -1,18 +1,20 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–52 complete (`verification/results/phase52-report.md`,
-`verification/manifests/*.json`, `.github/workflows/verification.yml`). The
-verification set contains 195 SHA-256-pinned manifests with zero escape
-hatches. Phase 44 (`vector_search`) and Phase 50 (`hnsw`) were re-verified
-after the Lucene M6 merge, and Phase 52 added the new `analysis` and `search`
-packages. The cumulative `make -C verification all` gate passed for Phases
-0–52, including all proofs, differential drivers, TLA+ models, go2lean
-packages, Gobra proofs, and mutation campaigns. Repository-wide
-`go test -count=1 ./...` also passed. Early go2lean model limitations for
-`multiway_merge`, `min_max_pq`, and `sparse_vector` remain recorded as
-shown-spurious model artefacts in their manifests, never as passes.
+Status: Phases 0–53 complete (`verification/results/phase53-report.md`,
+`verification/manifests/*.json`, `.github/workflows/verification.yml`).
+Phases 54–60 are planned below for the remaining 11 Aho–Hopcroft–Ullman roadmap
+additions; they are not yet proof claims. The verified set contains 198
+SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
+and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
+added the new `analysis` and `search` packages. The cumulative
+`make -C verification all` gate passed for Phases 0–53, including all proofs,
+differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
+campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
+model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
+remain recorded as shown-spurious model artefacts in their manifests, never as
+passes.
 
-Date: 2026-12-14 (revised from 2026-12-10, 2026-12-07, 2026-12-05, 2026-12-04 and 2026-11-22)
+Date: 2026-12-19 (revised from 2026-12-14, 2026-12-10, 2026-12-07, 2026-12-05, 2026-12-04 and 2026-11-22)
 
 [[1-executive-summary]]
 == 1. Executive summary
@@ -539,16 +541,19 @@ fidelity and zero escape hatches by `verification/manifests/manifest++_++test.go
 See `verification/results/phase1-report.md` for timings and tool versions
 (unified Z3 `4.16.0` for both Dafny `4.11.0` and Gobra `v26.09`, plus `go2lean v0.1.3`).
 
-[[75-remaining-phases-phases-251]]
-=== 7.5 Remaining phases (Phases 2–52)
+[[75-phase-plan-phases-260]]
+=== 7.5 Phase plan (Phases 2–60)
 
 The original 168 remaining top-level packages (plus internal helpers
 `internal/murmur3`, `internal/tableview`, `internal/lzmacore`,
 `internal/testgraphs`) are partitioned across Phases 2–42 in six tracks. The
-P0–P2 additions append 17 packages in Phases 43–51 under Track G. Every phase is
-sized to roughly *2× Phase 0 {plus} Phase 1* (typically 1,500–3,500 production
-LOC or 2–7 packages of matching proof difficulty, except single substantial
-codecs, disk stores, and graph/vector indexes that warrant their own phase).
+P0–P2 additions append 17 packages in Phases 43–51 under Track G, followed by
+`analysis` and `search` in Phase 52. The 14 Aho–Hopcroft–Ullman roadmap
+additions are planned as Phases 53–60 under Track H. Every phase is sized to
+roughly *2× Phase 0 {plus} Phase 1* (typically 1,500–3,500 production LOC or
+2–7 packages of matching proof difficulty, except single substantial codecs,
+disk stores, graph/vector indexes, and proof refreshes that warrant their own
+phase).
 
 '''''
 
@@ -1298,6 +1303,164 @@ cursor rejection, committed-only WAL replay, checksum and truncated-frame
 handling, and exact filtered-vector results. Concrete filesystem atomicity,
 CRC32, UTF-8 tokenization, BM25/HNSW execution and Go runtime behavior remain
 in the real-Go trusted base.
+
+'''''
+
+[[track-h--aho-hopcroft-ullman-sequence-tree-graph-optimization--allocation-additions-phases-5360]]
+=== Track H — Aho–Hopcroft–Ullman sequence, tree, graph, optimization & allocation additions (Phases 53–60)
+
+These planned phases cover all 14 additions in
+`docs/todo-aho-upcraft-ulman.md`. They follow the completed proof roadmap so
+existing phase numbers, reports, branches, and tags remain stable. Unchecked
+boxes are plans, not verification claims. Phases 56 and 57 must first re-run
+manifest checks and re-prove the changed `graph`, `graph++_++ts`, and `b++_++tree`
+source; updating a hash without discharging the old and new proof obligations
+is not a refresh. Every new or changed package requires the common phase gate,
+a source-pinned manifest, a README _Formal Verification_ section, real-Go
+differential tests, regressions, and mutation evidence.
+
+* [x] *Phase 53 (`verify/phase-53-sequence-algorithms`)* — 3 packages:
+`selection`, `counting++_++sort`, `lcs++_++subsequence`.
+** _Routes:_ Dafny sequence/multiset models plus `go2lean` on concrete `int`
+and byte instantiations; reuse the sorting and comparator specifications from
+Phases 1 and 4. Prove BFPRT's median-of-medians recurrence and the fallback
+termination arguments explicitly rather than inferring them from tests.
+** _Properties:_ exact k-th order statistic and partition refinement,
+input-multiset preservation, every-k behavior, quickselect/BFPRT/introselect
+termination, and deterministic behavior under the documented ordering contract
+(`selection`); stable counting-sort output, one key-function call per record on
+success, negative keys, inclusive ranges, overflow-safe range validation before
+allocation, `MaxKeyRange`, and input preservation on errors
+(`counting++_++sort`); DP length recurrence, valid common-subsequence witnesses,
+Hirschberg reconstruction with linear auxiliary sequence space, reconstruction
+length equal to the DP optimum, deterministic ties, and empty/nil inputs
+(`lcs++_++subsequence`). Generic equality/comparator laws and any floating-point
+special-value policy are explicit assumptions; the deferred sparse
+Hunt–Szymanski optimization is outside this phase.
+
+* [ ] *Phase 54 (`verify/phase-54-external-sort`)* — 1 package with filesystem
+and streaming protocols: `external++_++sort`.
+** _Routes:_ Dafny for stable run construction and iterative heap-merge
+refinement; TLA{plus}/PlusCal for run naming, workspace ownership, bounded open
+files, cancellation, and cleanup; bounded Gobra/direct-source safety proofs
+where the Go subset permits, connected to the real implementation by trace and
+differential tests. Model the filesystem, codecs, iterators, and callbacks as
+explicit trusted interfaces with specified failure behaviors.
+** _Properties:_ sorted, stable output equal as a multiset to the consumed
+input; run-order tie preservation; multi-pass fan-in composition; unique run
+names without input overwrite; bounded simultaneously open files and record
+retention; final-output streaming; cancellation and callback/codec error
+propagation; malformed/truncated input handling; and complete private-workspace
+cleanup, including joined cleanup failures. State memory bounds relative to run
+records, fan-in, buffers, and run metadata separately from functional
+correctness. Replacement selection and polyphase merging remain excluded.
+
+* [ ] *Phase 55 (`verify/phase-55-ordered-tree`)* — 1 pointer-based generic
+package: `ordered++_++tree`.
+** _Routes:_ Gobra recursive separation-logic predicates for node ownership,
+parent/child/sibling links, and cross-tree transfer; Dafny for an unbounded
+ordered-forest model and traversal specifications; real-Go differential tests
+for the concrete iterators.
+** _Properties:_ attached nodes form one acyclic ordered tree with a unique
+parentless root; stable node identity and value ownership; child order and
+bidirectional sibling links; length and child-count conservation under
+`SetRoot`, insertion, `Attach`, `Detach`, and `Clear`; subtree preservation;
+rejection of foreign parents, attached subtrees, invalid indexes, and cycles
+without mutation; and exact preorder, postorder, and level-order sequences with
+early termination. Explicit-stack/queue safety on deep trees and iterator
+resource cleanup are separate obligations.
+
+* [ ] *Phase 56 (`verify/phase-56-biconnectivity-and-coloring`)* — extensions to
+`graph` and `graph++_++ts`, plus `graph++_++coloring`.
+** _Routes:_ Dafny graph-relation models for low-link DFS, biconnected
+components, and coloring; Gobra for adjacency/result ownership; TLA{plus} plus
+Gobra for the `graph++_++ts` snapshot/locking protocol. Refresh the Phase 21 and
+Phase 39 proofs and manifests before adding the new claims.
+** _Properties:_ deterministic articulation points, bridges, and maximal
+biconnected edge components equivalent to a naive removal/reachability oracle,
+including disconnected graphs, isolated vertices, self-loops, parallel edges,
+and edge identity (`graph`/`graph++_++ts`); immutable snapshot results and
+linearizable, race-free publication under concurrent readers and legal writers
+(`graph++_++ts`); proper coloring or the documented self-loop error, valid
+zero-based consecutive assignments, defensive color copies, sparse-label
+validation, and deterministic greedy, largest-degree-first, and DSATUR tie
+rules (`graph++_++coloring`). Validity and determinism are proved; no chromatic
+optimality claim is made for the heuristics.
+
+* [ ] *Phase 57 (`verify/phase-57-btree-split-join`)* — the changed `b++_++tree`
+package, including cached subtree sizes and structural split/join.
+** _Routes:_ extend the Phase 17 Dafny ordered-sequence/B-tree model; use Gobra
+for bounded spine ownership, node reuse, and disjoint result trees; retain
+real-Go exhaustive order/pivot and randomized round-trip differential tests.
+Refresh the Phase 17 manifest only after all prior insertion/deletion proofs
+are discharged against the new representation.
+** _Properties:_ cached size equals recursive subtree size at every node,
+including internal sibling borrows that move `1 {plus} subtreeSize` entries;
+occupancy, sorted keys/children, uniform leaf depth, and exact finite-map
+contents after every mutation; `Split(pivot)` partitions into `< pivot` and
+`>= pivot`, consumes the receiver on success, and preserves inputs on failure;
+`Join` requires distinct initialized equal-order trees with strict left/right
+key separation and consumes both on success. Prove untouched-subtree reuse
+without aliasing the two results, correct comparator parameterization (including
+reverse order), exact lengths, and balanced three-way join/overflow repair.
+
+* [ ] *Phase 58 (`verify/phase-58-game-search-and-round-robin`)* — 2 packages:
+`game++_++search`, `round++_++robin`.
+** _Routes:_ Dafny for finite game trees, negamax, alpha-beta cutoffs, and
+circle-method scheduling; `go2lean` for concrete scheduling/search wrappers;
+bounded Gobra callback/ownership models where supported. The `Game` contract
+requires `Apply`/`Undo` restoration, legal-move consistency, deterministic
+terminal evaluation, and explicit cancellation behavior.
+** _Properties:_ depth-limited current-player negamax scores, legal principal
+moves, terminal/depth-zero evaluation, invalid-depth/no-move errors, node
+accounting, stable move ordering, exact undo on every successful apply and every
+error/cancellation exit, and alpha-beta equivalence to minimax for score and
+chosen move under the same ordering (`game++_++search`); no rounds for fewer than
+two participants, n−1 rounds for nonempty even n, n rounds for odd n greater
+than one, each unordered positional pair exactly once, no participant twice in a
+round, exactly one bye per participant for odd counts, deterministic pairings,
+and positional distinction of equal labels (`round++_++robin`). Transposition
+tables and iterative deepening remain excluded.
+
+* [ ] *Phase 59 (`verify/phase-59-optimal-search-and-geometry`)* — 3 packages:
+`optimal++_++bst`, `polygon++_++triangulation`, `tsp`.
+** _Routes:_ Dafny interval-DP, tree-shape, planar-subdivision, and
+branch-and-bound models with exact rational/real specifications; `go2lean` for
+concrete wrappers; an IEEE-754 layer for the shipped floating-point cost
+calculations. Reuse the Phase 14 binary-tree ownership result for the
+`optimal++_++bst` adapter and the Phase 10 `g++_++lib` point specifications. Split
+into a continuation branch if the three numerical models exceed the phase gate.
+** _Properties:_ successful/unsuccessful weight validation, the empty-tree gap
+cost, expected-cost recurrence without double counting, lowest-index optimal
+roots, reconstructed BST order and exact optimal cost, and preorder-adapter
+shape equivalence (`optimal++_++bst`); n−2 triangles and n−3 noncrossing
+diagonals for convex n-gons, either orientation, edge-incidence coverage,
+one cost callback per distinct triple, deterministic interval-DP optimality,
+and n<3 behavior (`polygon++_++triangulation`); symmetric-matrix validation,
+Hamiltonian closed-tour costs, deterministic nearest-neighbor construction,
+strictly decreasing and terminating 2-opt to a local optimum, admissible
+branch-and-bound pruning, exact small-instance optimality, lexicographic ties,
+and cancellation (`tsp`). Heuristic tours carry no optimum theorem; exact-real
+optimality and floating-point rounding/error claims remain separate.
+
+* [ ] *Phase 60 (`verify/phase-60-buddy-allocator`)* — 1 package:
+`buddy++_++allocator`.
+** _Routes:_ Dafny with bit-vector/power-of-two arithmetic and finite free-block
+maps; Gobra or direct-source proofs for slice/map memory safety on a concrete
+specialization; model-based differential traces for allocation, fragmentation,
+coalescing, and reuse. The caller-owned byte slice is an immutable-by-allocator
+capability, not managed Go heap memory.
+** _Properties:_ power-of-two configuration checks; rounded block sizes;
+in-bounds, block-aligned, pairwise-disjoint live allocations; lowest offset in
+the smallest suitable size class; sorted disjoint free lists; maximal buddy
+coalescing; `Allocated {plus} Available == Capacity`; accurate largest-available
+and block-size queries; exhaustion and fragmentation errors exactly when no
+suitable block exists; invalid/interior/out-of-range free rejection;
+double-free detection with reallocation/ABA behavior matching the contract;
+zero-value safety; and no read, write, or reslice of caller storage. Complexity
+claims require a separate cost model for sorted free-list movement.
+
+'''''
 
 [[76-ongoing-maintenance]]
 === 7.6 Ongoing maintenance

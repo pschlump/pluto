@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VERIFY = ROOT / "verification"
-TODAY = "2026-12-13"
+TODAY = "2026-12-19"
 
 PHASES = {
     32: (["lzma", "xz", "internal/lzmacore"], ["range coder normalization and probability bounds", "LZMA/LZMA2 framing and termination", "hostile-input bounds"], ["verification/dafny/lzma_xz.dfy"]),
@@ -32,6 +32,7 @@ PHASES = {
     50: (["hnsw"], ["live node/ID bijection, tombstones, and bounded layered links", "greedy progress, exact/filter order, and bounded best-first retention", "compact storage, memory rejection, generation wrap, and snapshot restore validation"], ["verification/dafny/hnsw.dfy", "verification/gobra/hnsw/hnsw.gobra"]),
     51: (["roaring_ts", "cuckoo_filter_ts", "r_tree_ts"], ["RWMutex exclusion and snapshot isolation", "Lock/Nl compound ownership", "operand-at-a-time algebra without lock cycles"], ["verification/specs/ts_new_twins.tla", "verification/gobra/ts_new_twins/ts_new_twins.gobra"]),
     52: (["analysis", "search"], ["Unicode token offsets, position gaps, and structured-filter adjacency", "Boolean/phrase acceptance, stable top-k, and cursor generation isolation", "filtered-vector exactness and committed-only WAL recovery with bounded frames"], ["verification/dafny/analysis_search.dfy", "verification/gobra/analysis_search/analysis_search.gobra"]),
+    53: (["selection", "counting_sort", "lcs_subsequence"], ["order-statistic sorted specification, duplicate multiset conservation, partition refinement, and median-group/introselect termination recurrences", "stable counting-sort key and original-serial order with prefix/rank differential checks", "LCS length recurrence, common-subsequence witnesses, Hirschberg differential equivalence, and linear auxiliary-row bounds"], ["verification/dafny/sequence_algorithms.dfy"]),
 }
 
 
@@ -67,6 +68,22 @@ def main(phase):
             "assumptions": ["Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.", "Claims are limited to the listed properties and do not assert whole-program verification."],
             "escape_hatches": [],
         }
+        if phase == 53:
+            manifest["routes"][0]["proof_files"] += [
+                "verification/dafny/phase53_driver.dfy",
+                "verification/dafny/phase53_diff_test.go",
+            ]
+            manifest["routes"].append({
+                "tool": "go2lean",
+                "tool_version": "v0.1.3",
+                "claim_type": "concrete int translation with executable postcondition checks",
+                "proof_files": [
+                    "verification/go2lean/selection_int/selection_int.go",
+                    "verification/go2lean/counting_sort_int/counting_sort_int.go",
+                    "verification/go2lean/lcs_subsequence_int/lcs_subsequence_int.go",
+                ],
+                "differential_test": "go2lean hunt -prove=false",
+            })
         (VERIFY / "manifests" / f"{package.replace('/', '_')}.json").write_text(json.dumps(manifest, indent=2) + "\n")
         readme = directory / "README.adoc"
         text = readme.read_text() if readme.exists() else ""

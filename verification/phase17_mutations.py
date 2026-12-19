@@ -16,7 +16,7 @@ MUTANTS = [
     ("btree-promotion-loses-right-subtree", "b_tree/b_tree.go", "x.children[i+1] = r", "x.children[i+1] = x.children[i]"),
     ("btree-insert-double-count", "b_tree/b_tree.go", "tt.length++", "tt.length += 2"),
     ("btree-delete-keeps-target", "b_tree/b_tree.go", "x.keys[i] = pred", "x.keys[i] = find"),
-    ("btree-delete-skips-underflow-repair", "b_tree/b_tree.go", "if !tt.deleteRec(x.children[i], find) {\n\t\treturn false\n\t}\n\ttt.fixUnderflow(x, i)", "if !tt.deleteRec(x.children[i], find) {\n\t\treturn false\n\t}"),
+    ("btree-delete-skips-underflow-repair", "b_tree/b_tree.go", "if !tt.deleteRec(x.children[i], find) {\n\t\treturn false\n\t}\n\tx.size--\n\ttt.fixUnderflow(x, i)", "if !tt.deleteRec(x.children[i], find) {\n\t\treturn false\n\t}\n\tx.size--"),
     ("btree-merge-drops-separator", "b_tree/b_tree.go", "a.keys = append(a.keys, x.keys[i])", "a.keys = append(a.keys, b.keys[:0]...)"),
     ("btree-shrinks-nonempty-root", "b_tree/b_tree.go", "if tt.root == nil || len(tt.root.keys) > 0 {", "if tt.root == nil {"),
     ("skip-new-node-span-wrong", "skip_list/skip_list.go", "node.span[i] = update[i].span[i] - (rank[0] - rank[i])", "node.span[i] = update[i].span[i] - (rank[0] + rank[i])"),

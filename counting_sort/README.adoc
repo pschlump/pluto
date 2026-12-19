@@ -61,3 +61,11 @@ Random integer inputs on darwin/arm64, Apple M4 Max; throughput is in MB/s, with
 |===
 
 Run `make benchmark` or `go test -bench . -benchmem -run '^$'` to reproduce.
+
+== Formal Verification
+
+Phase 53 pins the production sources in `verification/manifests/counting_sort.json`.
+The DAFNY model covers order-statistic sorted specification, duplicate multiset conservation, and real-Go pivot-strategy equivalence, stable counting-sort key and original-serial order with prefix/rank differential checks, LCS length recurrence, common-subsequence witnesses, and Hirschberg differential equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

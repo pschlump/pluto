@@ -111,3 +111,11 @@ all-equal values, custom comparators and satellite data, descending order,
 NaNs, invalid indices, nil comparators, forced introselect fallback, and large
 sorted, reverse-sorted, sawtooth, and organ-pipe inputs. Concurrent calls on
 disjoint slices are covered by the race-enabled tests.
+
+== Formal Verification
+
+Phase 53 pins the production sources in `verification/manifests/selection.json`.
+The DAFNY model covers order-statistic sorted specification, duplicate multiset conservation, and real-Go pivot-strategy equivalence, stable counting-sort key and original-serial order with prefix/rank differential checks, LCS length recurrence, common-subsequence witnesses, and Hirschberg differential equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

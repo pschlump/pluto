@@ -78,3 +78,11 @@ five and 600 randomized cases compare both APIs with a full-table oracle.
 Reconstruction is checked for both optimal length and subsequence validity.
 Additional tests cover input preservation, deterministic ties, nil equality
 panics, a 600-by-500 reconstruction, and concurrent independent calls.
+
+== Formal Verification
+
+Phase 53 pins the production sources in `verification/manifests/lcs_subsequence.json`.
+The DAFNY model covers order-statistic sorted specification, duplicate multiset conservation, and real-Go pivot-strategy equivalence, stable counting-sort key and original-serial order with prefix/rank differential checks, LCS length recurrence, common-subsequence witnesses, and Hirschberg differential equivalence. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

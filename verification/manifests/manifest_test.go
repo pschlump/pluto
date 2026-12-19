@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 53
+		"selection", "counting_sort", "lcs_subsequence",
 		// Phase 52
 		"analysis", "search",
 		// Phase 51

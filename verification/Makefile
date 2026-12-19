@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–52).
-# Phase 52: Lucene analysis and durable search.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–53).
+# Phase 53: selection, counting sort, and longest common subsequence.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -158,6 +158,8 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/r_tree.dfy dafny/phase49_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/hnsw.dfy dafny/phase50_driver.dfy
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/analysis_search.dfy dafny/phase52_driver.dfy
+	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/sequence_algorithms.dfy
+	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/phase53_driver.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -186,7 +188,8 @@ GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 hash_tab_int hash_tab_dll_int hash_tab_bt_int hash_grow_int \
                 cuckoo_int hash_set_int set_view_int set_util_int map_util_int iter_util_int g_lib_int \
                 bimap_int linked_hash_map_int multiset_int multimap_int table_int immutable_int stats_int \
-                run_length_int huffman_int lzw_int compress_z_int
+                run_length_int huffman_int lzw_int compress_z_int \
+                selection_int counting_sort_int lcs_subsequence_int
 
 go2lean:
 	@for p in $(GO2LEAN_PKGS); do \
@@ -366,6 +369,9 @@ phase45-mutations:
 
 phase46-mutations:
 	python3 phase46_mutations.py
+
+phase53-mutations:
+	python3 phase53_mutations.py
 
 phase52-mutations:
 	python3 phase52_mutations.py
