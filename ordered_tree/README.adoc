@@ -96,3 +96,11 @@ Traversing a 1,024-node chain on darwin/arm64, Apple M4 Max:
 |===
 
 Run `make benchmark` to reproduce.
+
+== Formal Verification
+
+Phase 55 pins the production sources in `verification/manifests/ordered_tree.json`.
+The DAFNY model covers stable node identities and exact parent/child/sibling structure, preorder, postorder, and level-order traversal conservation and early stop, detach/clear ownership and bounded attach protocol safety. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

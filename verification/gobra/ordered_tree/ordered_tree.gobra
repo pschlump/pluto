@@ -1,0 +1,183 @@
+// Concrete-int ownership model for ordered_tree/ordered_tree.go.
+package ordered_tree_gobra
+
+type Tree struct {
+	root *Node
+	size int
+}
+
+type Node struct {
+	value int
+	owner *Tree
+	parent *Node
+	firstChild *Node
+	lastChild *Node
+	prevSibling *Node
+	nextSibling *Node
+	childCount int
+}
+
+pred NodeMem(node *Node, parent *Node, owner *Tree) {
+	node != nil &&
+	acc(&node.value) && acc(&node.owner) && acc(&node.parent) &&
+	acc(&node.firstChild) && acc(&node.lastChild) &&
+	acc(&node.prevSibling) && acc(&node.nextSibling) && acc(&node.childCount) &&
+	node.parent == parent && node.owner == owner && node.childCount >= 0 &&
+	ChildSeg(node.firstChild, nil, node, node.lastChild, owner, node.childCount)
+}
+
+pred ChildSeg(start *Node, prev *Node, parent *Node, last *Node, owner *Tree, count int) {
+	count >= 0 &&
+	(count == 0 ==> start == nil && last == prev) &&
+	(count > 0 ==> start != nil && NodeMem(start, parent, owner) &&
+		(unfolding NodeMem(start, parent, owner) in start.prevSibling) == prev &&
+		(count == 1 ==> start == last && (unfolding NodeMem(start, parent, owner) in start.nextSibling) == nil) &&
+		(count > 1 ==> (unfolding NodeMem(start, parent, owner) in start.nextSibling) != nil &&
+			ChildSeg((unfolding NodeMem(start, parent, owner) in start.nextSibling), start, parent, last, owner, count-1)))
+}
+
+pred (tree *Tree) Mem() {
+	acc(&tree.root) && acc(&tree.size) && tree.size >= 0 &&
+	(tree.root == nil ==> tree.size == 0) &&
+	(tree.root != nil ==> tree.size >= 1 && NodeMem(tree.root, nil, tree) &&
+		tree.size >= 1+(unfolding NodeMem(tree.root, nil, tree) in tree.root.childCount))
+}
+
+ensures res != nil && res.Mem()
+ensures unfolding res.Mem() in res.root == nil && res.size == 0
+decreases
+func NewTree() (res *Tree) {
+	res = &Tree{}
+	fold res.Mem()
+	return res
+}
+
+ensures res != nil && NodeMem(res, nil, (*Tree)(nil))
+ensures unfolding NodeMem(res, nil, (*Tree)(nil)) in res.value == value && res.childCount == 0 && res.firstChild == nil && res.lastChild == nil
+decreases
+func NewNode(value int) (res *Node) {
+	res = &Node{value: value}
+	fold ChildSeg(nil, nil, res, nil, (*Tree)(nil), 0)
+	fold NodeMem(res, nil, (*Tree)(nil))
+	return res
+}
+
+requires tree != nil && tree.Mem()
+requires unfolding tree.Mem() in tree.root == nil
+ensures tree.Mem()
+ensures res != nil && res == (unfolding tree.Mem() in tree.root)
+ensures unfolding tree.Mem() in tree.size == 1
+decreases
+func (tree *Tree) SetRoot(value int) (res *Node) {
+	unfold tree.Mem()
+	res = &Node{value: value, owner: tree}
+	tree.root = res
+	tree.size = 1
+	fold ChildSeg(nil, nil, res, nil, tree, 0)
+	fold NodeMem(res, nil, tree)
+	fold tree.Mem()
+	return res
+}
+
+requires tree != nil && tree.Mem()
+ensures tree.Mem()
+ensures unfolding tree.Mem() in tree.root == nil && tree.size == 0
+ensures old(unfolding tree.Mem() in tree.root) != nil ==> NodeMem(old(unfolding tree.Mem() in tree.root), nil, tree)
+decreases
+func (tree *Tree) Clear() {
+	unfold tree.Mem()
+	tree.root = nil
+	tree.size = 0
+	fold tree.Mem()
+}
+
+requires tree != nil && tree.Mem()
+requires unfolding tree.Mem() in tree.root != nil
+ensures tree.Mem()
+ensures res == old(unfolding tree.Mem() in tree.root) && NodeMem(res, nil, tree)
+ensures unfolding tree.Mem() in tree.root == nil && tree.size == 0
+decreases
+func (tree *Tree) DetachRoot() (res *Node) {
+	unfold tree.Mem()
+	res = tree.root
+	tree.root = nil
+	tree.size = 0
+	fold tree.Mem()
+	return res
+}
+
+requires tree != nil && tree.Mem()
+requires unfolding tree.Mem() in tree.root != nil
+ensures tree.Mem()
+ensures unfolding tree.Mem() in tree.size == old(unfolding tree.Mem() in tree.size)+1
+decreases
+func (tree *Tree) PrependRootLeaf(value int) (res *Node) {
+	unfold tree.Mem()
+	root := tree.root
+	unfold NodeMem(root, nil, tree)
+	oldCount := root.childCount
+	oldFirst := root.firstChild
+	res = &Node{value: value, owner: tree, parent: root, nextSibling: oldFirst}
+	fold ChildSeg(nil, nil, res, nil, tree, 0)
+	fold NodeMem(res, root, tree)
+	if oldCount == 0 {
+		unfold ChildSeg(oldFirst, nil, root, root.lastChild, tree, 0)
+		root.lastChild = res
+		fold ChildSeg(res, nil, root, res, tree, 1)
+	} else {
+		unfold ChildSeg(oldFirst, nil, root, root.lastChild, tree, oldCount)
+		unfold NodeMem(oldFirst, root, tree)
+		oldFirst.prevSibling = res
+		fold NodeMem(oldFirst, root, tree)
+		fold ChildSeg(oldFirst, res, root, root.lastChild, tree, oldCount)
+		fold ChildSeg(res, nil, root, root.lastChild, tree, oldCount+1)
+	}
+	root.firstChild = res
+	root.childCount = oldCount + 1
+	tree.size = tree.size + 1
+	fold NodeMem(root, nil, tree)
+	fold tree.Mem()
+	return res
+}
+
+requires tree != nil && tree.Mem()
+requires unfolding tree.Mem() in tree.root != nil
+requires unfolding tree.Mem() in (unfolding NodeMem(tree.root, nil, tree) in tree.root.childCount > 0)
+requires unfolding tree.Mem() in (unfolding NodeMem(tree.root, nil, tree) in (unfolding ChildSeg(tree.root.firstChild, nil, tree.root, tree.root.lastChild, tree, tree.root.childCount) in (unfolding NodeMem(tree.root.firstChild, tree.root, tree) in tree.root.firstChild.childCount == 0)))
+ensures tree.Mem()
+ensures NodeMem(res, nil, tree)
+ensures unfolding NodeMem(res, nil, tree) in res.childCount == 0 && res.parent == nil && res.prevSibling == nil && res.nextSibling == nil
+ensures unfolding tree.Mem() in tree.size == old(unfolding tree.Mem() in tree.size)-1
+decreases
+func (tree *Tree) DetachRootFirstLeaf() (res *Node) {
+	unfold tree.Mem()
+	root := tree.root
+	unfold NodeMem(root, nil, tree)
+	count := root.childCount
+	res = root.firstChild
+	unfold ChildSeg(res, nil, root, root.lastChild, tree, count)
+	unfold NodeMem(res, root, tree)
+	next := res.nextSibling
+	root.firstChild = next
+	if count == 1 {
+		root.lastChild = nil
+		fold ChildSeg(nil, nil, root, nil, tree, 0)
+	} else {
+		unfold ChildSeg(next, res, root, root.lastChild, tree, count-1)
+		unfold NodeMem(next, root, tree)
+		next.prevSibling = nil
+		fold NodeMem(next, root, tree)
+		fold ChildSeg(next, nil, root, root.lastChild, tree, count-1)
+	}
+	res.parent = nil
+	res.owner = tree
+	res.prevSibling = nil
+	res.nextSibling = nil
+	root.childCount = count - 1
+	tree.size = tree.size - 1
+	fold ChildSeg(nil, nil, res, nil, tree, 0)
+	fold NodeMem(res, nil, tree)
+	fold NodeMem(root, nil, tree)
+	fold tree.Mem()
+	return res
+}

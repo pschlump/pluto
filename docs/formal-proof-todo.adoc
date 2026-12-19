@@ -1,13 +1,13 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–54 complete (`verification/results/phase54-report.md`,
+Status: Phases 0–55 complete (`verification/results/phase55-report.md`,
 `verification/manifests/*.json`, `.github/workflows/verification.yml`).
-Phases 55–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
-additions; they are not yet proof claims. The verified set contains 199
+Phases 56–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
+additions; they are not yet proof claims. The verified set contains 200
 SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
 and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
 added the new `analysis` and `search` packages. The cumulative
-`make -C verification all` gate passed for Phases 0–54, including all proofs,
+`make -C verification all` gate passed for Phases 0–55, including all proofs,
 differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
 campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
 model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
@@ -1355,7 +1355,7 @@ cleanup, including joined cleanup failures. State memory bounds relative to run
 records, fan-in, buffers, and run metadata separately from functional
 correctness. Replacement selection and polyphase merging remain excluded.
 
-* [ ] *Phase 55 (`verify/phase-55-ordered-tree`)* — 1 pointer-based generic
+* [x] *Phase 55 (`verify/phase-55-ordered-tree`)* — 1 pointer-based generic
 package: `ordered++_++tree`.
 ** _Routes:_ Gobra recursive separation-logic predicates for node ownership,
 parent/child/sibling links, and cross-tree transfer; Dafny for an unbounded

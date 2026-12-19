@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "package": "ordered_tree",
+  "phase": 55,
+  "status": "verified_phase55",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "ordered_tree/iter.go",
+      "sha256": "1a1d433aed84f66351fbfa3bbae415de5ddf2acf86ef3b011023a9fc334c7002"
+    },
+    {
+      "path": "ordered_tree/ordered_tree.go",
+      "sha256": "91f746c353a1e5dcbeb72d8548d491e8a733185aacfd88d94acf29287c66cea0"
+    }
+  ],
+  "covered_symbols": [
+    "AppendChild",
+    "Attach",
+    "ChildCount",
+    "Children",
+    "Clear",
+    "Detach",
+    "InsertChild",
+    "IsAttached",
+    "IsEmpty",
+    "LeftSibling",
+    "LeftmostChild",
+    "Len",
+    "LevelOrder",
+    "New",
+    "NewNode",
+    "NewWithRoot",
+    "Node",
+    "Parent",
+    "Postorder",
+    "Preorder",
+    "RightSibling",
+    "RightmostChild",
+    "Root",
+    "SetRoot",
+    "SetValue",
+    "Tree",
+    "Value"
+  ],
+  "properties": [
+    "stable node identities and exact parent/child/sibling structure",
+    "preorder, postorder, and level-order traversal conservation and early stop",
+    "detach/clear ownership and bounded attach protocol safety"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/ordered_tree.dfy",
+        "verification/specs/ordered_tree_protocol.tla",
+        "verification/gobra/ordered_tree/ordered_tree.gobra",
+        "verification/phase55_regression_test.go"
+      ],
+      "differential_test": "TestPhase55"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}
