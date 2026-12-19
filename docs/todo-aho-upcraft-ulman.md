@@ -58,14 +58,12 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–13 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`; Phase 12 added generic minimum-cost convex-polygon triangulation in `polygon_triangulation`; Phase 13 added deterministic circle-method scheduling in `round_robin`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+All 14 phases are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`; Phase 12 added generic minimum-cost convex-polygon triangulation in `polygon_triangulation`; Phase 13 added deterministic circle-method scheduling in `round_robin`; Phase 14 added offset-based buddy allocation in `buddy_allocator`. Hunt–Szymanski remains an optional sparse-LCS optimization; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 14: explicit buddy/free-list allocation** in a new `buddy_allocator` package. Read item 14 below before designing the API. Its required exit gate covers power-of-two splitting/coalescing, alignment, exhaustion, invalid and duplicate frees, randomized model checks, and comparison benchmarks.
-
-The Phase 13 checkpoint covers focused race-enabled round-robin tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The roadmap implementation is complete. Revalidate all delivered packages and the repository with:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst ./polygon_triangulation ./round_robin
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst ./polygon_triangulation ./round_robin ./buddy_allocator
 make build test vet
 ```
 
@@ -376,13 +374,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 14. Explicit buddy/free-list allocation
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a new `arena` or `buddy_allocator` package managing offsets into caller-owned byte storage.
+
+**Implementation decisions:** `New` requires power-of-two storage capacity and minimum block size. Allocation uses the lowest offset in the smallest suitable size class; free recursively coalesces buddies. Offsets identify caller-owned storage and are aligned to their rounded block sizes. Metadata tracks live blocks and historical frees to distinguish invalid and duplicate frees. The package manages offsets only and does not access storage bytes.
 
 **Usefulness:** Explicit allocation remains relevant to binary file formats, fixed arenas, simulators, and predictable buffer pools. Buddy allocation is still used for contiguous page allocation in operating-system memory management ([Linux memory-management notes](https://github.com/fspv/linux-memory-book/blob/master/06-buddy-allocator.md)). Its narrower audience and Go's managed runtime place it last.
 
 **Work:** Manage offsets rather than Go pointers; support power-of-two block splitting/coalescing, allocation alignment, free, and full double-free/out-of-range checks. A first-fit/best-fit free list can be a comparison backend. Keep this separate from garbage collection.
 
 **Verification:** Split/coalesce sequences, fragmentation, exhaustion, alignment, invalid frees, randomized model-based allocation, and benchmarks against simple slice-backed pools.
+
+**Completion record:** Added caller-owned offset allocation, deterministic splitting, recursive coalescing, allocation statistics, checked frees, examples, documentation, Makefile, and comparison benchmarks. Tests cover configuration and request validation, alignment, fragmentation, exhaustion, invalid/interior/duplicate frees, storage preservation, concurrent independent allocators, and 150 seeded randomized trials of 500 operations against an occupancy model. `go test -race -count=1 ./buddy_allocator`, `go vet ./buddy_allocator`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Apple M4 Max medians for 32 allocate/free pairs were 2.063 µs at capacity 4,096 and 2.079 µs at capacity 65,536; the warmed exact-size slice pool took 374.2 ns and 372.2 ns respectively.
+
+**Roadmap completion:** All 14 phases have been delivered. The final repository gate and commit complete the roadmap; Hunt–Szymanski, replacement selection, polyphase merging, and full Lin–Kernighan remain documented optional optimizations.
 
 ## Coverage audit by chapter
 

@@ -1,0 +1,56 @@
+Buddy Allocator
+==============
+
+Stable offset-based allocation over caller-owned byte storage.
+
+== API
+
+[source,go]
+----
+storage := make([]byte, 4096)
+a, err := buddy_allocator.New(storage, 16)
+offset, err := a.Allocate(100)
+size, ok := a.BlockSize(offset)
+err = a.Free(offset)
+----
+
+`New` requires a positive power-of-two storage length and a power-of-two minimum block no larger than that capacity. The allocator retains the slice but never reads, writes, or reslices it. Callers use returned offsets to access their storage.
+
+`Allocate(size)` rounds to the smallest suitable power-of-two block, selecting the lowest offset in the smallest available block class. Returned offsets are aligned to their actual block sizes. Positive requests larger than capacity and requests that cannot be satisfied because of fragmentation return `ErrOutOfMemory`; nonpositive requests return `ErrInvalidSize`.
+
+`Free(offset)` accepts only the start of a live allocation. Interior, out-of-range, and never-allocated offsets return `ErrInvalidFree`. Repeated frees return `ErrDoubleFree` when the offset is not part of another live allocation. Successfully freed blocks recursively coalesce with their free buddies. Reallocating an offset makes a subsequent free valid again.
+
+`Capacity`, `MinBlockSize`, `Allocated`, `Available`, `LargestAvailable`, and `BlockSize` provide statistics and allocation metadata. `Allocated` includes internal fragmentation. `Available` counts all unallocated bytes, which can exceed `LargestAvailable` when free space is fragmented. Statistics return zero on a nil or zero-value allocator; allocation and free return `ErrUninitialized`.
+
+Errors support `errors.Is`. An individual allocator is not safe for concurrent mutation; independent allocators can be used concurrently.
+
+== Complexity
+
+For capacity C and minimum block M, there are O(log(C/M)) size classes. Allocation and free use O(log(C/M)) splitting/coalescing steps plus sorted free-list insertion or removal. A free list can contain O(C/M) offsets, so those slice operations have linear worst-case movement. Free-list and duplicate-free history use O(C/M) metadata; live-block metadata is proportional to the number of allocations. Statistics except `LargestAvailable` are O(1).
+
+== Validation
+
+Tests cover validation, alignment, exact block sizes, deterministic splitting, recursive coalescing, fragmentation, exhaustion, interior and out-of-range frees, double frees, reallocation, storage preservation, and concurrent independent allocators. 150 seeded randomized trials of 500 operations check every live block against an independent occupancy model and finish by coalescing the entire capacity. Focused tests run under the race detector.
+
+== Benchmarks
+
+Measured on an Apple M4 Max with Go on darwin/arm64. Each operation allocates and frees 32 blocks with requests from 1 through 78 bytes. The comparison is a warmed, exact-size, slice-backed free-list pool with no splitting or coalescing; it measures the simpler pooling workload rather than equivalent buddy functionality.
+
+[options="header"]
+|===
+| Capacity | Buddy time | Buddy memory | Slice-pool time | Slice-pool memory
+| 4,096 | 2.063 µs | 312 B, 31 allocs | 374.2 ns | 0 B, 0 allocs
+| 65,536 | 2.079 µs | 312 B, 31 allocs | 372.2 ns | 0 B, 0 allocs
+|===
+
+== Examples
+
+Executable examples in `example_test.go` demonstrate allocation metadata, frees, coalescing, and statistics.
+
+== Building and testing
+
+[source,sh]
+----
+make test
+make bench
+----
