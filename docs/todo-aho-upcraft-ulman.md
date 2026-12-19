@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–3 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`. Hunt–Szymanski remains explicitly deferred until the ordered-set work in Phase 8.
+Phases 1–4 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`. Hunt–Szymanski remains explicitly deferred until the ordered-set work in Phase 8; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 4: bounded-memory external merge sort** in a new `external_sort` package. Read item 4 below before designing the API. Its required exit gate covers multi-level merges, failure cleanup, stability, cancellation, and measured bounded-memory behavior. Relevant existing components are `merge_sort`, `multiway_merge`, and `index_pq`; the implementation also needs `os` and `bufio` for temporary run files.
+Resume with **Phase 5: stable bounded-key counting sort** in a new `bin_sort` or `counting_sort` package. Read item 5 below before designing the API. Its required exit gate covers stability, invalid ranges, and randomized comparison with `sort.SliceStable`.
 
-The Phase 3 checkpoint passed `go test -race ./lcs_subsequence`, its benchmark matrix, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 4 checkpoint passed `go test -race ./external_sort`, its benchmark matrix, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort
 make build test vet
 ```
 
@@ -171,6 +171,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 **Target:** a new `external_sort` package built on `os`, `bufio`, temporary files, and the existing `multiway_merge` concept.
 
+**Status:** complete (2026-12-18).
+
+**Implementation decisions:** `Sort` and `SortFunc` stream from a generic `Iterator` to an error-returning output callback. `Config` supplies a generic `Codec`, private-workspace parent, records-per-run limit, merge fan-in, and per-file buffer size; defaults are 65,536 records, fan-in 64, and 256 KiB. `SortFunc` uses an error-returning comparator. Initial runs use stable sorting, and heap ties use input-run order, preserving global input stability through every merge level. Iterative k-way passes bound open files; the last pass streams directly to the caller. A unique private temporary workspace is removed on success, error, and cancellation, and cleanup failures are joined with earlier errors. Record retention is O(run records + fan-in), with O(runs) path/count metadata. Replacement selection and polyphase merging remain deferred without affecting the public API.
+
 **Why early:** This is the major missing storage algorithm in the book. It remains production infrastructure: SQLite's sorter explicitly performs an external merge sort when records exceed a memory threshold ([`vdbesort.c`](https://www.sqlite.org/src/doc/tip/src/vdbesort.c)).
 
 **Work:**
@@ -182,6 +186,8 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Start with ordinary k-way file merging. Add replacement selection and historical polyphase merging only after benchmarks justify them; PostgreSQL's discussion notes that cheap temporary files make polyphase tape-oriented optimization much less attractive ([discussion](https://www.postgresql.org/message-id/420a0ec7-602c-d406-1e75-1ef7ddc58d83%40iki.fi)).
 
 **Verification:** Inputs below and far above the run limit, multiple merge levels, low fan-in, duplicate stability, malformed records, injected I/O failures, temp-file cleanup, and tests large enough to demonstrate that peak memory does not grow with total input size.
+
+**Completion record:** Generic streaming APIs, caller-controlled codecs, error-returning comparators, stable initial runs and multi-level heap merges, examples, package documentation, and benchmarks are implemented. Focused tests cover empty/single-run inputs, multi-level and minimum-fan-in merges, global duplicate stability, malformed records, injected input/encode/decode/compare/output failures, cancellation, cleanup failure joining, invalid configuration, and temporary-workspace removal. A sampled-heap test compares 2,048 and 32,768 generated records with fixed resource limits. `go test -race ./external_sort`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Benchmarks are recorded in `external_sort/README.adoc`.
 
 ## P1: useful structures and extensions
 

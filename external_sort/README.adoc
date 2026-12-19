@@ -1,0 +1,165 @@
+= external_sort
+
+Stable external merge sort for streaming generic records. Input size is
+independent of the number of records retained in memory: bounded chunks are
+stably sorted into temporary run files, then merged with a min-heap. Multi-level
+merges bound the number of simultaneously open files.
+
+== API
+
+[source,go]
+----
+type Iterator[T any] interface {
+    Next() (value T, done bool, err error)
+}
+
+type Codec[T any] interface {
+    Encode(w io.Writer, value T) error
+    Decode(r io.Reader) (T, error)
+}
+
+func Sort[T cmp.Ordered](ctx context.Context, input Iterator[T],
+    output func(T) error, cfg Config[T]) error
+func SortFunc[T any](ctx context.Context, input Iterator[T],
+    output func(T) error, cfg Config[T]) error
+----
+
+`IteratorFunc` adapts a pull function to `Iterator`. `SortFunc` accepts a
+`CompareFunc[T]`, which returns negative, zero, or positive for less, equal, or
+greater, and may return an error. Equal records preserve their original input
+order across all initial runs and merge levels. A reversed comparison produces
+descending output.
+
+The codec controls the on-disk representation. Records must be self-delimiting
+when read sequentially: `Decode` consumes exactly one record and returns an
+error for malformed or truncated data. Separate calls do not share encoder or
+decoder state. A codec may add checksums, compression, versioning, or
+application-specific framing.
+
+The output callback streams sorted records without constructing a result slice.
+It may receive a valid prefix before a later input, decode, comparison,
+cancellation, or output error is discovered.
+
+== Configuration and resource bounds
+
+[options="header"]
+|===
+| Config field | Zero value | Purpose
+
+| `TempDir` | System temporary directory | Parent of a private workspace
+| `RunRecords` | 65,536 | Maximum records in an in-memory sorting run
+| `MergeFanIn` | 64 | Maximum input files in one merge
+| `BufferSize` | 256 KiB | Buffer size for each open run file
+| `Codec` | Required | Record encoder and decoder
+| `Compare` | Required by `SortFunc`; supplied by `Sort` | Record ordering
+|===
+
+A private `pluto-external-sort-*` workspace is created below `TempDir` and
+removed on success, error, and cancellation. The caller's parent directory is
+never removed. Cleanup errors are returned and joined with any earlier failure.
+
+Run creation retains at most `RunRecords` values. A merge holds one current
+value and one buffered reader per input, opens at most `MergeFanIn` inputs, and
+uses one additional output file for intermediate merges. Go values containing
+pointers retain their referenced objects while stored. The caller remains
+responsible for memory retained by its input iterator, codec, comparator, and
+output callback. Consequently `RunRecords` bounds record count, not arbitrary
+byte sizes of caller-owned objects.
+
+For n records, r records per run, and fan-in k, initial sorting takes O(n log r)
+comparisons and merging takes O(n log k) comparisons per level. There are
+O(log_k(n/r)) intermediate levels. Record storage is O(n) per complete pass;
+old passes remain in the private workspace until the sort returns, bounding
+temporary disk use by a constant multiple of the encoded input size. Memory for
+records is O(r+k), plus O(k * BufferSize) for merge buffers and O(n/r) small run
+metadata entries (path and record count).
+
+== Errors and cancellation
+
+Input, comparison, encoding, decoding, output, file operation, and cleanup
+errors are wrapped with operation context and support `errors.Is`. A canceled
+context stops input processing, merging, or output and triggers the same cleanup
+path. Configuration errors are reported before creating a workspace. Invalid
+negative limits and fan-in below two have exported sentinel errors.
+
+Replacement selection and historical polyphase tape merging are deferred. The
+ordinary file-based k-way implementation is useful without either optimization,
+and adding them would not require a public API change.
+
+== Example
+
+[source,go]
+----
+values := []int64{42, 7, 13, 7, 1}
+next := 0
+input := external_sort.IteratorFunc[int64](func() (int64, bool, error) {
+    if next == len(values) {
+        return 0, true, nil
+    }
+    value := values[next]
+    next++
+    return value, false, nil
+})
+err := external_sort.Sort(ctx, input, func(value int64) error {
+    fmt.Println(value)
+    return nil
+}, external_sort.Config[int64]{
+    RunRecords: 1000,
+    MergeFanIn: 8,
+    Codec:      myInt64Codec,
+})
+----
+
+See `example_test.go` for a complete fixed-width binary codec.
+
+== Benchmarks
+
+Measured on 2026-12-18 with Go on darwin/arm64, Apple M4 Max, using fixed-width
+64-bit records, 1,024-record runs, fan-in 8, 32 KiB file buffers, and 200 ms
+benchmark iterations. Timings include input iteration, temporary-file I/O,
+merging, and output callbacks; results are discarded rather than accumulated.
+
+[options="header"]
+|===
+| Records | Shape | Time | Throughput | Allocated bytes
+
+| 1,000 | Random | 355.3 µs | 22.52 MB/s | 93.7 KiB
+| 1,000 | Sorted | 292.9 µs | 27.31 MB/s | 93.7 KiB
+| 1,000 | Reverse | 324.2 µs | 24.68 MB/s | 93.7 KiB
+| 100,000 | Random | 33.83 ms | 23.65 MB/s | 11.77 MiB
+| 100,000 | Sorted | 22.15 ms | 36.12 MB/s | 11.77 MiB
+| 100,000 | Reverse | 25.49 ms | 31.39 MB/s | 11.77 MiB
+|===
+
+Total allocated bytes include transient I/O and sorting allocations; the bounded
+memory test measures retained peak heap instead. Results describe this revision
+and environment, not guaranteed timings on other systems.
+
+== Verification
+
+The tests compare empty, single-run, exact-run, multi-run, multi-level, and
+minimum-fan-in cases with `slices.Sort`; check stable equal-key ordering across
+thousands of records; and inject input, comparison, encode, malformed-decode,
+output, cancellation, and cleanup failures. Instrumented codec counts verify
+that multiple intermediate merge levels execute. Temporary workspace cleanup is
+checked after success and every failure.
+
+`TestMeasuredMemoryIsIndependentOfInputSize` samples `runtime.MemStats.HeapAlloc`
+while sorting generated, non-retained input with fixed run, fan-in, and buffer
+limits. It compares 2,048-record and 32,768-record runs and allows at most 16
+MiB difference in sampled peak heap. The output callback discards records so the
+measurement covers sorter retention rather than a growing result slice.
+
+Run:
+
+[source,shell]
+----
+go test -race ./external_sort
+go test -run '^$' -bench BenchmarkSort -benchmem -benchtime=200ms ./external_sort
+----
+
+== Thread safety
+
+Independent sorts hold no shared mutable state and may run concurrently. A
+caller must synchronize an iterator, codec, comparator, or output callback that
+is shared between sorts. No `_ts` twin is needed.
