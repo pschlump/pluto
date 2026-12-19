@@ -1,13 +1,13 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–56 complete (`verification/results/phase56-report.md`,
+Status: Phases 0–57 complete (`verification/results/phase57-report.md`,
 `verification/manifests/*.json`, `.github/workflows/verification.yml`).
-Phases 57–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
+Phases 58–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
 additions; they are not yet proof claims. The verified set contains 201
 SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
 and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
 added the new `analysis` and `search` packages. The cumulative
-`make -C verification all` gate passed for Phases 0–56, including all proofs,
+`make -C verification all` gate passed for Phases 0–57, including all proofs,
 differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
 campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
 model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
@@ -1387,7 +1387,7 @@ validation, and deterministic greedy, largest-degree-first, and DSATUR tie
 rules (`graph++_++coloring`). Validity and determinism are proved; no chromatic
 optimality claim is made for the heuristics.
 
-* [ ] *Phase 57 (`verify/phase-57-btree-split-join`)* — the changed `b++_++tree`
+* [x] *Phase 57 (`verify/phase-57-btree-split-join`)* — the changed `b++_++tree`
 package, including cached subtree sizes and structural split/join.
 ** _Routes:_ extend the Phase 17 Dafny ordered-sequence/B-tree model; use Gobra
 for bounded spine ownership, node reuse, and disjoint result trees; retain

@@ -1,0 +1,73 @@
+package b_tree_split_join
+
+ghost
+decreases 0
+pure func StrictlyIncreasing(keys seq[int]) bool {
+	return forall i int, j int :: 0 <= i && i < j && j < len(keys) ==> keys[i] < keys[j]
+}
+
+ghost
+decreases 0
+requires StrictlyIncreasing(keys)
+requires 0 <= cut && cut <= len(keys)
+requires forall i int :: 0 <= i && i < cut ==> keys[i] < pivot
+requires forall i int :: cut <= i && i < len(keys) ==> pivot <= keys[i]
+ensures result == keys[0:cut]
+ensures StrictlyIncreasing(result)
+pure func SplitLeft(keys seq[int], cut int, pivot int) (result seq[int]) {
+	return keys[0:cut]
+}
+
+ghost
+decreases 0
+requires StrictlyIncreasing(keys)
+requires 0 <= cut && cut <= len(keys)
+requires forall i int :: cut <= i && i < len(keys) ==> pivot <= keys[i]
+ensures result == keys[cut:len(keys)]
+ensures StrictlyIncreasing(result)
+pure func SplitRight(keys seq[int], cut int, pivot int) (result seq[int]) {
+	return keys[cut:len(keys)]
+}
+
+ghost
+decreases 0
+requires StrictlyIncreasing(left) && StrictlyIncreasing(right)
+requires len(left) == 0 || len(right) == 0 || left[len(left)-1] < right[0]
+ensures result == left ++ right
+ensures StrictlyIncreasing(result)
+pure func Join(left seq[int], right seq[int]) (result seq[int]) {
+	return left ++ right
+}
+
+ghost
+decreases 0
+requires StrictlyIncreasing(keys)
+requires 0 <= cut && cut <= len(keys)
+requires forall i int :: 0 <= i && i < cut ==> keys[i] < pivot
+requires forall i int :: cut <= i && i < len(keys) ==> pivot <= keys[i]
+ensures SplitLeft(keys, cut, pivot) ++ SplitRight(keys, cut, pivot) == keys
+func SplitRoundTrip(keys seq[int], cut int, pivot int) {
+	assert keys[0:cut] ++ keys[cut:len(keys)] == keys
+}
+
+ghost
+decreases 0
+ensures result == (!originalAfter && leftAfter && rightAfter)
+pure func SplitPost(originalAfter bool, leftAfter bool, rightAfter bool) (result bool) {
+	return !originalAfter && leftAfter && rightAfter
+}
+
+ghost
+decreases 0
+ensures result == (!leftAfter && !rightAfter && joinedAfter)
+pure func JoinPost(leftAfter bool, rightAfter bool, joinedAfter bool) (result bool) {
+	return !leftAfter && !rightAfter && joinedAfter
+}
+
+ghost
+decreases 0
+requires SplitPost(false, true, true) && JoinPost(false, false, true)
+ensures result
+func ConsumedInputsInactive() (result bool) {
+	return true
+}

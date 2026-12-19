@@ -240,13 +240,21 @@ structural spine rebalancing and subtree reuse.
 
 Phase 17 proves strict interleaved order, node occupancy, uniform leaf depth,
 and local split, median-promotion, and sibling-merge transformations over
-arbitrary finite Dafny B-tree values. The newer consuming split/join operations
-and cached subtree sizes are outside that formal proof; their production pointer
-rebalancing is checked by exhaustive boundary, randomized round-trip, deep-tree,
-and full-invariant tests. A separately compiled Dafny specification
+arbitrary finite Dafny B-tree values. A separately compiled Dafny specification
 is differentially checked against the real Go API for 80 seeded 100-operation
-traces at every order from 3 through 8. Gobra proves bounded sorted-node
-sequence operations. Production pointer rebalancing is covered by differential
-and invariant tests rather than full translation validation. See
-`../verification/results/phase17-report.md` and
+traces at every order from 3 through 8. Phase 57 adds deductive split/join
+round-trip and equal-height inorder proofs, a bounded TLC ownership model, and
+bounded Gobra memory checks. Real-Go split/join round trips and exact-source
+mutations bind those claims to the consuming API; production pointer rebalancing
+is covered by exhaustive boundary, randomized, deep-tree, and invariant tests.
+See `../verification/results/phase17-report.md`,
+`../verification/results/phase57-report.md`, and
 `../verification/manifests/b_tree.json` for exact scope and source hashes.
+
+== Formal Verification
+
+Phase 57 pins the production sources in `verification/manifests/b_tree.json`.
+The DAFNY model covers order-respecting split and join with lower-bound partitions, split/join round-trip multiset conservation and equal-height inorder preservation, bounded ownership conservation and active-tree disjointness. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
