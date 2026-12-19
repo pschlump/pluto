@@ -1,0 +1,91 @@
+= Optimal Static Binary Search Trees
+:toc:
+
+`optimal_bst` implements the Aho–Hopcroft–Ullman optimal static binary search
+tree dynamic program. It minimizes expected search cost when the ordered keys
+and their search weights are known in advance.
+
+== API
+
+[source,go]
+----
+func Build[T any](keys []T, successful, unsuccessful []float64,
+    compare func(T, T) int) (*Result[T], error)
+func BuildOrdered[T cmp.Ordered](keys []T, successful, unsuccessful []float64) (*Result[T], error)
+
+func (r *Result[T]) Len() int
+func (r *Result[T]) ExpectedCost() float64
+func (r *Result[T]) Root() *Node[T]
+func (r *Result[T]) RootIndex(i, j int) (int, bool)
+func (r *Result[T]) BinaryTree(compare func(T, T) int) (*binary_tree.BinaryTree[T], error)
+----
+
+`Build` accepts generic keys with a comparator. `BuildOrdered` handles natural
+ordering. Keys must be strictly increasing; inputs and returned node data are
+not aliased with the caller's key slice.
+
+The `successful` slice has one nonnegative finite weight per key. The
+`unsuccessful` slice is either empty, meaning all gap weights are zero, or has
+`n+1` weights. Gap zero represents unsuccessful searches below every key, gap
+`n` searches above every key, and gap `i` searches between keys `i-1` and `i`.
+
+`RootIndex` addresses a half-open key interval `[i,j)`. Reconstructed nodes
+expose `Key`, `Index`, `Left`, and `Right`. `BinaryTree` materializes exactly
+the same shape using the repository's `binary_tree` package; the materialized
+tree is independently mutable.
+
+== Cost model and ties
+
+A successful search for a key at depth `d` costs `d+1`, with the root at depth
+zero. An unsuccessful search reaching a null gap at depth `d` costs `d`.
+`ExpectedCost` is the sum of each weight multiplied by its corresponding cost.
+The empty tree's cost is its single unsuccessful gap weight, or zero when gap
+weights are omitted.
+
+For a half-open interval `[i,j)` and candidate root `r`, the implementation
+uses the standard recurrence:
+
+----
+cost(i,j) = weight(i,j) + min(cost(i,r) + cost(r+1,j)), i <= r < j
+weight(i,j) = sum(successful[i:j]) + sum(unsuccessful[i:j+1])
+----
+
+Equal-cost choices select the lowest root index, making results deterministic.
+
+== Errors
+
+The package returns errors matching `ErrNilCompare`, `ErrNilResult`,
+`ErrWeightLength`, `ErrInvalidWeight`, and `ErrUnorderedKeys`. Invalid weights
+include negative values, NaN, and infinities. Validation completes before any
+result is returned.
+
+== Complexity and limits
+
+Construction uses O(n^3) time and O(n^2) space, including the root-choice table.
+Reconstruction and binary-tree materialization use O(n) additional nodes.
+This is a static optimization: it does not rebalance the materialized tree
+under later insertion or deletion. Knuth's quadrilateral-inequality optimization
+and approximate weight-balancing heuristics remain optional extensions.
+
+== Verification and benchmarks
+
+Tests cover empty, singleton, successful-only, unsuccessful-gap, balanced and
+skewed cases; validation; deterministic roots; key ownership; adapter shape;
+and concurrent independent builds. Randomized cases through six keys compare
+the dynamic program and reconstructed tree against exhaustive enumeration of
+every binary search tree shape.
+
+Benchmark medians on darwin/arm64, Apple M4 Max, 2026-12-18:
+
+[options="header"]
+|===
+| Keys | Time | Bytes/op | Allocations/op
+| 32 | 6.783 µs | 30,064 | 38 |
+| 128 | 400.591 µs | 424,145 | 134 |
+|===
+
+== Files
+
+* `optimal_bst.go`: dynamic program, result queries, reconstruction, and adapter.
+* `optimal_bst_test.go`: hand-computed, exhaustive, ownership, and race tests.
+* `example_test.go`: executable examples.

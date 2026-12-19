@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–10 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–11 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 11: optimal static binary search trees** in a new `optimal_bst` package. Read item 11 below before designing the API. Its required exit gate covers unsuccessful-search weights, reconstruction validity, and randomized exhaustive comparison.
+Resume with **Phase 12: minimum-cost convex-polygon triangulation** in a new `polygon_triangulation` package. Read item 12 below before designing the API. Its required exit gate covers orientation, collinear consecutive vertices, deterministic ties, non-crossing reconstruction, and exhaustive small-polygon comparison.
 
-The Phase 10 checkpoint covers focused race-enabled TSP tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 11 checkpoint covers focused race-enabled optimal-BST tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst
 make build test vet
 ```
 
@@ -320,13 +320,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 11. Optimal static binary search trees
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a new `optimal_bst` package with an adapter that can materialize a `binary_tree` shape.
+
+**Implementation decisions:** `Build` and `BuildOrdered` use interval dynamic programming with successful and unsuccessful weights. Equal-cost roots choose the lowest key index. Results expose the minimum cost, reconstructed immutable nodes, and root choices for half-open key intervals. `BinaryTree` materializes the exact shape through preorder insertion. Knuth's optimization remains deferred.
 
 **Usefulness:** When keys and access frequencies are known and the tree is static, dynamic programming minimizes expected search cost. It is useful for immutable dictionaries, compressed representations, and teaching optimal substructure, but less general than self-adjusting or balanced trees.
 
 **Work:** Accept ordered keys plus successful and optionally unsuccessful search weights. Return expected cost, root choices, and reconstruct the tree. Begin with O(n³) time and O(n²) space; add the Knuth monotonicity optimization to reach O(n²) only with tests proving its preconditions.
 
 **Verification:** Empty and singleton inputs, equal and highly skewed weights, unsuccessful-search probabilities, reconstruction validity, and randomized comparison with exhaustive tree enumeration for small n.
+
+**Completion record:** Added generic and naturally ordered constructors, immutable reconstructed nodes, interval root queries, and exact-shape `binary_tree` materialization. Tests cover successful-only and unsuccessful-only weights, deterministic ties, invalid inputs, defensive key ownership, adapter shape, concurrent independent builds, and 180 randomized cases through six keys checked against exhaustive tree-shape enumeration. `go test -race -count=1 ./optimal_bst`, `go vet ./optimal_bst`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Apple M4 Max medians were 6.783 µs for n=32 and 400.591 µs for n=128.
+
+**Next checkpoint:** Begin Phase 12 in `polygon_triangulation`, including clockwise/counterclockwise vertices, generic triangle costs, deterministic minimum-cost reconstruction, and exhaustive small-polygon comparison.
 
 ### 12. Minimum-cost convex-polygon triangulation
 
