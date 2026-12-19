@@ -28,6 +28,7 @@ import (
 //   - an internal node with k keys has exactly k+1 children, and every
 //     subtree respects the key ranges of its separating keys,
 //   - all leaves are at the same depth,
+//   - every node's cached subtree size matches its keys and children,
 //   - the total number of keys equals tree.Length().
 //
 // It returns the number of keys in the tree.
@@ -71,6 +72,9 @@ func checkBTreeInvariants[T any](t *testing.T, tree *BTree[T]) int {
 			} else if depth != leafDepth {
 				t.Fatalf("leaf at depth %d, another leaf is at depth %d", depth, leafDepth)
 			}
+			if n.size != len(n.keys) {
+				t.Fatalf("leaf %v has cached size %d, expected %d", n.keys, n.size, len(n.keys))
+			}
 			return len(n.keys)
 		}
 		if len(n.children) != len(n.keys)+1 {
@@ -86,6 +90,9 @@ func checkBTreeInvariants[T any](t *testing.T, tree *BTree[T]) int {
 				chi = &n.keys[i]
 			}
 			total += walk(c, depth+1, clo, chi)
+		}
+		if n.size != total {
+			t.Fatalf("node %v has cached size %d, expected %d", n.keys, n.size, total)
 		}
 		return total
 	}

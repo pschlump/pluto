@@ -80,6 +80,7 @@ import (
 type BTreeNode[T any] struct {
 	keys     []T
 	children []*BTreeNode[T]
+	size     int
 }
 
 // BTree is a generic B-tree of the given order (the maximum number of
@@ -160,6 +161,17 @@ func (tt *BTree[T]) compare(a, b T) int {
 // ceil(order/2)-1.
 func (tt *BTree[T]) minKeys() int {
 	return (tt.order+1)/2 - 1
+}
+
+func recountSize[T any](n *BTreeNode[T]) int {
+	if n == nil {
+		return 0
+	}
+	n.size = len(n.keys)
+	for _, child := range n.children {
+		n.size += child.size
+	}
+	return n.size
 }
 
 // findKey returns the index of the first key of x that is not less than
@@ -273,7 +285,7 @@ func (tt *BTree[T]) Insert(item T) (added bool) {
 		panic("b_tree: Insert called on a tree with no comparison function (create the tree with NewBTree or NewBTreeFunc)")
 	}
 	if tt.root == nil {
-		tt.root = &BTreeNode[T]{keys: []T{item}}
+		tt.root = &BTreeNode[T]{keys: []T{item}, size: 1}
 		tt.length = 1
 		return true
 	}
@@ -283,6 +295,7 @@ func (tt *BTree[T]) Insert(item T) (added bool) {
 			keys:     []T{median},
 			children: []*BTreeNode[T]{tt.root, right},
 		}
+		recountSize(tt.root)
 	}
 	return added
 }
@@ -306,10 +319,14 @@ func (tt *BTree[T]) insertRec(x *BTreeNode[T], item T) (median T, right *BTreeNo
 		copy(x.keys[i+1:], x.keys[i:])
 		x.keys[i] = item
 		tt.length++
+		x.size++
 		added = true
 	} else {
 		m, r, a, split := tt.insertRec(x.children[i], item)
 		added = a
+		if added {
+			x.size++
+		}
 		if split {
 			// Pull the median of the split child up into x at position i.
 			x.keys = append(x.keys, m)
@@ -333,6 +350,8 @@ func (tt *BTree[T]) insertRec(x *BTreeNode[T], item T) (median T, right *BTreeNo
 		x.children = x.children[:mid+1]
 	}
 	x.keys = x.keys[:mid]
+	recountSize(x)
+	recountSize(right)
 	return median, right, added, true
 }
 
@@ -361,12 +380,14 @@ func (tt *BTree[T]) deleteRec(x *BTreeNode[T], find T) (found bool) {
 		if x.children == nil {
 			copy(x.keys[i:], x.keys[i+1:])
 			x.keys = x.keys[:len(x.keys)-1]
+			x.size--
 			return true
 		}
 		// Internal node: replace the key with its in-order predecessor
 		// (the maximum key of the subtree to its left) and delete that.
 		pred := tt.deleteMaxRec(x.children[i])
 		x.keys[i] = pred
+		x.size--
 		tt.fixUnderflow(x, i)
 		return true
 	}
@@ -376,6 +397,7 @@ func (tt *BTree[T]) deleteRec(x *BTreeNode[T], find T) (found bool) {
 	if !tt.deleteRec(x.children[i], find) {
 		return false
 	}
+	x.size--
 	tt.fixUnderflow(x, i)
 	return true
 }
@@ -385,6 +407,7 @@ func (tt *BTree[T]) deleteRec(x *BTreeNode[T], find T) (found bool) {
 // occupancy are repaired on the way back up; x itself may end up with
 // minKeys()-1 keys, which the caller (or shrinkRoot, at the top) fixes.
 func (tt *BTree[T]) deleteMinRec(x *BTreeNode[T]) (min T) {
+	x.size--
 	if x.children == nil {
 		min = x.keys[0]
 		copy(x.keys[0:], x.keys[1:])
@@ -400,6 +423,7 @@ func (tt *BTree[T]) deleteMinRec(x *BTreeNode[T]) (min T) {
 // at x, which must be non-empty.  As with deleteMinRec the last node may
 // underflow for the caller to fix.
 func (tt *BTree[T]) deleteMaxRec(x *BTreeNode[T]) (max T) {
+	x.size--
 	if x.children == nil {
 		max = x.keys[len(x.keys)-1]
 		x.keys = x.keys[:len(x.keys)-1]
@@ -428,12 +452,16 @@ func (tt *BTree[T]) fixUnderflow(x *BTreeNode[T], i int) {
 		child.keys[0] = x.keys[i-1]
 		x.keys[i-1] = left.keys[len(left.keys)-1]
 		left.keys = left.keys[:len(left.keys)-1]
+		movedSize := 0
 		if left.children != nil {
 			child.children = append(child.children, nil)
 			copy(child.children[1:], child.children)
 			child.children[0] = left.children[len(left.children)-1]
+			movedSize = child.children[0].size
 			left.children = left.children[:len(left.children)-1]
 		}
+		left.size -= 1 + movedSize
+		child.size += 1 + movedSize
 		return
 	}
 	if i < len(x.children)-1 && len(x.children[i+1].keys) > tt.minKeys() {
@@ -444,12 +472,16 @@ func (tt *BTree[T]) fixUnderflow(x *BTreeNode[T], i int) {
 		x.keys[i] = right.keys[0]
 		copy(right.keys[0:], right.keys[1:])
 		right.keys = right.keys[:len(right.keys)-1]
+		movedSize := 0
 		if right.children != nil {
 			child.children = append(child.children, right.children[0])
+			movedSize = right.children[0].size
 			copy(right.children[0:], right.children[1:])
 			right.children[len(right.children)-1] = nil
 			right.children = right.children[:len(right.children)-1]
 		}
+		right.size -= 1 + movedSize
+		child.size += 1 + movedSize
 		return
 	}
 	// No sibling can spare a key: merge the child with a sibling through
@@ -470,6 +502,7 @@ func (tt *BTree[T]) mergeChildren(x *BTreeNode[T], i int) {
 	if b.children != nil {
 		a.children = append(a.children, b.children...)
 	}
+	a.size += 1 + b.size
 	copy(x.keys[i:], x.keys[i+1:])
 	x.keys = x.keys[:len(x.keys)-1]
 	copy(x.children[i+1:], x.children[i+2:])

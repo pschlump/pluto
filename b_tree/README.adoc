@@ -61,6 +61,8 @@ on pkg.go.dev.
 | `DeleteSlice` / `DeleteFunc`      | Batch / predicate bulk delete                     | O(n log n)
 | `Slice` / `String` / `StringFunc` | Materialize / render, in-order (ascending)        | O(n)
 | `Equal` / `Clone`                 | Same-set equality / deep copy                     | O(n log n) / O(n)
+| `Split`                           | Consume and partition at a pivot                | O(log n) structural work
+| `Join`                            | Consume and concatenate ordered trees           | O(log n) structural work
 |===
 
 `Insert` returns `true` when a new element was added and `false` when a
@@ -68,6 +70,43 @@ duplicate replaced the stored value.  `Len` is an alias for `Length`,
 matching link:../avl_tree/[`avl_tree`].  `DeleteAtHead` and
 `DeleteAtTail` each make a single descent down the left/right spine —
 there is no separate search for the victim key.
+
+=== Split and join
+
+`tree.Split(pivot)` consumes `tree` and returns two trees with the same order
+and comparison function. The left result contains elements comparing less than
+`pivot`; the right result contains elements comparing greater than or equal to
+it. An equal pivot is therefore retained in the right tree. A missing pivot
+partitions between its neighbors. The receiver is empty after success.
+
+[source,go]
+----
+left, right, err := tree.Split(pivot)
+----
+
+`Join(left, right)` consumes two trees and returns their concatenation. Empty
+operands are allowed. Otherwise every left element must compare strictly less
+than every right element; the boundary check is `left.Max < right.Min`. The
+inputs must be distinct, initialized, have equal orders, and use consistent
+comparison functions. Go function values cannot be compared, so comparator
+consistency is a caller precondition. The result keeps left's comparison
+function, and both inputs are empty after success.
+
+[source,go]
+----
+joined, err := b_tree.Join(left, right)
+----
+
+`ErrUninitialized`, `ErrSameTree`, `ErrOrderMismatch`, and
+`ErrOverlappingKeys` describe validation failures. Validation errors leave all
+inputs unchanged. `Split` validates its receiver before changing it.
+
+Both operations reuse untouched subtrees and rebalance only search spines and
+seam nodes. For a fixed B-tree order they perform O(log n) structural work and
+use O(log n) auxiliary space; they never rebuild the set by reinserting every
+element. Cached per-node subtree sizes keep result `Len` queries O(1) without
+an O(n) recount. These operations are safe only when each tree is used by one
+goroutine at a time.
 
 === Set-convenience capabilities
 
@@ -161,7 +200,9 @@ with no sane fallback:
 | `Insert` on a zero-value tree                | no comparison function; the message names the constructors
 |===
 
-Everything else tolerates a nil tree and the zero value as an empty tree:
+Apart from `Split` and `Join`, whose invalid or uninitialized operands return
+the errors described above, everything else tolerates a nil tree and the zero
+value as an empty tree:
 `Search` finds nothing, `Delete`/`DeleteAtHead`/`DeleteAtTail` return
 false, `FindMin`/`FindMax` report not-found, `Len` and `Depth` are 0,
 and the iterators yield nothing.
@@ -179,11 +220,30 @@ is equality with an empty tree, `DeleteFunc` on nil returns false).
 guard the tree with your own `sync.RWMutex` if you share it between
 goroutines.
 
+== Benchmarks
+
+Measured with `go test ./b_tree -run '^$' -bench 'Benchmark(Split|Join)' -benchtime=1s -count=3`
+on darwin/arm64, Apple M4 Max (medians):
+
+|===
+| Benchmark | Time/op | Bytes/op | Allocs/op
+
+| Split/join round trip, n=1,024, order 8  | 4.271 µs  | 23,312 | 171
+| Split/join round trip, n=16,384, order 8 | 11.518 µs | 55,416 | 377
+|===
+
+The round trip partitions at the middle key, immediately joins the two results,
+and discards the joined tree. Its flat growth as tree height increases reflects
+structural spine rebalancing and subtree reuse.
+
 == Formal verification
 
 Phase 17 proves strict interleaved order, node occupancy, uniform leaf depth,
 and local split, median-promotion, and sibling-merge transformations over
-arbitrary finite Dafny B-tree values. A separately compiled Dafny specification
+arbitrary finite Dafny B-tree values. The newer consuming split/join operations
+and cached subtree sizes are outside that formal proof; their production pointer
+rebalancing is checked by exhaustive boundary, randomized round-trip, deep-tree,
+and full-invariant tests. A separately compiled Dafny specification
 is differentially checked against the real Go API for 80 seeded 100-operation
 traces at every order from 3 through 8. Gobra proves bounded sorted-node
 sequence operations. Production pointer rebalancing is covered by differential

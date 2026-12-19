@@ -135,6 +135,7 @@ func (tt *BTree[T]) Clone() *BTree[T] {
 		}
 		dup := &BTreeNode[T]{
 			keys: append([]T(nil), n.keys...),
+			size: n.size,
 		}
 		if n.children != nil { // leaves keep nil children (the walk relies on it)
 			dup.children = make([]*BTreeNode[T], len(n.children))

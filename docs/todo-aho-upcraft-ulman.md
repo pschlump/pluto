@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–4 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`. Hunt–Szymanski remains explicitly deferred until the ordered-set work in Phase 8; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–8 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 5: stable bounded-key counting sort** in a new `bin_sort` or `counting_sort` package. Read item 5 below before designing the API. Its required exit gate covers stability, invalid ranges, and randomized comparison with `sort.SliceStable`.
+Resume with **Phase 9: minimax/negamax with alpha-beta pruning** in a new `game_search` package. Read item 9 below before designing the API. Its required exit gate covers pruning equivalence and complete small-game tests.
 
-The Phase 4 checkpoint passed `go test -race ./external_sort`, its benchmark matrix, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 8 checkpoint covers focused race-enabled B-tree tests, split/join benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree
 make build test vet
 ```
 
@@ -258,7 +258,11 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 8. Ordered-set split and join
 
+**Status:** Complete (2026-12-18).
+
 **Target:** extend `b_tree`, whose order-3 form already supplies the book's 2–3-tree behavior; consider `avl_tree` afterward.
+
+**Implementation decisions:** Consuming `(*BTree[T]).Split(pivot)` returns elements `< pivot` on the left and `>= pivot` on the right, retaining an equal pivot in the right result. `Join(left, right)` accepts empty operands and otherwise requires `left.Max < right.Min`, distinct initialized trees, equal orders, and consistent caller comparators. Success empties all consumed inputs; validation errors leave them unchanged. Recursive search-spine partitioning and height-aware three-way concatenation reuse untouched subtrees and split overflowing seam nodes. Private cached subtree sizes are maintained by insertion, deletion, cloning, split, and join so result lengths remain O(1). The public errors are `ErrUninitialized`, `ErrSameTree`, `ErrOrderMismatch`, and `ErrOverlappingKeys`.
 
 **Why now:** Split and join enable efficient range partitioning and recombination without rebuilding a set. They also supply the ordered-set operations used by the book's sparse LCS formulation. This is a new operation, whereas a literal standalone 2–3 tree would duplicate existing B-tree functionality.
 
@@ -271,6 +275,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Expose a concatenating join for ordered sets and a separate three-way split if that simplifies LCS and range workloads.
 
 **Verification:** Empty and singleton trees, every possible split key, joins at unequal heights, duplicate and missing pivots, randomized model-based sequences, and full B-tree invariant checks after every mutation.
+
+**Completion record:** Split/join APIs, examples, documentation, structural rebalancing, and cached subtree-size maintenance are implemented. Tests exhaust orders 3–7 with 0–31 ordered elements at every pivot from before the minimum through after the maximum, run 400 randomized split/join round trips, cover deep unequal-height joins, empty operands, validation and input preservation, reverse comparators, structural node reuse, search/JSON behavior, and concurrent independent trees. Full invariant checks include node occupancy, key ordering, child counts, leaf depth, cached sizes, lengths, and in-order values. `go test -race -count=1 ./b_tree`, the split/join benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18.
+
+**Next checkpoint:** Begin Phase 9, minimax/negamax with alpha-beta pruning in `game_search`, including move ordering, depth limits, cancellation, and pruning-equivalence tests.
 
 ## P2: valuable domain-specific algorithms
 
