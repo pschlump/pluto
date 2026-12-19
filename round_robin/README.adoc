@@ -1,0 +1,69 @@
+= Round-Robin Tournament Schedules
+:toc:
+
+`round_robin` implements the circle method for complete single round-robin
+tournaments. Every pair of participants meets exactly once, with at most one
+match per participant in each round.
+
+== API
+
+[source,go]
+----
+type Match[T any] struct {
+    A, B           T
+    AIndex, BIndex int
+}
+
+type Round[T any] struct {
+    Matches  []Match[T]
+    Bye      T
+    ByeIndex int
+    HasBye   bool
+}
+
+func Schedule[T any](participants []T) []Round[T]
+----
+
+Participant values are generic. Positional indexes are included so equal labels
+remain distinguishable. `Schedule` does not modify or retain the input, and all
+returned slices are independently mutable.
+
+== Schedule conventions
+
+For even n, the schedule has n-1 rounds and n/2 matches per round. For odd n
+greater than one, a temporary bye position makes the circle even: the schedule
+has n rounds, (n-1)/2 matches per round, and exactly one bye for each
+participant across the tournament. Zero and one participant produce no rounds.
+
+The first participant stays fixed while the other positions rotate. Pairing
+opposite positions in the circle produces deterministic round and match order.
+The `A` and `B` labels identify opponents without asserting a home/away venue
+assignment.
+
+== Complexity
+
+Construction uses O(n^2) time and space, which is asymptotically optimal because
+the result contains n(n-1)/2 matches. Odd schedules add only one temporary
+sentinel position.
+
+== Verification and benchmarks
+
+Tests exhaustively check counts from zero through 64 participants, every
+unordered positional pair exactly once, no duplicate participant within a
+round, odd bye distribution, exact deterministic circle order, equal labels,
+input preservation, and concurrent independent calls.
+
+Benchmark medians on darwin/arm64, Apple M4 Max, 2026-12-18:
+
+[options="header"]
+|===
+| Participants | Time | Bytes/op | Allocations/op
+| 16 | 648.1 ns | 4,736 | 17 |
+| 128 | 35.816 µs | 267,265 | 129 |
+|===
+
+== Files
+
+* `round_robin.go`: generic circle-method construction.
+* `round_robin_test.go`: exhaustive pairing, bye, and race tests.
+* `example_test.go`: even and odd executable examples.

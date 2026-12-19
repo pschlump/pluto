@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–12 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`; Phase 12 added generic minimum-cost convex-polygon triangulation in `polygon_triangulation`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–13 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`; Phase 12 added generic minimum-cost convex-polygon triangulation in `polygon_triangulation`; Phase 13 added deterministic circle-method scheduling in `round_robin`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 13: round-robin tournament schedules** in a new `round_robin` package. Read item 13 below before designing the API. Its required exit gate covers odd-count byes, deterministic pairings, every unordered pair exactly once, and no duplicate participant within a round.
+Resume with **Phase 14: explicit buddy/free-list allocation** in a new `buddy_allocator` package. Read item 14 below before designing the API. Its required exit gate covers power-of-two splitting/coalescing, alignment, exhaustion, invalid and duplicate frees, randomized model checks, and comparison benchmarks.
 
-The Phase 12 checkpoint covers focused race-enabled triangulation tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 13 checkpoint covers focused race-enabled round-robin tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst ./polygon_triangulation
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst ./polygon_triangulation ./round_robin
 make build test vet
 ```
 
@@ -358,13 +358,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 13. Round-robin tournament schedules
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a small `round_robin` package.
+
+**Implementation decisions:** Generic `Schedule` uses the circle method with positional indexes, so equal labels remain distinguishable. Even n produces n-1 rounds; odd n greater than one produces n rounds with explicit bye values and indexes. Zero and one participant produce no rounds. Pairing order is deterministic and does not assert home/away venues.
 
 **Usefulness:** Produces each-pair-once fixtures with at most one match per participant per round. It is directly useful for leagues and small scheduling tools but has less algorithmic reuse than the items above.
 
 **Work:** Implement the circle method for any participant count, inserting a bye for odd counts rather than limiting input to powers of two. Return rounds of pairs with deterministic ordering and optional generic participant labels.
 
 **Verification:** Counts from zero through moderate sizes, odd byes, every unordered pair exactly once, and no participant twice in one round.
+
+**Completion record:** Added generic positional schedules, explicit byes, examples, documentation, Makefile, and benchmarks. Exhaustive tests cover every count from zero through 64, all unordered pairs, per-round participation, bye distribution, deterministic ordering, equal labels, input preservation, and concurrent independent calls. `go test -race -count=1 ./round_robin`, `go vet ./round_robin`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Apple M4 Max medians were 648.1 ns for n=16 and 35.816 µs for n=128.
+
+**Next checkpoint:** Begin Phase 14 in `buddy_allocator`, managing caller-owned storage offsets with power-of-two splitting, recursive coalescing, checked allocation/free, and a randomized model.
 
 ### 14. Explicit buddy/free-list allocation
 
