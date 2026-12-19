@@ -193,7 +193,9 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 5. Stable bin/counting sort
 
-**Target:** a new `bin_sort` or `counting_sort` package.
+**Status:** Complete (2026-12-18).
+
+**Target:** the new `counting_sort` package.
 
 **Why now:** Bounded integer keys permit O(n+k) sorting, where k is the key-range size. This is broadly useful for buckets, small integer codes, ages, bytes, and preprocessing for other algorithms. `string_sort` already implements byte-radix counting internally for strings, but Pluto has no generic stable key/value bin sort.
 
@@ -203,6 +205,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Offer either an allocating result or a clearly documented scratch-buffer API; stability requires preserving original order within each key.
 - Return an error for invalid ranges and guard against an impractically large k rather than silently exhausting memory.
 - Reuse the implementation for byte, rune, enumeration, and bounded integer examples.
+
+**Completion record:** `Sort[T any](data []T, minKey, maxKey int, keyFn func(T) int) ([]T, error)` returns a new slice, leaves input unchanged, preserves equal-key order, and calls the key function exactly once per record. The inclusive range supports negative keys; `MaxKeyRange` rejects ranges above 4,194,304 keys before allocation. Tests cover empty and singleton inputs, all-equal keys, unstable-input traps, byte/rune/enumeration keys, out-of-range keys, invalid and extreme ranges, one key call per record, randomized stable comparison, concurrent independent use, and input preservation. `go test -race -count=1 ./counting_sort`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Measured benchmarks are in `counting_sort/README.adoc`.
+
+**Next checkpoint:** Begin Phase 6, a general ordered tree with stable node handles, child navigation and mutation, explicit detachment semantics, and preorder, postorder, and level-order iterators.
 
 **Verification:** Negative keys, empty ranges, all keys equal, unstable-input traps, invalid or huge ranges, and randomized comparison with `sort.SliceStable`.
 

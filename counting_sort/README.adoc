@@ -1,0 +1,63 @@
+= counting_sort
+Philip Schlump <philip.schlump@gmail.com>
+:toc:
+
+`counting_sort` stably sorts generic values using a caller-supplied integer key function and an explicit inclusive key range. It uses key-indexed counting, so its running time does not depend on key comparisons.
+
+== API
+
+[source,go]
+----
+func Sort[T any](data []T, minKey, maxKey int, keyFn func(T) int) ([]T, error)
+----
+
+`Sort` returns a newly allocated, sorted slice and leaves `data` unchanged. Records with equal keys retain their original order. The key function is called exactly once per record.
+
+The inclusive range `[minKey, maxKey]` can include negative values. Use `[0, 255]` for bytes, `[0, 0x10FFFF]` for all Unicode runes, or the minimum and maximum values of an enumeration. Empty input returns a non-nil empty slice.
+
+[source,go]
+----
+type record struct {
+    Priority int
+    Name     string
+}
+
+sorted, err := counting_sort.Sort(records, -10, 10, func(value record) int {
+    return value.Priority
+})
+if err != nil {
+    // Handle invalid range or out-of-range record key.
+}
+----
+
+== Range validation and errors
+
+`MaxKeyRange` limits an inclusive range to 4,194,304 keys. The count table therefore uses at most 32 MiB on 64-bit platforms; the full Unicode rune range fits within the limit. Rejecting larger ranges before allocation prevents an accidental `math.MinInt` to `math.MaxInt` request from exhausting memory.
+
+[options="header"]
+|===
+| Error | Meaning
+| `ErrInvalidRange` | `minKey > maxKey`.
+| `ErrRangeTooLarge` | The range contains more than `MaxKeyRange` keys.
+| `ErrNilKeyFunc` | The key function is nil.
+| `ErrKeyOutOfRange` | A record key is outside the requested range.
+|===
+
+An out-of-range error is a `*KeyError` containing the record index, key, and requested range. It supports both `errors.As` and `errors.Is(err, ErrKeyOutOfRange)`. Errors return a nil result and do not modify the input.
+
+== Complexity
+
+For `n` records and `k` keys in the requested range, `Sort` takes O(n+k) time and O(n+k) auxiliary space. The returned result accounts for O(n) of that space; offsets and counts account for the remainder. Performance depends on the declared range width, including keys with no records.
+
+== Benchmarks
+
+Random integer inputs on darwin/arm64, Apple M4 Max; throughput is in MB/s, with `B` reporting bytes per operation and `A` allocations per operation.
+
+[options="header"]
+|===
+| Input | Counting sort | Stable comparison sort
+| n=1,000, k=16 | 2.910 µs; 2749.50 MB/s; 16512 B; 3 A | 32.665 µs; 244.91 MB/s; 8192 B; 1 A
+| n=100,000, k=256 | 253.228 µs; 3159.21 MB/s; 1607683 B; 3 A | 9.875 ms; 81.01 MB/s; 802817 B; 1 A
+|===
+
+Run `make benchmark` or `go test -bench . -benchmem -run '^$'` to reproduce.
