@@ -1,0 +1,98 @@
+= ordered_tree
+Philip Schlump <philip.schlump@gmail.com>
+:toc:
+
+`ordered_tree` implements a generic rooted tree with ordered children. It models document hierarchies, syntax trees, organization charts, and other structures where child order matters. It does not impose search-tree ordering or balancing.
+
+== Construction and empty trees
+
+[source,go]
+----
+empty := ordered_tree.New[string]()
+root, err := empty.SetRoot("document")
+
+tree := ordered_tree.NewWithRoot("document")
+----
+
+`New` creates an empty tree, while `NewWithRoot` creates a one-node tree. The zero value is also empty. `Root`, `Len`, and `IsEmpty` query the tree; an empty tree has a nil root and length zero. Nil trees support these read operations and traversals as empty trees.
+
+`NewNode(value)` creates an independent detached node for later insertion. Nodes are stable pointers: links can change, but a handle continues to identify the same value after moves.
+
+== Values and navigation
+
+[options="header"]
+|===
+| Operation | Result
+| `Value`, `SetValue` | Read or replace a node's value.
+| `Parent` | Parent, or nil for a root or detached subtree root.
+| `LeftmostChild`, `RightmostChild` | First or last direct child.
+| `LeftSibling`, `RightSibling` | Adjacent siblings.
+| `ChildCount` | Number of direct children.
+| `Children` | `iter.Seq[*Node[T]]` from left to right.
+| `IsAttached` | Whether the node is in its owner's attached tree.
+|===
+
+Nil node navigation methods return nil or zero. Values are stored and returned directly without interface conversion.
+
+== Insertion, detachment, and moves
+
+[source,go]
+----
+child, err := tree.AppendChild(parent, "last")
+child, err = tree.InsertChild(parent, 0, "first")
+err = tree.Attach(parent, 1, detachedSubtree)
+subtree, err := tree.Detach(child)
+----
+
+`AppendChild` and `InsertChild` create a node under an attached parent. `InsertChild` accepts indexes from zero through `ChildCount`, inclusive. `Attach` inserts an existing detached subtree at a specific child index. A nil parent means attaching the root: the destination must be empty and the index must be zero.
+
+`Detach` removes the node and its complete subtree. The returned subtree root has no parent or siblings, while all relationships inside the subtree remain unchanged. The same pointers can later be attached to the original tree or another tree. Cross-tree attachment updates every descendant's owner. `Clear` detaches the root and empties the tree without destroying the detached structure.
+
+The package prevents structural corruption with these errors:
+
+[options="header"]
+|===
+| Error | Meaning
+| `ErrNilNode` | A required parent or subtree is nil.
+| `ErrNotAttached` | A parent or detached target does not belong to this attached tree.
+| `ErrAttached` | The proposed subtree is already attached and cannot have another parent.
+| `ErrHasParent` | The proposed subtree root is a child within a detached structure.
+| `ErrRootExists` | A root was supplied for a nonempty tree.
+| `ErrInvalidIndex` | The child index is negative or greater than `ChildCount`.
+| `ErrCycle` | Attaching the subtree would place it beneath itself.
+|===
+
+Failed operations leave the tree unchanged. To move a subtree, detach it and then attach it; callers should validate the intended destination before detaching when an all-or-nothing move is needed.
+
+== Traversals
+
+`Preorder`, `Postorder`, and `LevelOrder` each return `iter.Seq[T]`:
+
+[source,go]
+----
+for value := range tree.Preorder() {
+    fmt.Println(value)
+}
+----
+
+Preorder visits each parent before its children. Postorder visits children before their parent. Level order visits one depth at a time. Children are always visited from left to right. Iterators support early termination and use explicit stacks or queues, so traversal recursion depth is not limited by the Go call stack.
+
+Structural mutation during iteration is unsupported. Independent trees can be used concurrently; an individual tree requires external synchronization for concurrent mutation. A Tree must not be copied after nodes have been attached.
+
+== Complexity
+
+Navigation, label access, and `Len` take O(1) time; `IsAttached` takes O(d), where d is the node depth. Insertion takes O(d+k), where k is the child position; child placement alone is O(k), with O(1) append and prepend. Detach takes O(d+s), where s is its subtree size. Attach takes O(d+s), including owner updates for the subtree. Each traversal visits every node once and uses auxiliary memory for its explicit stack or queue.
+
+== Benchmarks
+
+Traversing a 1,024-node chain on darwin/arm64, Apple M4 Max:
+
+[options="header"]
+|===
+| Traversal | Time | Throughput | Allocations
+| Preorder | 2.399 µs | 3415.12 MB/s | 64 B; 3 A
+| Postorder | 5.717 µs | 1432.81 MB/s | 29824 B; 12 A
+| Level order | 5.061 µs | 1618.71 MB/s | 29872 B; 14 A
+|===
+
+Run `make benchmark` to reproduce.

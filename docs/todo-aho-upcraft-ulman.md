@@ -214,7 +214,9 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 6. General ordered trees
 
-**Target:** a new `ordered_tree` package, separate from the search-oriented `binary_tree`.
+**Status:** Complete (2026-12-18).
+
+**Target:** the new `ordered_tree` package, separate from the search-oriented `binary_tree`.
 
 **Why now:** The book's tree ADT supports arbitrary ordered children and operations such as parent, leftmost child, and right sibling. Pluto's `binary_tree` is specifically a binary search tree. A general ordered tree is the natural representation for ASTs, file/document hierarchies, organization charts, and UI trees; the [DOM node model](https://dom.spec.whatwg.org/#interface-node) is a prominent example.
 
@@ -225,6 +227,10 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 - Add preorder, postorder, and level-order iterators. Go 1.23+ iterator conventions fit the module's existing `iter.Seq` usage.
 - Define whether detaching a node detaches its whole subtree, and prevent cycles or multiple parents.
 - Keep search-tree ordering and balancing out of this abstraction.
+
+**Completion record:** Generic `Tree` and stable `Node` pointers provide labels, parent/child/sibling navigation, indexed child insertion, whole-subtree detachment, indexed attachment, root operations, and cross-tree moves. Ownership checks reject detached or foreign parents, multiple parents, and cycles. Preorder, postorder, and level-order `iter.Seq[T]` traversals use explicit stacks or queues. Tests verify navigation and links after mutation, empty/root/leaf behavior, deep and wide trees, subtree preservation and cross-tree ownership, invalid operations, randomized leaf moves against a slice model, concurrent independent trees, and traversal order against a reference representation. `go test -race -count=1 ./ordered_tree`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Benchmarks and API semantics are recorded in `ordered_tree/README.adoc`.
+
+**Next checkpoint:** Begin Phase 7, deterministic greedy graph coloring on `graph.Graph`, followed by largest-degree-first and DSATUR heuristics with explicit assignment validation.
 
 **Verification:** Navigation invariants, root and leaf edge cases, deep and wide trees, subtree moves, invalid parent operations, and traversal order against a simple reference representation.
 
