@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "package": "external_sort",
+  "phase": 54,
+  "status": "verified_phase54",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "external_sort/external_sort.go",
+      "sha256": "681abec195caa3da14ea46e234d5e46b9c52147ff9881fb12f6d9fee20ba60ad"
+    }
+  ],
+  "covered_symbols": [
+    "Codec",
+    "CompareFunc",
+    "Config",
+    "Iterator",
+    "IteratorFunc",
+    "Len",
+    "Less",
+    "Next",
+    "Pop",
+    "Push",
+    "Sort",
+    "SortFunc",
+    "Swap"
+  ],
+  "properties": [
+    "stable bounded-run construction and serial-order ties",
+    "bounded-fan-in multipass merge with sorted multiset-preserving final output",
+    "fresh run naming, bounded open files, cancellation, and complete workspace cleanup"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/external_sort.dfy",
+        "verification/specs/external_sort_protocol.tla",
+        "verification/gobra/external_sort_protocol/external_sort_protocol.gobra",
+        "verification/phase54_regression_test.go"
+      ],
+      "differential_test": "TestPhase54"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,13 +1,13 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–53 complete (`verification/results/phase53-report.md`,
+Status: Phases 0–54 complete (`verification/results/phase54-report.md`,
 `verification/manifests/*.json`, `.github/workflows/verification.yml`).
-Phases 54–60 are planned below for the remaining 11 Aho–Hopcroft–Ullman roadmap
-additions; they are not yet proof claims. The verified set contains 198
+Phases 55–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
+additions; they are not yet proof claims. The verified set contains 199
 SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
 and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
 added the new `analysis` and `search` packages. The cumulative
-`make -C verification all` gate passed for Phases 0–53, including all proofs,
+`make -C verification all` gate passed for Phases 0–54, including all proofs,
 differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
 campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
 model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
@@ -1338,7 +1338,7 @@ length equal to the DP optimum, deterministic ties, and empty/nil inputs
 special-value policy are explicit assumptions; the deferred sparse
 Hunt–Szymanski optimization is outside this phase.
 
-* [ ] *Phase 54 (`verify/phase-54-external-sort`)* — 1 package with filesystem
+* [x] *Phase 54 (`verify/phase-54-external-sort`)* — 1 package with filesystem
 and streaming protocols: `external++_++sort`.
 ** _Routes:_ Dafny for stable run construction and iterative heap-merge
 refinement; TLA{plus}/PlusCal for run naming, workspace ownership, bounded open

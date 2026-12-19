@@ -1,0 +1,49 @@
+package external_sort_protocol
+
+ghost
+requires nextID >= 0
+ensures res ==> !(nextID elem ids)
+decreases 0
+pure func FreshName(nextID int, ids seq[int]) (res bool) {
+  return forall id int :: id elem ids ==> id < nextID
+}
+
+ghost
+requires runCount >= 1 && fanIn >= 2
+ensures res >= 1
+ensures runCount > 1 ==> res < runCount
+decreases 0
+pure func MergedRunCount(runCount int, fanIn int) (res int) {
+  return runCount <= fanIn ? 1 : runCount - fanIn + 1
+}
+
+ghost
+requires openRuns >= 0 && openRuns <= fanIn
+requires outputFiles == 0 || outputFiles == 1
+ensures res >= 0 && res <= fanIn + 1
+decreases 0
+pure func OpenFiles(openRuns int, outputFiles int, fanIn int) (res int) {
+  return openRuns + outputFiles
+}
+
+ghost
+requires retainedRuns >= 0 && openFiles >= 0
+ensures res == (retainedRuns == 0 && openFiles == 0 && !workspace && !outputOpen)
+decreases 0
+pure func CleanupComplete(retainedRuns int, openFiles int, workspace bool, outputOpen bool) (res bool) {
+  return retainedRuns == 0 && openFiles == 0 && !workspace && !outputOpen
+}
+
+ghost
+requires runCount >= 1 && fanIn >= 2
+ensures MergedRunCount(runCount, fanIn) >= 1
+ensures runCount > 1 ==> MergedRunCount(runCount, fanIn) < runCount
+decreases 0
+func MergeTerminates(runCount int, fanIn int) {}
+
+ghost
+requires openRuns >= 0 && openRuns <= fanIn
+requires outputFiles == 0 || outputFiles == 1
+ensures OpenFiles(openRuns, outputFiles, fanIn) <= fanIn + 1
+decreases 0
+func BoundedDescriptors(openRuns int, outputFiles int, fanIn int) {}

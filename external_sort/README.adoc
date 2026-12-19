@@ -163,3 +163,11 @@ go test -run '^$' -bench BenchmarkSort -benchmem -benchtime=200ms ./external_sor
 Independent sorts hold no shared mutable state and may run concurrently. A
 caller must synchronize an iterator, codec, comparator, or output callback that
 is shared between sorts. No `_ts` twin is needed.
+
+== Formal Verification
+
+Phase 54 pins the production sources in `verification/manifests/external_sort.json`.
+The DAFNY model covers stable bounded-run construction and serial-order ties, bounded-fan-in multipass merge with sorted multiset-preserving final output, fresh run naming, bounded open files, cancellation, and complete workspace cleanup. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

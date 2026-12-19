@@ -1,5 +1,5 @@
-# Isolated verification harness for github.com/pschlump/pluto (Phases 0–53).
-# Phase 53: selection, counting sort, and longest common subsequence.
+# Isolated verification harness for github.com/pschlump/pluto (Phases 0–54).
+# Phase 54: stable multipass external sorting and workspace protocols.
 # Pluto's production go.mod remains zero-dependency (stdlib only).
 
 include tools.versions
@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations phase54-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -160,6 +160,7 @@ dafny:
 	dafny verify --solver-path "$(Z3_416_EXE)" dafny/analysis_search.dfy dafny/phase52_driver.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/sequence_algorithms.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/phase53_driver.dfy
+	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/external_sort.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -173,6 +174,7 @@ tla:
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/disk_indexes.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/disk_database.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/ts_new_twins.tla
+	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/external_sort_protocol.tla
 
 GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 stack_int queue_int evicting_queue_int bag_int \
@@ -210,7 +212,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/dll/dll.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/binomial_queue/binomial_queue.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hash_tab/hash_tab.gobra
-	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/cuckoo/cuckoo.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" --chop 10 -i gobra/cuckoo/cuckoo.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/set_view/set_view.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/bimap/bimap.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/linked_hash_map/linked_hash_map.gobra
@@ -261,6 +263,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/hnsw/hnsw.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/ts_new_twins/ts_new_twins.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/analysis_search/analysis_search.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/external_sort_protocol/external_sort_protocol.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -372,6 +375,9 @@ phase46-mutations:
 
 phase53-mutations:
 	python3 phase53_mutations.py
+
+phase54-mutations:
+	python3 phase54_mutations.py
 
 phase52-mutations:
 	python3 phase52_mutations.py

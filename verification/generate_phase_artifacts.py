@@ -33,6 +33,7 @@ PHASES = {
     51: (["roaring_ts", "cuckoo_filter_ts", "r_tree_ts"], ["RWMutex exclusion and snapshot isolation", "Lock/Nl compound ownership", "operand-at-a-time algebra without lock cycles"], ["verification/specs/ts_new_twins.tla", "verification/gobra/ts_new_twins/ts_new_twins.gobra"]),
     52: (["analysis", "search"], ["Unicode token offsets, position gaps, and structured-filter adjacency", "Boolean/phrase acceptance, stable top-k, and cursor generation isolation", "filtered-vector exactness and committed-only WAL recovery with bounded frames"], ["verification/dafny/analysis_search.dfy", "verification/gobra/analysis_search/analysis_search.gobra"]),
     53: (["selection", "counting_sort", "lcs_subsequence"], ["order-statistic sorted specification, duplicate multiset conservation, partition refinement, and median-group/introselect termination recurrences", "stable counting-sort key and original-serial order with prefix/rank differential checks", "LCS length recurrence, common-subsequence witnesses, Hirschberg differential equivalence, and linear auxiliary-row bounds"], ["verification/dafny/sequence_algorithms.dfy"]),
+    54: (["external_sort"], ["stable bounded-run construction and serial-order ties", "bounded-fan-in multipass merge with sorted multiset-preserving final output", "fresh run naming, bounded open files, cancellation, and complete workspace cleanup"], ["verification/dafny/external_sort.dfy", "verification/specs/external_sort_protocol.tla", "verification/gobra/external_sort_protocol/external_sort_protocol.gobra"]),
 }
 
 
