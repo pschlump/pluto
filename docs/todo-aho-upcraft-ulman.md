@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–8 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–9 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 9: minimax/negamax with alpha-beta pruning** in a new `game_search` package. Read item 9 below before designing the API. Its required exit gate covers pruning equivalence and complete small-game tests.
+Resume with **Phase 10: TSP construction and local search** in a new `tsp` package. Read item 10 below before designing the API. Its required exit gate covers symmetric-distance validation, deterministic improvement, and exact small-instance comparison for branch-and-bound.
 
-The Phase 8 checkpoint covers focused race-enabled B-tree tests, split/join benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 9 checkpoint covers focused race-enabled game-search tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search
 make build test vet
 ```
 
@@ -284,13 +284,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 9. Minimax with alpha-beta pruning
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a new `game_search` package.
+
+**Implementation decisions:** A generic `Game[M]` interface supplies legal moves, apply/undo, terminal detection, and current-player evaluation. `Minimax` and `AlphaBeta` return score, selected root move, and visited-node count. Depth zero evaluates without requesting moves; nonterminal positions without moves return `ErrNoMoves`. Alpha-beta stably orders descending caller priorities and checks cancellation at every position. Successful applies are always undone, including error paths. Transposition tables and iterative deepening remain deferred.
 
 **Usefulness:** This is the standard decision procedure for deterministic two-player zero-sum games and a useful example of adversarial backtracking. Alpha-beta pruning preserves the minimax result while avoiding branches that cannot affect the decision ([Knuth–Moore analysis](https://doi.org/10.1016/0004-3702(75)90003-3); [historical survey](https://arxiv.org/html/1902.04522v5)).
 
 **Work:** Define a small game-state interface for legal moves, applying/undoing moves, terminal tests, and evaluation. Add negamax-style minimax, alpha-beta, depth limits, move-ordering hooks, and cancellation. Leave transposition tables and iterative deepening for a second stage.
 
 **Verification:** Small hand-computed game trees, pruning-equivalence tests against plain minimax, move-ordering invariance, depth cutoffs, and complete games such as tic-tac-toe.
+
+**Completion record:** Added the public game API, examples, documentation, Makefile, cancellation/error tests, 300 randomized full-depth equivalence cases, every depth cutoff through five plies, and complete empty-board tic-tac-toe searches with both algorithms. `go test -race -count=1 ./game_search`, `go vet ./game_search`, the minimax/alpha-beta benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. On Apple M4 Max, the six-ply benchmark median was 692.258 µs for minimax and 9.911 µs for alpha-beta with favorable natural ordering.
+
+**Next checkpoint:** Begin Phase 10 in `tsp`, including nearest-neighbor construction, repeatable deterministic 2-opt, and exact branch-and-bound for small symmetric instances.
 
 ### 10. TSP construction and local search
 

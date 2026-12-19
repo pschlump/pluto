@@ -1,0 +1,111 @@
+= Game search
+:toc:
+
+The `game_search` package implements depth-limited negamax and alpha-beta pruning
+for deterministic two-player zero-sum games. It uses only the Go standard
+library and supports caller-defined move types.
+
+== Game contract
+
+[source,go]
+----
+type Game[M any] interface {
+    LegalMoves() []M
+    Apply(move M) error
+    Undo(move M) error
+    Terminal() bool
+    Evaluate() float64
+}
+----
+
+`Evaluate` returns a score for the player to move, not for a fixed color. Every
+recursive ply therefore negates the child's score. In particular, the value of a
+one-ply move is the negation of the resulting position's evaluation.
+
+`Apply` and `Undo` must restore all state, including the player to move. Search
+always calls `Undo` after a successful `Apply`, including when a descendant
+returns an error or the context is canceled. Moves passed to `Apply` come from
+`LegalMoves`. A nonterminal position above the depth limit must have at least
+one legal move or search returns `ErrNoMoves`.
+
+A game position is mutable and must not be searched concurrently. Independent
+positions may be searched concurrently.
+
+== Searching
+
+[source,go]
+----
+result, err := game_search.Minimax(ctx, game, depth)
+result, err = game_search.AlphaBeta(ctx, game, depth, order)
+----
+
+Depth is the maximum number of plies. Depth zero evaluates the root without
+requesting moves; a negative depth returns `ErrInvalidDepth`. Terminal positions
+are evaluated at any depth. A nil context is invalid, as with other Go
+context-aware APIs.
+
+`Result.Score` is the root player's score. `Result.Move` and `Result.HasMove`
+identify the selected root move; terminal and depth-zero searches have no move.
+`Result.Nodes` counts every visited position, including the root. Equal-scoring
+moves use visit order.
+
+`Minimax` exhaustively visits every position through the depth limit.
+`AlphaBeta` returns the same score while pruning branches that cannot affect
+the result. Its optional `OrderFunc[M]` assigns descending move priorities:
+
+[source,go]
+----
+order := func(move Move) float64 { return historyScore[move] }
+result, err := game_search.AlphaBeta(ctx, game, 8, order)
+----
+
+The callback runs once per legal move at each visited internal position. Stable
+sorting preserves `LegalMoves` order for equal priorities. Ordering changes node
+counts and may select a different equal-scoring move, but never changes the
+minimax score.
+
+Context cancellation is checked at every visited position and returned through
+`errors.Is`. Apply and undo failures are wrapped with operation context. If a
+descendant and its undo both fail, their errors are joined.
+
+== Complexity and scope
+
+For branching factor b and depth d, minimax visits O(b^d) positions. Alpha-beta
+has the same worst-case bound and can approach O(b^(d/2)) with effective move
+ordering. Both use O(d) search stack space beyond caller-owned game state;
+alpha-beta move ordering additionally uses O(b) temporary space per active
+position.
+
+Transposition tables, iterative deepening, quiescence search, and parallel search
+are deferred. The package does not attach game-specific meanings to scores;
+callers may use wins/losses, material, or bounded heuristic values.
+
+== Benchmarks
+
+Measured with `go test ./game_search -run '^$' -bench . -benchmem -count=3`
+on darwin/arm64, Apple M4 Max (medians). The fixture is a six-ply tree with
+four to six children per internal position.
+
+|===
+| Search | Time/op | Bytes/op | Allocs/op
+
+| Minimax    | 692.258 µs | 543,286 | 6,996
+| Alpha-beta | 9.911 µs   | 13,232  | 249
+|===
+
+This fixture has repeated leaf values and favorable natural move ordering, so it
+illustrates effective pruning rather than a guaranteed improvement factor.
+
+== Verification
+
+Tests cover hand-computed trees, terminal and depth-zero positions, invalid
+depths, missing moves, apply/undo failures, cancellation and undo on error,
+300 randomized pruning-equivalence cases, depth-limited equivalence at every
+cutoff through five plies, move ordering, complete tic-tac-toe searches, and
+concurrent independent positions. Focused verification uses:
+
+[source,sh]
+----
+go test -race -count=1 ./game_search
+go vet ./game_search
+----
