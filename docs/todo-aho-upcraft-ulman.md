@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–9 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–10 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 10: TSP construction and local search** in a new `tsp` package. Read item 10 below before designing the API. Its required exit gate covers symmetric-distance validation, deterministic improvement, and exact small-instance comparison for branch-and-bound.
+Resume with **Phase 11: optimal static binary search trees** in a new `optimal_bst` package. Read item 11 below before designing the API. Its required exit gate covers unsuccessful-search weights, reconstruction validity, and randomized exhaustive comparison.
 
-The Phase 9 checkpoint covers focused race-enabled game-search tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 10 checkpoint covers focused race-enabled TSP tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp
 make build test vet
 ```
 
@@ -302,13 +302,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 10. TSP construction and local search
 
-**Target:** a new `tsp` package, with `geometry.Point` adapters where appropriate.
+**Status:** Complete (2026-12-18).
+
+**Target:** a new `tsp` package, with adapters for the repository's `g_lib.Point2D` geometry type.
+
+**Implementation decisions:** `NewMatrix` validates and copies finite, nonnegative, exactly symmetric matrices. `NearestNeighbor` uses lowest-index ties; `TwoOpt` repeats deterministic best-improvement exchanges and ignores equal-cost moves; `Improve` composes them. `Exact` fixes vertex zero, seeds branch-and-bound with the heuristic incumbent, uses an admissible outgoing-edge lower bound, and returns the lexicographically smallest equal-cost optimum. Tours expose defensive route copies and closed-tour costs. Full Lin–Kernighan remains deferred.
 
 **Usefulness:** The traveling salesman problem is a canonical routing model. The book covers construction, local improvement, and branch-and-bound. In practice, tour improvement is especially useful: 2-opt removes crossings and shortens tours, while Lin–Kernighan generalizes the exchange idea ([Lin–Kernighan](https://doi.org/10.1287/opre.21.2.498); [LKH implementation research](https://doi.org/10.1016/S0377-2217(99)00284-2)).
 
 **Work:** Start with symmetric distances, nearest-neighbor insertion, repeatable 2-opt, and a best-tour result. Add don't-look bits or neighbor lists only after profiling. Add branch-and-bound for small exact instances as a separate operation; treat full Lin–Kernighan as a later project.
 
 **Verification:** Empty/single/two-node inputs, known square and line tours, symmetric-distance validation, monotonic improvement, deterministic tie handling, and exact small-instance comparison for branch-and-bound. Heuristic tests must check validity and improvement, not an unsupported optimum guarantee.
+
+**Completion record:** Added matrix and point adapters, nearest-neighbor construction, deterministic 2-opt, exact branch-and-bound, examples, documentation, Makefile, and benchmarks. Tests include 330 randomized 2-opt cases with exhaustive local-optimality checks and 280 exact-versus-brute-force cases through eight vertices, plus cancellation and concurrent independent searches. `go test -race -count=1 ./tsp`, `go vet ./tsp`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Apple M4 Max medians were 5.597 µs for n=32 improvement, 248.379 µs for n=128 improvement, and 53.411 µs for exact n=9 Euclidean search.
+
+**Next checkpoint:** Begin Phase 11 in `optimal_bst`, including successful/unsuccessful weights, expected-cost dynamic programming, root choices, reconstruction, and exhaustive small-tree comparison.
 
 ### 11. Optimal static binary search trees
 

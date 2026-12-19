@@ -1,0 +1,110 @@
+= Traveling-salesman tours
+:toc:
+
+The `tsp` package constructs, improves, and exactly solves small symmetric
+traveling-salesman instances. It uses only the Go standard library and the
+repository's `g_lib.Point2D` geometry type.
+
+== Distance matrices
+
+[source,go]
+----
+matrix, err := tsp.NewMatrix([][]float64{
+    {0, 2, 5},
+    {2, 0, 3},
+    {5, 3, 0},
+})
+----
+
+`NewMatrix` copies its input and requires a square, exactly symmetric matrix
+with finite nonnegative entries and a zero diagonal. It returns
+`ErrInvalidMatrix` for invalid data. `FromPoints` constructs Euclidean distances
+from `[]g_lib.Point2D`, preserving point indexes.
+
+A matrix is immutable after construction, and concurrent operations are safe.
+`Len` reports its vertex count. `Distance(i, j)` returns the distance and a flag
+indicating whether both indexes are valid. The zero value behaves as an empty
+matrix; a nil matrix returns `ErrInvalidMatrix` from operations that search or
+construct tours.
+
+== Tours and construction
+
+A `Tour` stores a closed vertex permutation. `Route` returns a defensive copy in
+visit order, without repeating the start at the end. `Cost` includes the final
+edge back to the start. Empty and singleton tours cost zero. `NewTour` validates
+a caller-supplied permutation and computes its cost.
+
+[source,go]
+----
+tour, err := matrix.NearestNeighbor(start)
+tour, err = matrix.Improve(start)
+----
+
+`NearestNeighbor` repeatedly selects the closest unvisited vertex, breaking ties
+by lower vertex index. `Improve` applies 2-opt to that initial tour. Empty input
+returns an empty tour; otherwise an out-of-range start returns `ErrInvalidStart`.
+
+== Deterministic 2-opt
+
+[source,go]
+----
+improved, err := matrix.TwoOpt(route)
+----
+
+`TwoOpt` validates the route and repeatedly performs the best strictly improving
+exchange until no such exchange remains. Equal-cost exchanges are ignored.
+Among equally improving exchanges, deterministic tie handling selects the
+lexicographically smallest resulting route. Every accepted move reduces the
+computed cost, and the result is locally optimal. Neither `TwoOpt` nor `Improve`
+claims a globally optimal tour.
+
+Each 2-opt pass examines O(n²) exchanges. The implementation uses best
+improvement rather than don't-look bits or neighbor lists.
+
+== Exact search
+
+[source,go]
+----
+best, err := matrix.Exact(ctx)
+----
+
+`Exact` uses depth-first branch-and-bound and returns a minimum-cost tour. It
+fixes vertex zero as the start to remove rotational duplicates and returns the
+lexicographically smallest route among equal-cost optima. The initial incumbent
+comes from `Improve(0)`. The lower bound combines the current path cost, the
+cheapest edge from the current vertex to an unvisited vertex, and each
+unvisited vertex's globally cheapest outgoing edge.
+
+The search supports context cancellation and returns `ctx.Err()` through
+`errors.Is`. Its worst-case running time is factorial in the number of vertices,
+so it is intended for small instances. Full Lin–Kernighan search is deferred.
+
+== Benchmarks
+
+Measured with `go test ./tsp -run '^$' -bench . -benchmem -count=3` on
+darwin/arm64, Apple M4 Max (medians):
+
+|===
+| Benchmark | Time/op | Bytes/op | Allocs/op
+
+| Nearest neighbor + 2-opt, n=32  | 5.597 µs   | 5,120  | 20
+| Nearest neighbor + 2-opt, n=128 | 248.379 µs | 58,624 | 59
+| Exact Euclidean search, n=9     | 53.411 µs  | 3,680  | 46
+|===
+
+Exact-search timing depends strongly on the instance and pruning effectiveness.
+
+== Verification
+
+Tests cover empty, singleton, and two-vertex inputs; square and line tours;
+invalid matrices and routes; defensive copies; deterministic 2-opt; monotonic
+improvement and exhaustive local-optimality checks on 330 randomized instances;
+280 exact searches compared with independent brute force through eight
+vertices; cancellation; and concurrent independent exact searches. Focused
+verification uses:
+
+[source,sh]
+----
+go test -race -count=1 ./tsp
+go vet ./tsp
+----
