@@ -1,25 +1,149 @@
 {
   "schema_version": 1,
   "package": "graph",
-  "phase": 21,
-  "status": "verified_phase21",
-  "updated": "2026-12-13",
+  "phase": 56,
+  "status": "verified_phase56",
+  "updated": "2026-12-19",
   "source_files": [
-    {"path":"graph/graph.go","sha256":"e6b89ed72ee1127c2f3ae10f78bf22710ae54bfb52ed84ec5c2707178f70cb4c"},
-    {"path":"graph/dfs.go","sha256":"270234c439e1a3b9373e2c449e1c7afe0681238879491cc0e3c2f7e8c4ae9216"},
-    {"path":"graph/bfs.go","sha256":"7a2e9ca2e768a786af0603079a5f39ccde892aeb6c8fd0261ca10f9d4720995f"},
-    {"path":"graph/cc.go","sha256":"5de4291e43da841d12893ab12c8db4d31fff5f4d5188ce3d179ed7a16331030b"},
-    {"path":"graph/cycle.go","sha256":"43837d6c3216f3d707f6c2a2546f0b6456f83f8207516df4821260e04db68701"},
-    {"path":"graph/twocolor.go","sha256":"d50d40e8beebf5f9f7596ada908910242c5f03da31a71a0b8bc20385a11f20ec"},
-    {"path":"graph/eulerian.go","sha256":"60d0a5e1c363ca4fa9e25b0575d469212134ea7e960ce9a9e46bafbb82900f7f"}
+    {
+      "path": "graph/bfs.go",
+      "sha256": "7a2e9ca2e768a786af0603079a5f39ccde892aeb6c8fd0261ca10f9d4720995f"
+    },
+    {
+      "path": "graph/biconnected.go",
+      "sha256": "e6cc15e4b8c33801a94c616c7e6646d5b0b8f3ac5dc3753e354c069a17aba081"
+    },
+    {
+      "path": "graph/cc.go",
+      "sha256": "5de4291e43da841d12893ab12c8db4d31fff5f4d5188ce3d179ed7a16331030b"
+    },
+    {
+      "path": "graph/cycle.go",
+      "sha256": "43837d6c3216f3d707f6c2a2546f0b6456f83f8207516df4821260e04db68701"
+    },
+    {
+      "path": "graph/dfs.go",
+      "sha256": "270234c439e1a3b9373e2c449e1c7afe0681238879491cc0e3c2f7e8c4ae9216"
+    },
+    {
+      "path": "graph/eulerian.go",
+      "sha256": "60d0a5e1c363ca4fa9e25b0575d469212134ea7e960ce9a9e46bafbb82900f7f"
+    },
+    {
+      "path": "graph/graph.go",
+      "sha256": "e6b89ed72ee1127c2f3ae10f78bf22710ae54bfb52ed84ec5c2707178f70cb4c"
+    },
+    {
+      "path": "graph/json.go",
+      "sha256": "38fbb385398d18a07a26ffe3374222b8c6ac2de33111b53abdd38728c5ca7c8f"
+    },
+    {
+      "path": "graph/twocolor.go",
+      "sha256": "d50d40e8beebf5f9f7596ada908910242c5f03da31a71a0b8bc20385a11f20ec"
+    }
   ],
-  "covered_symbols": ["Graph.AddEdge","NewDFSPaths","NewBFSPaths","NewCC","NewCycle","NewTwoColor","NewEulerianCycle","NewEulerianPath"],
-  "properties": ["adjacency_is_an_undirected_multiset","dfs_bfs_and_components_agree_on_reachability","bfs_distance_is_the_least_walk_length","returned_cycles_and_eulerian_walks_are_edge_certificates","proper_two_coloring_excludes_odd_cycles"],
+  "covered_symbols": [
+    "AddEdge",
+    "Adj",
+    "ArticulationPoints",
+    "BFSPaths",
+    "Biconnected",
+    "BiconnectedComponents",
+    "Bridges",
+    "CC",
+    "Color",
+    "Connected",
+    "Count",
+    "Cycle",
+    "DFSPaths",
+    "Degree",
+    "DistTo",
+    "E",
+    "Edge",
+    "EulerianCycle",
+    "EulerianPath",
+    "Graph",
+    "HasCycle",
+    "HasEdge",
+    "HasEulerianCycle",
+    "HasEulerianPath",
+    "HasPathTo",
+    "ID",
+    "IsBipartite",
+    "Len",
+    "MarshalJSON",
+    "NewBFSPaths",
+    "NewBiconnected",
+    "NewCC",
+    "NewCycle",
+    "NewDFSPaths",
+    "NewEulerianCycle",
+    "NewEulerianPath",
+    "NewGraph",
+    "NewTwoColor",
+    "Path",
+    "PathTo",
+    "TwoColor",
+    "UnmarshalJSON",
+    "V"
+  ],
+  "properties": [
+    "adjacency_is_an_undirected_multiset",
+    "dfs_bfs_and_components_agree_on_reachability",
+    "bfs_distance_is_the_least_walk_length",
+    "returned_cycles_and_eulerian_walks_are_edge_certificates",
+    "proper_two_coloring_excludes_odd_cycles",
+    "articulation points, bridges, and biconnected components",
+    "proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels",
+    "thread-safe snapshot isolation and detached result ownership"
+  ],
   "routes": [
-    {"tool":"dafny","tool_version":"4.11.0","solver":"z3 4.16.0","claim_type":"unbounded_finite_adjacency_semantics_with_bounded_executable_oracle","proof_files":["verification/dafny/graph.dfy","verification/dafny/phase21_driver.dfy"],"differential_test":"verification/dafny/phase21_diff_test.go#TestPhase21GraphSemanticDiff"},
-    {"tool":"gobra","tool_version":"v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)","solver":"z3 4.16.0","claim_type":"bounded_two_vertex_memory_reachability_and_distance_proof","proof_files":["verification/gobra/graph/graph.gobra"]},
-    {"tool":"go","tool_version":"1.27.4","claim_type":"deterministic_real_source_certificate_and_generator_regressions","proof_files":["verification/phase21_regression_test.go"]}
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "solver": "z3 4.16.0",
+      "claim_type": "unbounded_finite_adjacency_semantics_with_bounded_executable_oracle",
+      "proof_files": [
+        "verification/dafny/graph.dfy",
+        "verification/dafny/phase21_driver.dfy"
+      ],
+      "differential_test": "verification/dafny/phase21_diff_test.go#TestPhase21GraphSemanticDiff"
+    },
+    {
+      "tool": "gobra",
+      "tool_version": "v26.09 (d2c5af5450540c502855e53f4a5af1ba7630c41f)",
+      "solver": "z3 4.16.0",
+      "claim_type": "bounded_two_vertex_memory_reachability_and_distance_proof",
+      "proof_files": [
+        "verification/gobra/graph/graph.gobra"
+      ]
+    },
+    {
+      "tool": "go",
+      "tool_version": "1.27.4",
+      "claim_type": "deterministic_real_source_certificate_and_generator_regressions",
+      "proof_files": [
+        "verification/phase21_regression_test.go"
+      ]
+    },
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/graph_relations.dfy",
+        "verification/specs/graph_snapshot_protocol.tla",
+        "verification/gobra/graph_snapshot/graph_snapshot.gobra",
+        "verification/phase56_regression_test.go"
+      ],
+      "differential_test": "TestPhase56"
+    }
   ],
-  "assumptions": ["Dafny models finite immutable adjacency snapshots; mutation and Go tests bind the semantic model to production traversals.","Eulerian edge-consumption multiplicity is exercised on real Go certificates; the Dafny model proves the related walk and coloring properties."],
+  "assumptions": [
+    "Dafny models finite immutable adjacency snapshots; mutation and Go tests bind the semantic model to production traversals.",
+    "Eulerian edge-consumption multiplicity is exercised on real Go certificates; the Dafny model proves the related walk and coloring properties.",
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
   "escape_hatches": []
 }

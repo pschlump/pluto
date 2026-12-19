@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations phase54-mutations phase55-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations phase54-mutations phase55-mutations phase56-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -162,6 +162,7 @@ dafny:
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/phase53_driver.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/external_sort.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/ordered_tree.dfy
+	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/graph_relations.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -177,6 +178,7 @@ tla:
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/ts_new_twins.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/external_sort_protocol.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/ordered_tree_protocol.tla
+	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/graph_snapshot_protocol.tla
 
 GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 stack_int queue_int evicting_queue_int bag_int \
@@ -267,6 +269,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/analysis_search/analysis_search.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/external_sort_protocol/external_sort_protocol.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/ordered_tree/ordered_tree.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/graph_snapshot/graph_snapshot.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -384,6 +387,9 @@ phase54-mutations:
 
 phase55-mutations:
 	python3 phase55_mutations.py
+
+phase56-mutations:
+	python3 phase56_mutations.py
 
 phase52-mutations:
 	python3 phase52_mutations.py

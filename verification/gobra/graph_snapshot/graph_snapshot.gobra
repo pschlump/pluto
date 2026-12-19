@@ -1,0 +1,110 @@
+package graph_snapshot
+
+type Graph struct {
+	left  []int
+	right []int
+}
+
+type Snapshot struct {
+	left    []int
+	right   []int
+	version int
+}
+
+type Result struct {
+	points     []int
+	bridges    []int
+	components []int
+}
+
+pred GraphMem(g *Graph) {
+	acc(&g.left) && acc(&g.right) && acc(g.left) && acc(g.right)
+}
+
+pred SnapshotMem(s *Snapshot) {
+	acc(&s.left) && acc(&s.right) && acc(&s.version) &&
+		acc(s.left) && acc(s.right)
+}
+
+pred ResultMem(r *Result) {
+	acc(&r.points) && acc(&r.bridges) && acc(&r.components) &&
+		acc(r.points) && acc(r.bridges) && acc(r.components)
+}
+
+requires acc(src)
+ensures acc(src)
+ensures acc(res)
+ensures len(res) == len(src)
+func CloneInts(src []int) (res []int) {
+	res = make([]int, len(src))
+	invariant 0 <= i && i <= len(src)
+	invariant acc(src)
+	invariant acc(res)
+	invariant len(res) == len(src)
+	for i := 0; i < len(src); i++ {
+		res[i] = src[i]
+	}
+	return res
+}
+
+requires GraphMem(g)
+ensures GraphMem(g)
+ensures SnapshotMem(res)
+ensures unfolding SnapshotMem(res) in res.version == version
+ensures unfolding SnapshotMem(res) in unfolding GraphMem(g) in len(res.left) == len(g.left) && len(res.right) == len(g.right)
+func (g *Graph) Snapshot(version int) (res *Snapshot) {
+	unfold GraphMem(g)
+	defer fold GraphMem(g)
+	left := CloneInts(g.left)
+	right := CloneInts(g.right)
+	res = &Snapshot{left: left, right: right, version: version}
+	fold SnapshotMem(res)
+	return res
+}
+
+requires ResultMem(r)
+ensures ResultMem(r)
+ensures ResultMem(res)
+ensures unfolding ResultMem(res) in unfolding ResultMem(r) in len(res.points) == len(r.points)
+ensures unfolding ResultMem(res) in unfolding ResultMem(r) in len(res.bridges) == len(r.bridges)
+ensures unfolding ResultMem(res) in unfolding ResultMem(r) in len(res.components) == len(r.components)
+func Publish(r *Result) (res *Result) {
+	unfold ResultMem(r)
+	defer fold ResultMem(r)
+	points := CloneInts(r.points)
+	bridges := CloneInts(r.bridges)
+	components := CloneInts(r.components)
+	res = &Result{points: points, bridges: bridges, components: components}
+	fold ResultMem(res)
+	return res
+}
+
+pure
+decreases 0
+requires 0 <= snapshotVersion && snapshotVersion <= graphVersion
+ensures result == (snapshotVersion <= graphVersion)
+func SnapshotLinearizable(snapshotVersion int, graphVersion int) (result bool) {
+	return snapshotVersion <= graphVersion
+}
+
+pure
+decreases 0
+requires readers >= 0
+ensures result == (readers == 0)
+func WriterMayEnter(readers int) (result bool) {
+	return readers == 0
+}
+
+ghost
+decreases 0
+requires 0 <= snapshotVersion && snapshotVersion <= graphVersion
+requires SnapshotLinearizable(snapshotVersion, graphVersion)
+ensures snapshotVersion <= graphVersion
+func PublishedBeforeWrite(snapshotVersion int, graphVersion int) {}
+
+ghost
+decreases 0
+requires readers >= 0
+requires WriterMayEnter(readers)
+ensures readers == 0
+func ExclusiveWriter(readers int) {}

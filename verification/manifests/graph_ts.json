@@ -1,13 +1,17 @@
 {
   "schema_version": 1,
   "package": "graph_ts",
-  "phase": 39,
-  "status": "verified_phase39",
-  "updated": "2026-12-13",
+  "phase": 56,
+  "status": "verified_phase56",
+  "updated": "2026-12-19",
   "source_files": [
     {
       "path": "graph_ts/bfs.go",
       "sha256": "744eff77ae66f4bc1ac5f2e8be62e1bf606e63718a9009da10b98d6a3a226179"
+    },
+    {
+      "path": "graph_ts/biconnected.go",
+      "sha256": "2321e2144d0534d18166ec73ccc3b4cb04b78e346bfe9b745babc2c704fb526f"
     },
     {
       "path": "graph_ts/cc.go",
@@ -41,7 +45,11 @@
   "covered_symbols": [
     "AddEdge",
     "Adj",
+    "ArticulationPoints",
     "BFSPaths",
+    "Biconnected",
+    "BiconnectedComponents",
+    "Bridges",
     "CC",
     "Color",
     "Connected",
@@ -51,6 +59,7 @@
     "Degree",
     "DistTo",
     "E",
+    "Edge",
     "EulerianCycle",
     "EulerianPath",
     "Graph",
@@ -64,6 +73,7 @@
     "Len",
     "MarshalJSON",
     "NewBFSPaths",
+    "NewBiconnected",
     "NewCC",
     "NewCycle",
     "NewDFSPaths",
@@ -80,7 +90,10 @@
   "properties": [
     "mutual exclusion and snapshot traversal",
     "resizer and multi-key lock safety",
-    "map/graph model refinement"
+    "map/graph model refinement",
+    "articulation points, bridges, and biconnected components",
+    "proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels",
+    "thread-safe snapshot isolation and detached result ownership"
   ],
   "routes": [
     {
@@ -92,6 +105,18 @@
         "verification/phase39_regression_test.go"
       ],
       "differential_test": "TestPhase39"
+    },
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/graph_relations.dfy",
+        "verification/specs/graph_snapshot_protocol.tla",
+        "verification/gobra/graph_snapshot/graph_snapshot.gobra",
+        "verification/phase56_regression_test.go"
+      ],
+      "differential_test": "TestPhase56"
     }
   ],
   "assumptions": [

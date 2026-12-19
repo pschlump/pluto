@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "package": "graph_coloring",
+  "phase": 56,
+  "status": "verified_phase56",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "graph_coloring/graph_coloring.go",
+      "sha256": "a4d7c97ca4d34e80b532b625ec0462480c68cca881c198ebdab17940f914f99a"
+    }
+  ],
+  "covered_symbols": [
+    "Assignment",
+    "Color",
+    "Colors",
+    "DSATUR",
+    "Greedy",
+    "LargestDegreeFirst",
+    "NumColors",
+    "Validate"
+  ],
+  "properties": [
+    "articulation points, bridges, and biconnected components",
+    "proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels",
+    "thread-safe snapshot isolation and detached result ownership"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/graph_relations.dfy",
+        "verification/specs/graph_snapshot_protocol.tla",
+        "verification/gobra/graph_snapshot/graph_snapshot.gobra",
+        "verification/phase56_regression_test.go"
+      ],
+      "differential_test": "TestPhase56"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

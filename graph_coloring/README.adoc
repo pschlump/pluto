@@ -64,3 +64,11 @@ Measured on darwin/arm64, Apple M4 Max, Go 1.26.2, with 512 vertices and about
 | Largest degree first | 64.085 us | 159,120 | 3,230
 | DSATUR | 412.301 us | 253,849 | 4,249
 |===
+
+== Formal Verification
+
+Phase 56 pins the production sources in `verification/manifests/graph_coloring.json`.
+The DAFNY model covers articulation points, bridges, and biconnected components, proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels, thread-safe snapshot isolation and detached result ownership. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

@@ -92,3 +92,8 @@ The TLA model covers mutual exclusion and snapshot traversal, resizer and multi-
 mutation tests connect the model to this package; the exact bounds and trusted
 base are recorded in the manifest. Run `make -C verification all` to check the
 proofs, manifests, and cumulative regressions.
+
+Phase 56 adds the biconnectivity differential model, a bounded TLC snapshot
+protocol, and bounded Gobra ownership checks for detached adjacency results.
+Race regressions exercise concurrent readers and writers; exact-source mutation
+tests cover the thread-safe biconnectivity queries.

@@ -35,6 +35,7 @@ PHASES = {
     53: (["selection", "counting_sort", "lcs_subsequence"], ["order-statistic sorted specification, duplicate multiset conservation, partition refinement, and median-group/introselect termination recurrences", "stable counting-sort key and original-serial order with prefix/rank differential checks", "LCS length recurrence, common-subsequence witnesses, Hirschberg differential equivalence, and linear auxiliary-row bounds"], ["verification/dafny/sequence_algorithms.dfy"]),
     54: (["external_sort"], ["stable bounded-run construction and serial-order ties", "bounded-fan-in multipass merge with sorted multiset-preserving final output", "fresh run naming, bounded open files, cancellation, and complete workspace cleanup"], ["verification/dafny/external_sort.dfy", "verification/specs/external_sort_protocol.tla", "verification/gobra/external_sort_protocol/external_sort_protocol.gobra"]),
     55: (["ordered_tree"], ["stable node identities and exact parent/child/sibling structure", "preorder, postorder, and level-order traversal conservation and early stop", "detach/clear ownership and bounded attach protocol safety"], ["verification/dafny/ordered_tree.dfy", "verification/specs/ordered_tree_protocol.tla", "verification/gobra/ordered_tree/ordered_tree.gobra"]),
+    56: (["graph", "graph_ts", "graph_coloring"], ["articulation points, bridges, and biconnected components", "proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels", "thread-safe snapshot isolation and detached result ownership"], ["verification/dafny/graph_relations.dfy", "verification/specs/graph_snapshot_protocol.tla", "verification/gobra/graph_snapshot/graph_snapshot.gobra"]),
 }
 
 
@@ -86,7 +87,16 @@ def main(phase):
                 ],
                 "differential_test": "go2lean hunt -prove=false",
             })
-        (VERIFY / "manifests" / f"{package.replace('/', '_')}.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        manifest_path = VERIFY / "manifests" / f"{package.replace('/', '_')}.json"
+        if manifest_path.exists():
+            previous = json.loads(manifest_path.read_text())
+            for key in ("properties", "routes", "assumptions", "escape_hatches"):
+                combined = []
+                for value in previous.get(key, []) + manifest[key]:
+                    if value not in combined:
+                        combined.append(value)
+                manifest[key] = combined
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
         readme = directory / "README.adoc"
         text = readme.read_text() if readme.exists() else ""
         if readme.exists() and "== Formal Verification" not in text:

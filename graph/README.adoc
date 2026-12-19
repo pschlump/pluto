@@ -168,3 +168,19 @@ certificates. `verification/gobra/graph/graph.gobra` verifies bounded two-vertex
 adjacency ownership and distance. Exact production source hashes, scope, and
 assumptions are pinned in `verification/manifests/graph.json`; the Phase 21
 mutation campaign injects one-at-a-time defects into these algorithms.
+
+== Phase 56 verification
+
+`verification/dafny/graph_relations.dfy` proves articulation-point and bridge
+removal witnesses, common-simple-cycle component membership, and proper greedy
+coloring. Exhaustive small-graph and seeded multigraph differential tests bind
+these models to production biconnectivity results. The Phase 56 manifest retains
+the earlier traversal proofs and pins the added production sources and mutations.
+
+== Formal Verification
+
+Phase 56 pins the production sources in `verification/manifests/graph.json`.
+The DAFNY model covers articulation points, bridges, and biconnected components, proper greedy, largest-degree-first, and DSATUR coloring with nonnegative sparse labels, thread-safe snapshot isolation and detached result ownership. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
