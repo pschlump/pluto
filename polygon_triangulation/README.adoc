@@ -1,0 +1,85 @@
+= Minimum-Cost Convex-Polygon Triangulation
+:toc:
+
+`polygon_triangulation` uses interval dynamic programming to minimize the sum
+of triangle costs for a convex polygon. Vertices are supplied in clockwise or
+counterclockwise cyclic order; collinear consecutive vertices are allowed.
+
+== API
+
+[source,go]
+----
+type CostFunc[T any] func(a, b, c T) float64
+type Triangle struct { A, B, C int }
+type Diagonal struct { A, B int }
+
+func Triangulate[T any](vertices []T, cost CostFunc[T]) (*Result, error)
+func Perimeter(a, b, c g_lib.Point2D) float64
+func MinPerimeter(vertices []g_lib.Point2D) (*Result, error)
+
+func (r *Result) Cost() float64
+func (r *Result) Triangles() []Triangle
+func (r *Result) Diagonals() []Diagonal
+----
+
+`Triangulate` supports generic vertex data and any deterministic finite
+triangle cost, including negative costs. `MinPerimeter` specializes the
+operation to `g_lib.Point2D` and Euclidean triangle perimeter.
+
+All returned indexes refer to the original vertex slice. A reconstructed
+`Triangle` has `A < B < C`. `Diagonals` excludes boundary edges and is sorted
+lexicographically. Both query methods return defensive copies.
+
+== Algorithm and conventions
+
+For an interval bounded by vertices `i` and `j`, every possible intermediate
+vertex `k` forms triangle `(i,k,j)` and two smaller intervals:
+
+----
+cost(i,j) = min(cost(i,k) + cost(k,j) + triangleCost(i,k,j))
+                 i < k < j
+----
+
+The base case for fewer than three interval vertices is zero. Reconstruction
+follows the selected roots. Equal-cost choices select the lowest `k`, making
+the result deterministic. Each triple `i < k < j` is passed to the callback
+exactly once.
+
+Inputs with zero, one, or two vertices return an empty zero-cost result. An
+n-gon returns n-2 triangles and n-3 internal diagonals. The algorithm does not
+reorder vertices or test convexity; cyclic convex input is its contract.
+
+== Errors, complexity, and limits
+
+`ErrNilCost` reports a missing callback. `ErrInvalidCost` reports NaN, infinity,
+or a non-finite accumulated cost. Triangle costs are otherwise unrestricted.
+
+Construction uses O(n^3) time and O(n^2) space. The algorithm assumes exact
+arithmetic comparisons for deterministic ties; floating-point roundoff can
+select a different equal-cost triangulation without changing the mathematical
+cost model. General simple polygons require a different visibility-aware
+algorithm.
+
+== Verification and benchmarks
+
+Tests cover empty/line/triangle/quad inputs, clockwise and counterclockwise
+orientation, collinear consecutive vertices, negative costs, deterministic
+ties, defensive copies, non-crossing reconstruction, and concurrent independent
+calls. There are 140 randomized regular-polygon cases through seven vertices,
+compared with exhaustive triangulation enumeration using perimeter and
+maximum-edge costs.
+
+Benchmark medians on darwin/arm64, Apple M4 Max, 2026-12-18:
+
+[options="header"]
+|===
+| Vertices | Time | Bytes/op | Allocations/op
+| 16 | 7.261 µs | 8,304 | 19 |
+| 64 | 375.036 µs | 82,256 | 25 |
+|===
+
+== Files
+
+* `polygon_triangulation.go`: dynamic program, reconstruction, and point cost.
+* `polygon_triangulation_test.go`: exhaustive, geometry, and race tests.
+* `example_test.go`: executable examples.

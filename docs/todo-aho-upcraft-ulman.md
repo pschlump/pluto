@@ -58,14 +58,14 @@ Each phase starts with focused package tests and finishes with `git diff --check
 
 ## Continuation checkpoint — 2026-12-18
 
-Phases 1–11 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
+Phases 1–12 are complete. Phase 1 added biconnectivity to `graph` and `graph_ts` (commit `12b919f`); Phase 2 added quickselect, BFPRT, and introselect in `selection` (commit `6e5f80f`); Phase 3 added generic LCS length and Hirschberg reconstruction in `lcs_subsequence`; Phase 4 added stable bounded-memory external merge sort in `external_sort`; Phase 5 added stable counting sort in `counting_sort`; Phase 6 added general ordered trees in `ordered_tree`; Phase 7 added deterministic coloring heuristics in `graph_coloring` (commit `e2c1963`); Phase 8 added structural split/join to `b_tree`; Phase 9 added depth-limited negamax and alpha-beta pruning in `game_search`; Phase 10 added heuristic and exact symmetric TSP tours in `tsp`; Phase 11 added optimal static search trees in `optimal_bst`; Phase 12 added generic minimum-cost convex-polygon triangulation in `polygon_triangulation`. Hunt–Szymanski remains an optional sparse-LCS optimization now that ordered-set split/join is available; replacement selection and polyphase merging remain deferred optional external-sort optimizations.
 
-Resume with **Phase 12: minimum-cost convex-polygon triangulation** in a new `polygon_triangulation` package. Read item 12 below before designing the API. Its required exit gate covers orientation, collinear consecutive vertices, deterministic ties, non-crossing reconstruction, and exhaustive small-polygon comparison.
+Resume with **Phase 13: round-robin tournament schedules** in a new `round_robin` package. Read item 13 below before designing the API. Its required exit gate covers odd-count byes, deterministic pairings, every unordered pair exactly once, and no duplicate participant within a round.
 
-The Phase 11 checkpoint covers focused race-enabled optimal-BST tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
+The Phase 12 checkpoint covers focused race-enabled triangulation tests, benchmarks, `git diff --check`, and `make build test vet`. To revalidate all completed phases before continuing, run:
 
 ```sh
-go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst
+go test -race ./graph ./graph_ts ./selection ./lcs_subsequence ./external_sort ./counting_sort ./ordered_tree ./graph_coloring ./b_tree ./game_search ./tsp ./optimal_bst ./polygon_triangulation
 make build test vet
 ```
 
@@ -338,13 +338,21 @@ The `graph_ts` package exposes the identical API. Constructors accept nil and ze
 
 ### 12. Minimum-cost convex-polygon triangulation
 
+**Status:** Complete (2026-12-18).
+
 **Target:** a `geometry` operation or a focused `polygon_triangulation` package.
+
+**Implementation decisions:** `Triangulate` accepts generic vertices in clockwise or counterclockwise cyclic order and any deterministic finite triangle-cost callback. `MinPerimeter` supplies a `g_lib.Point2D` adapter. Interval dynamic programming chooses the lowest intermediate index on ties and reconstructs sorted internal diagonals plus triangles. Inputs with fewer than three vertices return an empty zero-cost result.
 
 **Usefulness:** Triangulation is a basic geometry preprocessing step, and the weighted version demonstrates interval dynamic programming. A generic cost callback also supports minimum perimeter, maximum-edge, or application-specific triangle costs.
 
 **Work:** Accept vertices in convex cyclic order and a triangle-cost function. Compute the optimum in O(n³) time and O(n²) space, then reconstruct non-crossing diagonals. Document orientation and index conventions.
 
 **Verification:** Triangles and quads, collinear consecutive vertices, clockwise/counterclockwise input, deterministic ties, reconstruction without crossings, and exhaustive comparison for small polygons.
+
+**Completion record:** Added generic minimum-cost triangulation, Euclidean perimeter costs, immutable results with defensive triangle/diagonal copies, examples, documentation, Makefile, and benchmarks. Tests include 140 randomized regular polygons through seven vertices compared with exhaustive triangulation enumeration under perimeter and maximum-edge costs, plus orientation, collinearity, negative costs, invalid callbacks, crossing checks, and concurrent independent calls. `go test -race -count=1 ./polygon_triangulation`, `go vet ./polygon_triangulation`, the benchmark matrix, `git diff --check`, and `make build test vet` passed on 2026-12-18. Apple M4 Max medians were 7.261 µs for n=16 and 375.036 µs for n=64.
+
+**Next checkpoint:** Begin Phase 13 in `round_robin`, implementing the circle method with deterministic generic pairings and explicit byes for odd participant counts.
 
 ## P3: specialized or educational additions
 
