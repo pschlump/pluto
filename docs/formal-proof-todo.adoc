@@ -1,13 +1,13 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–59 complete (`verification/results/phase59-report.md`,
+Status: Phases 0–60 complete (`verification/results/phase60-report.md`,
 `verification/manifests/*.json`, `.github/workflows/verification.yml`).
-Phase 60 is planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
-additions; it is not yet a proof claim. The verified set contains 206
+All 10 Aho–Hopcroft–Ullman roadmap additions are complete. The verified set
+contains 207
 SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
 and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
 added the new `analysis` and `search` packages. The cumulative
-`make -C verification all` gate passed for Phases 0–59, including all proofs,
+`make -C verification all` gate passed for Phases 0–60, including all proofs,
 differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
 campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
 model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
@@ -1443,7 +1443,7 @@ branch-and-bound pruning, exact small-instance optimality, lexicographic ties,
 and cancellation (`tsp`). Heuristic tours carry no optimum theorem; exact-real
 optimality and floating-point rounding/error claims remain separate.
 
-* [ ] *Phase 60 (`verify/phase-60-buddy-allocator`)* — 1 package:
+* [x] *Phase 60 (`verify/phase-60-buddy-allocator`)* — 1 package:
 `buddy++_++allocator`.
 ** _Routes:_ Dafny with bit-vector/power-of-two arithmetic and finite free-block
 maps; Gobra or direct-source proofs for slice/map memory safety on a concrete

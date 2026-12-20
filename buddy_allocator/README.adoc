@@ -54,3 +54,15 @@ Executable examples in `example_test.go` demonstrate allocation metadata, frees,
 make test
 make bench
 ----
+
+== Formal Verification
+
+Phase 60 pins the production sources in `verification/manifests/buddy_allocator.json`.
+The Dafny model covers power-of-two block descent, split/coalesce byte
+coverage and geometry, allocation partitioning, and disjoint leftovers. The
+bounded TLA+ protocol checks alignment and exact free-plus-allocated byte
+conservation; Gobra checks bounded storage ownership. Real-Go differential and
+mutation tests exercise the production allocator directly. Exact bounds and
+trusted assumptions are recorded in the manifest and Phase 60 report. Run
+`make -C verification all` to check the proofs, manifests, and cumulative
+regressions.

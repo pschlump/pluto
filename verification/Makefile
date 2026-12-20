@@ -13,7 +13,7 @@ GO2LEAN_TMP ?= /tmp/pluto-go2lean
 
 .PHONY: all doctor dafny dafny-diff go2lean gobra gobra-probes manifests regressions phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations clean
 
-all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations phase54-mutations phase55-mutations phase56-mutations phase57-mutations phase58-mutations phase59-mutations
+all: manifests regressions dafny dafny-diff tla go2lean gobra phase11-mutations phase12-mutations phase13-mutations phase14-mutations phase15-mutations phase16-mutations phase17-mutations phase18-mutations phase19-mutations phase20-mutations phase21-mutations phase22-mutations phase23-mutations phase24-mutations phase25-mutations phase26-mutations phase27-mutations phase28-mutations phase29-mutations phase30-mutations phase31-mutations phase32-mutations phase33-mutations phase34-mutations phase35-mutations phase36-mutations phase37-mutations phase38-mutations phase39-mutations phase40-mutations phase41-mutations phase42-mutations phase43-mutations phase44-mutations phase45-mutations phase46-mutations phase47-mutations phase48-mutations phase49-mutations phase50-mutations phase51-mutations phase52-mutations phase53-mutations phase54-mutations phase55-mutations phase56-mutations phase57-mutations phase58-mutations phase59-mutations phase60-mutations
 
 doctor:
 	@echo "=== Tool versions ==="
@@ -167,6 +167,7 @@ dafny:
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/game_search.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/round_robin.dfy
 	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/optimal_search_geometry.dfy
+	dafny verify --verification-time-limit 60 --solver-path "$(Z3_416_EXE)" dafny/buddy_allocator.dfy
 
 dafny-diff:
 	go test -v -count=1 ./dafny/
@@ -186,6 +187,7 @@ tla:
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/b_tree_ownership.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/game_search_protocol.tla
 	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/tsp_search_protocol.tla
+	java -XX:+UseParallelGC -jar "$(TLA_TOOLS_JAR)" -workers 2 specs/buddy_allocator_protocol.tla
 
 GO2LEAN_PKGS := shell_sort_int heap_int union_find_int merge_sort_int \
                 stack_int queue_int evicting_queue_int bag_int \
@@ -280,6 +282,7 @@ gobra:
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/b_tree_split_join/b_tree_split_join.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/game_search/game_search.gobra
 	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/optimal_search_geometry/optimal_search_geometry.gobra
+	Z3_EXE="$(Z3_416_EXE)" java -jar -Xss128m "$(GOBRA_JAR)" -i gobra/buddy_allocator/buddy_allocator.gobra
 
 phase11-mutations:
 	python3 phase11_mutations.py
@@ -409,6 +412,9 @@ phase58-mutations:
 
 phase59-mutations:
 	python3 phase59_mutations.py
+
+phase60-mutations:
+	python3 phase60_mutations.py
 
 phase52-mutations:
 	python3 phase52_mutations.py

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "package": "buddy_allocator",
+  "phase": 60,
+  "status": "verified_phase60",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "buddy_allocator/buddy_allocator.go",
+      "sha256": "e60832f38c3ef8f2af4aa3e0890d7fc193712c2f0ede6a655bdbe86dbd7e8deb"
+    }
+  ],
+  "covered_symbols": [
+    "Allocate",
+    "Allocated",
+    "Allocator",
+    "Available",
+    "BlockSize",
+    "Capacity",
+    "Free",
+    "LargestAvailable",
+    "MinBlockSize",
+    "New"
+  ],
+  "properties": [
+    "power-of-two allocation rounding, alignment, and disjoint byte ranges",
+    "split/coalesce coverage, exact free-plus-allocated partition, and coalescing",
+    "bounded storage ownership and allocation/free accounting"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/buddy_allocator.dfy",
+        "verification/specs/buddy_allocator_protocol.tla",
+        "verification/gobra/buddy_allocator/buddy_allocator.gobra",
+        "verification/phase60_regression_test.go"
+      ],
+      "differential_test": "TestPhase60"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

@@ -1,0 +1,87 @@
+package buddy_allocator
+
+type Block struct {
+	offset int
+	size   int
+	used   bool
+}
+
+type Pool struct {
+	blocks  []Block
+	storage []byte
+}
+
+pred (p *Pool) Mem() {
+	acc(&p.blocks) && acc(&p.storage) && len(p.blocks) == 4 && len(p.storage) == 4 &&
+	(forall i int :: 0 <= i && i < 4 ==> acc(&p.blocks[i])) &&
+	(forall i int :: 0 <= i && i < 4 ==> acc(&p.storage[i])) &&
+	(forall i int :: 0 <= i && i < 4 ==> p.blocks[i].offset == i && p.blocks[i].size == 1)
+}
+
+ghost
+requires p.Mem() && 0 <= index && index < 4
+decreases 0
+pure func (p *Pool) usedAt(index int) (res bool) {
+	return unfolding p.Mem() in p.blocks[index].used
+}
+
+ensures p != nil && p.Mem()
+ensures p.usedAt(0) == false && p.usedAt(1) == false && p.usedAt(2) == false && p.usedAt(3) == false
+func NewPool() (p *Pool) {
+	p = &Pool{blocks: make([]Block, 4), storage: make([]byte, 4)}
+	i := 0
+	invariant acc(&p.blocks) && acc(&p.storage) && len(p.blocks) == 4 && len(p.storage) == 4
+	invariant forall j int :: 0 <= j && j < 4 ==> acc(&p.blocks[j])
+	invariant forall j int :: 0 <= j && j < 4 ==> acc(&p.storage[j])
+	invariant 0 <= i && i <= 4
+	invariant forall j int :: 0 <= j && j < i ==> p.blocks[j].offset == j && p.blocks[j].size == 1 && !p.blocks[j].used
+	invariant forall j int :: i <= j && j < 4 ==> p.blocks[j].offset == 0 && p.blocks[j].size == 0 && !p.blocks[j].used
+	for i < 4 {
+		p.blocks[i].offset = i
+		p.blocks[i].size = 1
+		p.blocks[i].used = false
+		i++
+	}
+	fold p.Mem()
+	return p
+}
+
+requires p.Mem()
+ensures p.Mem()
+ensures ok ==> 0 <= offset && offset < 4
+ensures ok ==> unfolding p.Mem() in p.blocks[offset].used
+ensures !ok ==> p.usedAt(0) && p.usedAt(1) && p.usedAt(2) && p.usedAt(3)
+func (p *Pool) Allocate() (offset int, ok bool) {
+	i := 0
+	invariant p.Mem()
+	invariant 0 <= i && i <= 4
+	invariant 0 < i ==> p.usedAt(0)
+	invariant 1 < i ==> p.usedAt(1)
+	invariant 2 < i ==> p.usedAt(2)
+	invariant 3 < i ==> p.usedAt(3)
+	for i < 4 {
+		unfold p.Mem()
+		if !p.blocks[i].used {
+			p.blocks[i].used = true
+			fold p.Mem()
+			return i, true
+		}
+		i++
+		fold p.Mem()
+	}
+	return 0, false
+}
+
+requires p.Mem()
+ensures p.Mem()
+ensures ok == (0 <= offset && offset < 4)
+ensures ok ==> unfolding p.Mem() in !p.blocks[offset].used
+func (p *Pool) Free(offset int) (ok bool) {
+	if offset < 0 || offset >= 4 {
+		return false
+	}
+	unfold p.Mem()
+	p.blocks[offset].used = false
+	fold p.Mem()
+	return true
+}

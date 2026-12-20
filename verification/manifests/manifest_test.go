@@ -135,6 +135,8 @@ func TestProofManifests(t *testing.T) {
 		"ppmd", "ppmd8",
 		// Phase 35
 		"lru", "lfu", "tiny_lfu",
+		// Phase 60
+		"buddy_allocator",
 		// Phase 59
 		"optimal_bst", "polygon_triangulation", "tsp",
 		// Phase 58
