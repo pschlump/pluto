@@ -20,3 +20,5 @@ verification/specs/states/
 verification/states/
 verification/specs/*_TTrace_*
 bin
+
+.kimi-code/
