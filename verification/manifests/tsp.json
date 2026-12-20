@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "package": "tsp",
+  "phase": 59,
+  "status": "verified_phase59",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "tsp/tsp.go",
+      "sha256": "b7b6c12e08add60aba5bae799ab825ca59d1af7f6fd553c6560fd457a77d68b7"
+    }
+  ],
+  "covered_symbols": [
+    "Cost",
+    "Distance",
+    "Exact",
+    "FromPoints",
+    "Improve",
+    "Len",
+    "Matrix",
+    "NearestNeighbor",
+    "NewMatrix",
+    "NewTour",
+    "Route",
+    "Tour",
+    "TwoOpt"
+  ],
+  "properties": [
+    "exact interval dynamic programming with lowest-root/split ties and valid reconstruction",
+    "minimum-cost polygon triangulation with exact triangle count and noncrossing output",
+    "exhaustive lexicographic TSP optimality, bounded incumbent search, and defensive tour ownership"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/optimal_search_geometry.dfy",
+        "verification/specs/tsp_search_protocol.tla",
+        "verification/gobra/optimal_search_geometry/optimal_search_geometry.gobra",
+        "verification/phase59_regression_test.go"
+      ],
+      "differential_test": "TestPhase59"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

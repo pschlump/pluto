@@ -83,3 +83,11 @@ Benchmark medians on darwin/arm64, Apple M4 Max, 2026-12-18:
 * `polygon_triangulation.go`: dynamic program, reconstruction, and point cost.
 * `polygon_triangulation_test.go`: exhaustive, geometry, and race tests.
 * `example_test.go`: executable examples.
+
+== Formal Verification
+
+Phase 59 pins the production sources in `verification/manifests/polygon_triangulation.json`.
+The DAFNY model covers exact interval dynamic programming with lowest-root/split ties and valid reconstruction, minimum-cost polygon triangulation with exact triangle count and noncrossing output, exhaustive lexicographic TSP optimality, bounded incumbent search, and defensive tour ownership. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

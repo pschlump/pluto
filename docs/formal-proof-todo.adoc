@@ -1,13 +1,13 @@
 = Formal proof of correctness: research and implementation plan
 
-Status: Phases 0–58 complete (`verification/results/phase58-report.md`,
+Status: Phases 0–59 complete (`verification/results/phase59-report.md`,
 `verification/manifests/*.json`, `.github/workflows/verification.yml`).
-Phases 59–60 are planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
-additions; they are not yet proof claims. The verified set contains 203
+Phase 60 is planned below for the remaining 10 Aho–Hopcroft–Ullman roadmap
+additions; it is not yet a proof claim. The verified set contains 206
 SHA-256-pinned manifests with zero escape hatches. Phase 44 (`vector_search`)
 and Phase 50 (`hnsw`) were re-verified after the Lucene M6 merge, and Phase 52
 added the new `analysis` and `search` packages. The cumulative
-`make -C verification all` gate passed for Phases 0–58, including all proofs,
+`make -C verification all` gate passed for Phases 0–59, including all proofs,
 differential drivers, TLA+ models, go2lean packages, Gobra proofs, and mutation
 campaigns. Repository-wide `go test -count=1 ./...` also passed. Early go2lean
 model limitations for `multiway_merge`, `min_max_pq`, and `sparse_vector`
@@ -1422,7 +1422,7 @@ round, exactly one bye per participant for odd counts, deterministic pairings,
 and positional distinction of equal labels (`round++_++robin`). Transposition
 tables and iterative deepening remain excluded.
 
-* [ ] *Phase 59 (`verify/phase-59-optimal-search-and-geometry`)* — 3 packages:
+* [x] *Phase 59 (`verify/phase-59-optimal-search-and-geometry`)* — 3 packages:
 `optimal++_++bst`, `polygon++_++triangulation`, `tsp`.
 ** _Routes:_ Dafny interval-DP, tree-shape, planar-subdivision, and
 branch-and-bound models with exact rational/real specifications; `go2lean` for

@@ -108,3 +108,11 @@ verification uses:
 go test -race -count=1 ./tsp
 go vet ./tsp
 ----
+
+== Formal Verification
+
+Phase 59 pins the production sources in `verification/manifests/tsp.json`.
+The DAFNY model covers exact interval dynamic programming with lowest-root/split ties and valid reconstruction, minimum-cost polygon triangulation with exact triangle count and noncrossing output, exhaustive lexicographic TSP optimality, bounded incumbent search, and defensive tour ownership. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.

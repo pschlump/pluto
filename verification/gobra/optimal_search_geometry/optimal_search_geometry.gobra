@@ -1,0 +1,53 @@
+package optimal_search_geometry
+
+requires acc(src)
+ensures acc(src)
+ensures acc(res)
+ensures len(res) == len(src)
+ensures forall i int :: 0 <= i && i < len(src) ==> res[i] == src[i]
+func CloneInts(src []int) (res []int) {
+	res = make([]int, len(src))
+	invariant 0 <= i && i <= len(src)
+	invariant acc(src)
+	invariant acc(res)
+	invariant len(res) == len(src)
+	invariant forall k int :: 0 <= k && k < i ==> res[k] == src[k]
+	for i := 0; i < len(src); i++ {
+		res[i] = src[i]
+	}
+	return res
+}
+
+requires acc(route)
+requires 0 <= i && i < j && j < len(route)
+ensures acc(route)
+ensures len(route) == old(len(route))
+ensures forall k int :: 0 <= k && k < len(route) && (k < old(i) || k > old(j)) ==> route[k] == old(route[k])
+func ReverseSegment(route []int, i int, j int) {
+	ghost start := i
+	ghost end := j
+	invariant acc(route)
+	invariant 0 <= i && i <= j + 1 && j < len(route)
+	invariant start <= i && j <= end
+	invariant forall k int :: 0 <= k && k < len(route) && (k < start || k > end) ==> route[k] == old(route[k])
+	for i < j {
+		route[i], route[j] = route[j], route[i]
+		i++
+		j--
+	}
+}
+
+pure
+decreases 0
+ensures result == (candidate < best || candidate == best && root < bestRoot)
+func BetterCost(candidate int, root int, best int, bestRoot int) (result bool) {
+	return candidate < best || candidate == best && root < bestRoot
+}
+
+pure
+decreases 0
+requires bound <= completion && bound > incumbent
+ensures completion > incumbent
+func PruneBound(bound int, incumbent int, completion int) (result bool) {
+	return completion > incumbent
+}
