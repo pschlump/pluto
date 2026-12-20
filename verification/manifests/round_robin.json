@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "package": "round_robin",
+  "phase": 58,
+  "status": "verified_phase58",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "round_robin/round_robin.go",
+      "sha256": "cbcc4c5c286a5e9cb9db1417699d55ef1eb2f3b520056e2064b307c4df879e61"
+    }
+  ],
+  "covered_symbols": [
+    "Match",
+    "Round",
+    "Schedule"
+  ],
+  "properties": [
+    "minimax negation and bounded alpha-beta equivalence with stable move ordering",
+    "apply/undo restoration, bounded depth, cancellation, and history ownership",
+    "circle-method rounds with exact pair counts and unique unordered pairs"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/game_search.dfy",
+        "verification/dafny/round_robin.dfy",
+        "verification/specs/game_search_protocol.tla",
+        "verification/gobra/game_search/game_search.gobra",
+        "verification/phase58_regression_test.go"
+      ],
+      "differential_test": "TestPhase58"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

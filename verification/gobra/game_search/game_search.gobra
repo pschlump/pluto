@@ -1,0 +1,49 @@
+package game_search
+
+type Game struct {
+	position int
+	history []int
+}
+
+pred (g *Game) Mem() {
+	acc(&g.position) && acc(&g.history) &&
+	(forall i int :: 0 <= i && i < len(g.history) ==> acc(&g.history[i])) &&
+	0 <= len(g.history) && len(g.history) <= 64
+}
+
+requires g.Mem()
+requires unfolding g.Mem() in len(g.history) < 64
+ensures g.Mem()
+ensures unfolding g.Mem() in g.position == move && len(g.history) == old(unfolding g.Mem() in len(g.history)) + 1
+ensures unfolding g.Mem() in g.history[len(g.history)-1] == old(unfolding g.Mem() in g.position)
+func (g *Game) Apply(move int) {
+	unfold g.Mem()
+	g.history = append(perm(1), g.history, g.position)
+	g.position = move
+	fold g.Mem()
+}
+
+requires g.Mem()
+requires unfolding g.Mem() in len(g.history) > 0
+ensures g.Mem()
+ensures unfolding g.Mem() in len(g.history) == old(unfolding g.Mem() in len(g.history)) - 1
+ensures unfolding g.Mem() in g.position == old(unfolding g.Mem() in g.history[len(g.history)-1])
+func (g *Game) Undo() {
+	unfold g.Mem()
+	last := len(g.history) - 1
+	g.position = g.history[last]
+	g.history = g.history[:last]
+	fold g.Mem()
+}
+
+requires g.Mem()
+requires unfolding g.Mem() in len(g.history) < 64
+ensures g.Mem()
+ensures unfolding g.Mem() in g.position == old(unfolding g.Mem() in g.position) && len(g.history) == old(unfolding g.Mem() in len(g.history))
+func SearchStep(g *Game, move int, cancelled bool) {
+	if cancelled {
+		return
+	}
+	g.Apply(move)
+	g.Undo()
+}

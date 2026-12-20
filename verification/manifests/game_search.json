@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "package": "game_search",
+  "phase": 58,
+  "status": "verified_phase58",
+  "updated": "2026-12-19",
+  "source_files": [
+    {
+      "path": "game_search/game_search.go",
+      "sha256": "b56e1aa9245846273f4569089140c342329b992398cee0359d781cb590ceeb80"
+    }
+  ],
+  "covered_symbols": [
+    "AlphaBeta",
+    "Game",
+    "Minimax",
+    "OrderFunc",
+    "Result"
+  ],
+  "properties": [
+    "minimax negation and bounded alpha-beta equivalence with stable move ordering",
+    "apply/undo restoration, bounded depth, cancellation, and history ownership",
+    "circle-method rounds with exact pair counts and unique unordered pairs"
+  ],
+  "routes": [
+    {
+      "tool": "dafny",
+      "tool_version": "4.11.0",
+      "claim_type": "deductive model plus real-Go differential regression",
+      "proof_files": [
+        "verification/dafny/game_search.dfy",
+        "verification/dafny/round_robin.dfy",
+        "verification/specs/game_search_protocol.tla",
+        "verification/gobra/game_search/game_search.gobra",
+        "verification/phase58_regression_test.go"
+      ],
+      "differential_test": "TestPhase58"
+    }
+  ],
+  "assumptions": [
+    "Finite differential inputs and the stated bounded model; Go scheduler, runtime, and cryptographic hashes are trusted.",
+    "Claims are limited to the listed properties and do not assert whole-program verification."
+  ],
+  "escape_hatches": []
+}

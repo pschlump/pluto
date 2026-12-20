@@ -109,3 +109,11 @@ concurrent independent positions. Focused verification uses:
 go test -race -count=1 ./game_search
 go vet ./game_search
 ----
+
+== Formal Verification
+
+Phase 58 pins the production sources in `verification/manifests/game_search.json`.
+The DAFNY model covers minimax negation and bounded alpha-beta equivalence with stable move ordering, apply/undo restoration, bounded depth, cancellation, and history ownership, circle-method rounds with exact pair counts and unique unordered pairs. Real-Go regression and
+mutation tests connect the model to this package; the exact bounds and trusted
+base are recorded in the manifest. Run `make -C verification all` to check the
+proofs, manifests, and cumulative regressions.
